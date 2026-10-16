@@ -1,0 +1,7 @@
+test_19_real_609854s_clock_domain_delta_is_accepted (t513tests.SemanticR3Tests.test_19_real_609854s_clock_domain_delta_is_accepted) ... ok
+test_02_post_cutoff_snapshot_cannot_backfill_counts (t513tests.SemanticR3Tests.test_02_post_cutoff_snapshot_cannot_backfill_counts) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+OK

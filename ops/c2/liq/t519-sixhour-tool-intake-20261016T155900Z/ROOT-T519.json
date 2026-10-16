@@ -1,0 +1,56 @@
+{
+  "utc": "2026-10-16T15:58:31.352741+00:00",
+  "checks": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/tools/sixhour_semantic_r4b.py",
+      "bytes": 28830,
+      "sha256": "6c2d3fabe34d41445bb149018f33b5f8a3effc9a5bd9f4945b5625068bf03061"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/tools/scheduled_cutoff_runner_r4c.py",
+      "bytes": 9934,
+      "sha256": "291b246c659c20681754dd3622642e691f09935abbb6470d356bc86b5b9e883c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/tests/test_semantic_t513.py",
+      "bytes": 16693,
+      "sha256": "85252637775701c86d73ed07063748763cbcf6922bff9a4711429b8ac8dbb261"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/partial/REPORT.json",
+      "bytes": 6565,
+      "sha256": "c4f8df030ff3c22d9b0f2cb55cee64c35872de0538d9194d7fe6d802161c8255"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/partial/POPULATION.jsonl",
+      "bytes": 149542,
+      "sha256": "591ee3f177ceaa5f3d84052f7b1e2c902669296d34d346c01c3e3c0812200938"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/partial/UNKNOWN-ROWS.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/partial/IMMUTABLE-INDEX.txt",
+      "bytes": 818,
+      "sha256": "7598862b6d547bc6b3a5fa3f00d31df9703fbc0a5572289b3a490162f147b08b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/partial/RUN-MANIFEST.json",
+      "bytes": 3885,
+      "sha256": "7cc1278286a8d33c60d79d5af298315793860c2dfb0ecde123b9fbc22d00ff5d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/timer/timer_meta.json",
+      "bytes": 1724,
+      "sha256": "193e2c1f35abbdaf12ab0ae349c3cd1d1374d71077f68bd2a884855856d25c86"
+    }
+  ],
+  "root_tests": 2,
+  "root_test_pass": true,
+  "T513_original_timer65005": "absent on safe known-PID ps; no reset/reuse",
+  "T517_reliable_detached_timer": 69669,
+  "T518_actual_model_pid": 69670,
+  "unknown": "formal cutoff not generated at intake"
+}

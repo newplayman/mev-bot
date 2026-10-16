@@ -1,0 +1,25 @@
+{
+  "task": "T517",
+  "utc": "2026-10-16T15:57:53.740938+00:00",
+  "reason": "T513 reported timer65005 absent on known-PID safe ps at15:56; old PID/meta untouched; unique output retained",
+  "argv": [
+    "nice",
+    "-n",
+    "10",
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/tools/scheduled_cutoff_runner_r4c.py",
+    "--action",
+    "timer",
+    "--monitor-dir",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z",
+    "--allowlist",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t503-sixhour-r2-20261016T150748Z/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json"
+  ],
+  "tool_pins": {
+    "sixhour_semantic_r4b.py": "6c2d3fabe34d41445bb149018f33b5f8a3effc9a5bd9f4945b5625068bf03061",
+    "scheduled_cutoff_runner_r4c.py": "291b246c659c20681754dd3622642e691f09935abbb6470d356bc86b5b9e883c"
+  },
+  "target_utc": "2026-10-16T15:59:45Z",
+  "strict_cutoff_utc": "2026-10-16T15:59:07.235804Z",
+  "production_actions": false
+}

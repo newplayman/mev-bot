@@ -1,0 +1,19 @@
+{
+  "action": "single_local_timer",
+  "aggregator_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/tools/sixhour_semantic_r4b.py",
+  "aggregator_sha256": "6c2d3fabe34d41445bb149018f33b5f8a3effc9a5bd9f4945b5625068bf03061",
+  "allowlist_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t503-sixhour-r2-20261016T150748Z/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json",
+  "allowlist_sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+  "final_report_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/cutoff",
+  "final_source_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/sources/cutoff",
+  "monitor_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z",
+  "notification_policy": "none",
+  "pid": 65005,
+  "runner_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/tools/scheduled_cutoff_runner_r4c.py",
+  "runner_sha256": "291b246c659c20681754dd3622642e691f09935abbb6470d356bc86b5b9e883c",
+  "socket_policy": "socket.socket/create_connection/socketpair/fromfd raise PermissionError",
+  "started_utc": "2026-10-16T15:52:55.845768+00:00",
+  "target_epoch": 1792166385.0,
+  "target_utc": "2026-10-16T15:59:45+00:00",
+  "task": "T513"
+}

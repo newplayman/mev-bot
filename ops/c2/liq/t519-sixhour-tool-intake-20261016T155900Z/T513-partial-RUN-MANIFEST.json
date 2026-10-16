@@ -1,0 +1,65 @@
+{
+  "aggregator": {
+    "command_scope": "local_python_aggregator_only",
+    "completed_utc": "2026-10-16T15:51:57.858328+00:00",
+    "rc_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "returncode": 0,
+    "started_utc": "2026-10-16T15:51:52.606656+00:00",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_sha256": "11419283d31c77272a51c5f2ffecc971d6bc8b13922de23a6e68a5826f9c6208"
+  },
+  "input_manifest": {
+    "captured_utc": "2026-10-16T15:51:50.619133+00:00",
+    "files": {
+      "allowlist": {
+        "bytes": 105725,
+        "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/sources/partial/observation_allowlist.json",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792163270499202876,
+        "source_mtime_ns_before": 1792163270499202876,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t503-sixhour-r2-20261016T150748Z/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json",
+        "source_size_after": 105725,
+        "source_size_before": 105725,
+        "status": "CAPTURED"
+      },
+      "errors": {
+        "bytes": 2783,
+        "sha256": "cb4f3f23ebe3a0d96f890809dc9cba8e8e35d584930f85e708fca8aad1f90a41",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/sources/partial/errors.jsonl",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792153301195318335,
+        "source_mtime_ns_before": 1792153301195318335,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z/errors.jsonl",
+        "source_size_after": 2783,
+        "source_size_before": 2783,
+        "status": "CAPTURED"
+      },
+      "snapshots": {
+        "bytes": 2023117453,
+        "sha256": "55ecfa73434f90ac57a9b74cce3a877eb7f12fa18eb8c9c6d2dd1dc60789f079",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/sources/partial/snapshots.jsonl",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792165895899587628,
+        "source_mtime_ns_before": 1792165895899587628,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z/snapshots.jsonl",
+        "source_size_after": 2023117453,
+        "source_size_before": 2023117453,
+        "status": "CAPTURED"
+      },
+      "would": {
+        "bytes": 784002,
+        "sha256": "38af2c78334f268a3dbcee8718d06a6233737ab23d74486ec310eb8cd7b9284b",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z/sources/partial/WOULD-SEND-RESEARCH-ONLY.jsonl",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792165816825806285,
+        "source_mtime_ns_before": 1792165816825806285,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z/WOULD-SEND-RESEARCH-ONLY.jsonl",
+        "source_size_after": 784002,
+        "source_size_before": 784002,
+        "status": "CAPTURED"
+      }
+    },
+    "mode": "read_only_local_input_snapshot"
+  }
+}

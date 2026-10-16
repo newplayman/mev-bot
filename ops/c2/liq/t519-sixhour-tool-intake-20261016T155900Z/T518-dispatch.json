@@ -1,0 +1,18 @@
+{
+  "task": "T518",
+  "business_task": "T1J15:56 native ledger frozen loader authoritative sole-author narrow fix",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "new authorized native-loader delta attempt1",
+  "resume_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t518-native-loader-authoritative-narrow-20261016T155753Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T518-NATIVE-FROZEN-LOADER-AUTHORITATIVE-20261016T155753Z.md",
+  "spec_sha256": "67f9c7f05ceb772f470a9915bd8035c81a3325a0f633916eb2e4645d379e1223",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t518-native-loader-authoritative-narrow-20261016T155753Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 69670,
+  "start_utc": "2026-10-16T15:57:53.766771+00:00"
+}

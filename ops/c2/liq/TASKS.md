@@ -2216,3 +2216,36 @@ UTC 2026-10-16T15:15:20.279069+00:00。agy2 gemini-3.8-flash/native effort high�
 
 ## T516 2026-10-16T15:54:53.775591+00:00
 [ESCALATE] 根实际R4 c1f1+真ledger b1a复现:633 SETTLEMENT_FLAGS_INVALID，seq2/10无net_loss；不改代码/账本，交一级裁。T510旧proof319不能当320新proof，前驱必断待证。原件ops/c2/liq/t516-proof-r4-incompatibility-intake-20261016T155450Z。T512计划不收，T514 retry/T515 luna真实起，6h及POSTHOC>=70%不跳过，0生产动作。
+
+
+## T517 2026-10-16T15:59:09.990095+00:00
+[DONE] T517 六小时本地timer可靠补挂，正式输出待验
+
+UTC 2026-10-16T15:59:09.990095+00:00。T513作者报告timer65005实核已不在，原因UNKNOWN，旧pid/meta/产物保全不复用；T50852180亦已不在。未触生产服务、影子或主监护。
+
+按原字节拷T513聚合器6c2d3fab/runner291b246c至唯一 `ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z`，完整SHA核同，allowlist c6e5d317全SHA核同。由C2 lifecycle wrapper脱离终端启动，仅本地：watch69667/实际timer69669，target15:59:45，严格右界仍15:59:07.235804，不推迟窗口。启动START/ACTUAL-PID/原argv与原语义保全。到点自动只读snapshot并汇总到本ROOT cutoff/，退出通知，不联网、不RPC、不改任何源、0生产操作。
+
+正式数据尚未到点，不提前称6h完成/达闸，金额仍模型、税仅TRANSFER_SCREEN、POSTHOC覆盖UNKNOWN。记录只提交静态控制文件与代码，不把2GB原录制快照入git。
+
+
+## T518 2026-10-16T15:59:09.990095+00:00
+[DONE] T518 一级15:56裁已实际派原作者luna窄修
+
+UTC 2026-10-16T15:59:09.990095+00:00。gpt-6-luna xhigh档2新窄单第1次，actual69670，原作者UUID01a14430-dcf5-75a1-83bc-ce2dc26a0623；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t518-native-loader-authoritative-narrow-20261016T155753Z`；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T518-NATIVE-FROZEN-LOADER-AUTHORITATIVE-20261016T155753Z.md` SHA67f9c7f05ceb772f470a9915bd8035c81a3325a0f633916eb2e4645d379e1223；20min+退出守护齐。
+
+新candidate从R4 c1f1基线增量：native资金状态唯一采用冻结nw.NativeWeiLedger._load，取消R4并行native事件状态计算；extension只arb。使用真11行b1a和真永久证据离线映射回归，逐值nonce320/累计70810646466000/日费665544816000与native同；缺/篡改证据仍拒。native62241/冻结签发提交原语/wei帽/窗口不变，N+1变换与回滚规则保持。
+
+T515只读proof320/ab33vs60ad继续，不写daily_proof或任何生产账本、不顺便改proof闸。旧R4独审T514结论不能冒新候选独审；新源定后补审delta/完整一级A审只做一次，前置未齐NOT_READY。
+
+
+## T519 2026-10-16T15:59:09.990095+00:00
+[ESCALATE] T519 T513时间域修正组件核收，六h正式结果待T517
+
+UTC 2026-10-16T15:59:09.990095+00:00。T513实际58225自然exit0，工具6c2d3fab/runner291b246c原字节根核，25原tests0；根抽真实0.609854s域差接受+截止后计数拒两测试0，见本ROOT。采集UTC与收齐elapsed已分域，非生产clock损坏；原T508错误拒1950快照的输出不采计数。
+
+T513真实partial127人口，最新UTC15:51:35.536283，距右界451.699521s，discovery截断59157/82087=72.0662%，全节点28.2972%仅参考，不拿来PASS。税筛+模型净正交集127；无独立POSTHOC原件覆盖率UNKNOWN，不当利润或swap准入。partial源快照约2GB留外置盘原处，git仅小型索引/报告/源码。
+
+T513 timer65005消失原因UNKNOWN，原件不改不重启旧目录。T517实际timer69669已脱离终端、新ROOT可靠挂到15:59:45，聚合器原SHA同，不动影子/监护。到点真实窗口人口与边界LOWER_BOUND须另验。ROOT=ops/c2/liq/t519-sixhour-tool-intake-20261016T155900Z。
+
+一级15:56 native权威parser裁已T518原作者起69670；T515proof只读继续，当前T511/T514/T515/T518≤4模型，0生产发送/锁/账本写/newfeed。新批量原文NOT_READY。
+
