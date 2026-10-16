@@ -1,0 +1,211 @@
+{
+  "captured_utc": "2026-10-16T12:45:22.635363+00:00",
+  "reviewer_actual_pid": 84131,
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "review_sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75",
+  "verdict_preserved": "REJECT",
+  "artifacts": [
+    {
+      "name": "review.json",
+      "sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75"
+    },
+    {
+      "name": "REPORT.md",
+      "sha256": "93596b7d4c39755a4d9a59eaa783ab88293acd7a519d355e3f5a70adf7df24c5"
+    },
+    {
+      "name": "PRELOCK-SNAPSHOT-COUNTEREXAMPLE.json",
+      "sha256": "5a01b85ab9eb5890802b75d0fb7ed643ef59ec24dee182e136eb3c9dd1705d79"
+    },
+    {
+      "name": "GAS-BOUNDARY-REVIEW.json",
+      "sha256": "547daabf0977205637a3cb5086c16073bf87159d13a654db9c8f062d71711833"
+    },
+    {
+      "name": "EXPECTED-BINDINGS-PRELIMINARY.json",
+      "sha256": "803aa3f42b9413ebd4fade8a66f7d8105fa458e7adfbdb40b8c42ff89e34db4c"
+    },
+    {
+      "name": "TEST-RESULTS.json",
+      "sha256": "4716de7c89ee0eea0b1fe64c73f46abde95dd43d52925bcfabeaf135a89db668"
+    },
+    {
+      "name": "TERMINAL-PROBES.json",
+      "sha256": "784f526d6428a385eb2e96c930866649cb616e96937674f681c73fd9a3c14848"
+    },
+    {
+      "name": "NEGATIVE-EXAMPLES.json",
+      "sha256": "959605848861eb6fe774d921473add0050e917027d0c1819f35aeeab66619e3a"
+    },
+    {
+      "name": "LIVE-PATH-DRIFT.json",
+      "sha256": "b99fd3bb589d42c6da4fbd9dd2fd1e0cd1e45fa7141d062e304569619a8805b7"
+    },
+    {
+      "name": "SOURCE-PINS.json",
+      "sha256": "beb0bd5994954d91d28666173ea24fcbf3d0e5d7c9f7ff82506207c16e9b1a2c"
+    },
+    {
+      "name": "TEST-COPY-SUMMARY.json",
+      "sha256": "71b9fdf6b1c19b93ec77e68783ee125d0bf37260ffccac16f849988d61c5e137"
+    },
+    {
+      "name": "t472_cost_terminal_retained.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40"
+    },
+    {
+      "name": "t472_cost_terminal_retained.stderr.txt",
+      "sha256": "5d158c060b712e3f7a8060fa96d0dfcce623148f138c9cfa3c3e650ef5b87257"
+    },
+    {
+      "name": "t464_rpc42_replay_supported.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40"
+    },
+    {
+      "name": "t464_rpc42_replay_supported.stderr.txt",
+      "sha256": "8c80386173bf729e100cdd06840aa975ab9c48d72dc3416dd7e3869c0c5f97c6"
+    },
+    {
+      "name": "full_suite.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40"
+    },
+    {
+      "name": "full_suite.stderr.txt",
+      "sha256": "7331e6a3c91c09061fdf4ccb320eddd94ad90cd9dd2b9f20fd439f8ef91740a1"
+    }
+  ],
+  "raw_test_log_hash_checks": [
+    {
+      "path": "t472_cost_terminal_retained.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t472_cost_terminal_retained.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "baseline_t273_terminal.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "baseline_t273_terminal.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t436_append_compatibility.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t436_append_compatibility.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t238_gas_authorized_fixes.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t238_gas_authorized_fixes.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "early_smoke.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "early_smoke.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "early_smoke_allowlisted.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "early_smoke_allowlisted.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "early_smoke_isolated.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "early_smoke_isolated.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "full_suite.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "full_suite.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t472_cost_terminal.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t472_cost_terminal.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t472_cost_terminal_discover.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t472_cost_terminal_discover.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t464_rpc42_replay.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t464_rpc42_replay.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t464_rpc42_replay_discover.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t464_rpc42_replay_discover.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t464_rpc42_replay_supported.stdout.txt",
+      "exists": true,
+      "sha_matches": true
+    },
+    {
+      "path": "t464_rpc42_replay_supported.stderr.txt",
+      "exists": true,
+      "sha_matches": true
+    }
+  ],
+  "role_production_approval": false,
+  "next_state": "WAIT_AUTHOR_NEW_MANIFEST_NO_MOVING_TARGET_REVIEW"
+}

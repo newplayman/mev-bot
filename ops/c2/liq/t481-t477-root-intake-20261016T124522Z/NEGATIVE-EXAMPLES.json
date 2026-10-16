@@ -1,0 +1,67 @@
+{
+  "external_network_used": false,
+  "items": [
+    {
+      "case": "final-sign-gate.json exists",
+      "result": "REJECT in test_t472_live_out_final_gate_or_submit_audit_presence_rejects_append"
+    },
+    {
+      "case": "submit-audit.jsonl exists",
+      "result": "REJECT in same T472 test"
+    },
+    {
+      "case": "ledger tamper/hash mismatch",
+      "result": "REJECT in T472 test_hash_mismatch_nonce_balance_and_duplicate_are_rejected"
+    },
+    {
+      "case": "nonce latest/pending changed to 320",
+      "result": "REJECT in same T472 test"
+    },
+    {
+      "case": "balance changed",
+      "result": "REJECT in same T472 test"
+    },
+    {
+      "case": "recorded reconciliation nonce or balance changed",
+      "result": "REJECT in T472 test_readonly_nonce_or_balance_change_is_rejected"
+    },
+    {
+      "case": "key_read_state=false",
+      "result": "REJECT in T472 test_signer_and_key_read_facts_and_live_out_observation_are_mandatory"
+    },
+    {
+      "case": "duplicate terminal append",
+      "result": "REJECT by original 8-row ledger SHA pin in successful T472 append test"
+    },
+    {
+      "case": "referenced permanent artifact never existed",
+      "result": "GateError:T472_EVIDENCE_SOURCE_MISSING"
+    },
+    {
+      "case": "live-out directory unknown",
+      "result": "Stop:T472_LIVE_OUT_DIRECTORY_UNKNOWN; ledger unchanged"
+    },
+    {
+      "case": "restrictive permissions umask",
+      "result": "PermissionError before append; ledger unchanged; unique partial path retained"
+    },
+    {
+      "case": "lock-before-snapshot freshness",
+      "result": "FAIL: 60s pre-lock reconciliation accepted and synthetic append succeeded; see PRELOCK-SNAPSHOT-COUNTEREXAMPLE.json"
+    },
+    {
+      "case": "actual baseFee one wei greater than signed maxFee",
+      "result": "REJECT:FINAL_SIGN_MAX_FEE_BOUNDARY"
+    },
+    {
+      "case": "actual cost above cap",
+      "result": "REJECT:FINAL_SIGN_COST_CAP_BOUNDARY"
+    },
+    {
+      "case": "historical RPC42 replay",
+      "result": "42 recorded frames reached ephemeral signer; submit=false; signature body not persisted"
+    }
+  ],
+  "offline_only": true,
+  "production_paths_used": false
+}

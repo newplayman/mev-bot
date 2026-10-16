@@ -1,0 +1,146 @@
+{
+  "authorization": {
+    "expected_sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4",
+    "material_diff": [
+      {
+        "field": "contract_address",
+        "new_value": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+        "old_value": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+      }
+    ],
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t468-smoke-finalgate-newscope-draft-20261016T112420Z/USER-AUTH-DRAFT.txt",
+    "sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4",
+    "window_end": "2026-10-21T19:38:20Z"
+  },
+  "base": {
+    "closure": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255",
+    "entry_count": 93,
+    "manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z"
+  },
+  "candidate_live_drift": {
+    "assessment": "candidate manifest remains c56/410 but at least two member bytes no longer match; no further live candidate files read after detection; review remains bound only to retained original snapshot S",
+    "early_smoke_sha256_observed": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/SOURCE-MANIFEST-T045-FINAL.json",
+    "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+    "manifest_sha256_still_c56": true,
+    "mismatches_observed_at_least": [
+      {
+        "manifest_sha256": "3c64655d1ecbd599cb1dc82029907b05b944595af60ce888721fdc07ed520763",
+        "manifest_size_bytes": 5731,
+        "observed_live_sha256": "2b3a6506b2585c3ea9dfdbd5b138dc5482e57168aadcc581c8b731b537b9442b",
+        "observed_live_size_bytes": 9894,
+        "path": "append_t472_final_sign_boundary_once.py"
+      },
+      {
+        "manifest_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+        "observed_live_sha256": "53b7287e040bf4afe9579759396d71c01778c02e9547eb5a7f6c8a68dce3be0f",
+        "observed_live_size_bytes": "NOT_RECORDED",
+        "path": "native_wei.py"
+      }
+    ],
+    "observed_utc": "2026-10-16T12:40:04Z"
+  },
+  "immutable_hashes": [
+    {
+      "base_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "path": "r2_sender.py",
+      "same": true,
+      "snapshot_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    {
+      "base_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "path": "create_entrypoint.py",
+      "same": true,
+      "snapshot_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    {
+      "base_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "path": "native_ledger_rebuild.py",
+      "same": true,
+      "snapshot_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8"
+    },
+    {
+      "base_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "path": "ArbExecutorV3.sol",
+      "same": true,
+      "snapshot_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+    },
+    {
+      "base_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "path": "runtime.bin",
+      "same": true,
+      "snapshot_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "base_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "path": "initcode.bin",
+      "same": true,
+      "snapshot_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+    }
+  ],
+  "prior_T475": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+    "sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+    "unchanged": true,
+    "verdict": "REJECT"
+  },
+  "prior_four_materials": [
+    {
+      "name": "gas-plan.json",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/gas-plan.json",
+      "sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+      "size_bytes": 1392
+    },
+    {
+      "name": "asset-plan.json",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/asset-plan.json",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "size_bytes": 310
+    },
+    {
+      "name": "deployment-evidence.json",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/deployment-evidence.json",
+      "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+      "size_bytes": 544
+    },
+    {
+      "name": "cross-sender-ledger.json",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/cross-sender-ledger.json",
+      "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+      "size_bytes": 538
+    }
+  ],
+  "reviewed_snapshot": {
+    "append_entrypoint_sha256": "3c64655d1ecbd599cb1dc82029907b05b944595af60ce888721fdc07ed520763",
+    "closure": "b85885812df763e805f1ab66104070254700b5371e51de7a2a1c50e4011eda45",
+    "early_smoke_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "entry_count": 410,
+    "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+    "native_wei_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub",
+    "source_candidate_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+    "verified_member_errors": []
+  },
+  "trusted_root": {
+    "expected": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+    "file": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+    "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  },
+  "wei_caps_base": {
+    "CREATE_CAP": 300000000000000,
+    "DAY_CAP": 1000000000000000,
+    "ENVELOPE_CAP": 2000000000000000,
+    "NATIVE_FLOOR": 400000000000000,
+    "REVERT_DAY_CAP": 390000000000000,
+    "SMOKE_CAP": 30000000000000
+  },
+  "wei_caps_snapshot": {
+    "CREATE_CAP": 300000000000000,
+    "DAY_CAP": 1000000000000000,
+    "ENVELOPE_CAP": 2000000000000000,
+    "NATIVE_FLOOR": 400000000000000,
+    "REVERT_DAY_CAP": 390000000000000,
+    "SMOKE_CAP": 30000000000000
+  }
+}

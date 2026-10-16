@@ -1,0 +1,54 @@
+{
+  "actual_fee_wei": 0,
+  "append_status": "APPENDED_ONCE",
+  "captured_before_lock_seconds": 60.0,
+  "captured_utc": "2026-10-16T12:30:31.156624+00:00",
+  "envelope_spent_wei": 70145101650000,
+  "evidence_dir_mode": "0o500",
+  "evidence_files": [
+    {
+      "mode_octal": "0o400",
+      "name": "append-result.json",
+      "sha256": "b582ab5057e5837de3093853f24afe48bdc56da41b307a7a2309dff0fc9b9f10",
+      "size_bytes": 198
+    },
+    {
+      "mode_octal": "0o400",
+      "name": "live-out-absence-observation.json",
+      "sha256": "1eeb889c9f1ab58c487d0588d4671f3f9d133f0fd9e884a38d23e183384acab2",
+      "size_bytes": 782
+    },
+    {
+      "mode_octal": "0o400",
+      "name": "not-submitted-evidence.json",
+      "sha256": "7a74d335e318533e56ab9b21b1e88dd3fe9e13ce694e1d999f4c2636e363db67",
+      "size_bytes": 2264
+    },
+    {
+      "mode_octal": "0o400",
+      "name": "original-failure-report.md",
+      "sha256": "def3e63b8f95570b48ae0bbe0ca7f6ec0c33833186e7110196f69b96f59ae878",
+      "size_bytes": 55
+    },
+    {
+      "mode_octal": "0o400",
+      "name": "readonly-reconciliation.json",
+      "sha256": "0572693561021dc2df5d5e71cfb6bd0edc4f96290f12a5aea9368743709acbb0",
+      "size_bytes": 1080
+    }
+  ],
+  "last_event": "not_submitted",
+  "last_seq": 8,
+  "ledger_after_sha256": "bb73f8d36aeeea55a26b514dae1319b686a44ede2725eca32b30bb12f16ca5ff",
+  "ledger_before_sha256": "a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de",
+  "lock_acquired_utc": "2026-10-16T12:31:31.156908+00:00",
+  "network_used": false,
+  "next_nonce": 319,
+  "old_eight_rows_byte_prefix_preserved": true,
+  "production_paths_used": false,
+  "released_reserve_wei": 9454536000000,
+  "row_count": 9,
+  "synthetic_test_only": true,
+  "test": "pre-lock snapshot accepted under test-only lock",
+  "unknown": false
+}

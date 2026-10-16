@@ -1,0 +1,43 @@
+{
+  "copies": [
+    {
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub",
+      "entries": 410,
+      "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "member_pin_mismatches": [],
+      "test_artifacts_retained": true
+    },
+    {
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-early-smoke-copy-33rnmfpe",
+      "entries": 410,
+      "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "member_pin_mismatches": [],
+      "test_artifacts_retained": true
+    },
+    {
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j",
+      "entries": 410,
+      "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "member_pin_mismatches": [],
+      "test_artifacts_retained": true
+    }
+  ],
+  "copy0_support_inputs": {
+    "auth_file_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+    "files": [
+      "inputs/asset-plan.json",
+      "inputs/cross-sender-ledger.json"
+    ],
+    "materials_source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs",
+    "network_guard_created_only_inside_test_copy": true
+  },
+  "missing_unmanifested_historical_support": {
+    "T178_root_verification_fixture": false,
+    "bootstrap_evidence_in_live_candidate_at_initial_observation": true,
+    "fabricated": false,
+    "root_preflight_evidence": false
+  },
+  "pinned_entry_count": 410,
+  "pinned_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+  "schema": "t477-retained-test-copies/v1"
+}

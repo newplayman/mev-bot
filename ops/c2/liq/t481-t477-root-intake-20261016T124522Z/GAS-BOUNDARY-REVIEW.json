@@ -1,0 +1,112 @@
+{
+  "caps_base": {
+    "CREATE_CAP": 300000000000000,
+    "DAY_CAP": 1000000000000000,
+    "ENVELOPE_CAP": 2000000000000000,
+    "NATIVE_FLOOR": 400000000000000,
+    "REVERT_DAY_CAP": 390000000000000,
+    "SMOKE_CAP": 30000000000000
+  },
+  "caps_snapshot": {
+    "CREATE_CAP": 300000000000000,
+    "DAY_CAP": 1000000000000000,
+    "ENVELOPE_CAP": 2000000000000000,
+    "NATIVE_FLOOR": 400000000000000,
+    "REVERT_DAY_CAP": 390000000000000,
+    "SMOKE_CAP": 30000000000000
+  },
+  "caps_unchanged": true,
+  "declared_old_gas_review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+  "gas_material_status": "NOT_FINAL",
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "gas_plan_source_pins": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+  },
+  "missing": [
+    "new gas plan source pins must include final early_smoke SHA 9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "no new gas-bound review is a member of frozen 410 source",
+    "do not reuse old review bound to early_smoke SHA 19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+  ],
+  "old_external_review_pins": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+  },
+  "old_external_review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+  "old_review_reused": false,
+  "rpc42_recorded_replay": {
+    "actual_signed_max_fee_per_gas_wei": 60096000,
+    "base_fee_per_gas_wei": 20150000,
+    "frames": 42,
+    "ledger_reserve_wei": 9454536000000,
+    "network_calls": 0,
+    "note": "the trace cost and new RID ledger reserve are distinct",
+    "raw_signed_transaction_persisted": false,
+    "signer_called_after_gate": true,
+    "submit_called": false,
+    "synthetic_sign_called_in_memory": true,
+    "transaction_fee_wei": 9374976000000
+  },
+  "six_checks": [
+    {
+      "requirement": "actual transaction gas * actual transaction maxFeePerGas",
+      "result": "PASS"
+    },
+    {
+      "requirement": "latest baseFee <= actual signed maxFeePerGas",
+      "result": "PASS"
+    },
+    {
+      "requirement": "reserve + SMOKE/DAY/ENVELOPE caps and rollback cap",
+      "result": "PASS"
+    },
+    {
+      "requirement": "nonce latest/pending match prepared nonce",
+      "result": "PASS"
+    },
+    {
+      "requirement": "balance unchanged and above native floor + fee",
+      "result": "PASS"
+    },
+    {
+      "requirement": "signer/key-read after final gate; true state recorded after construction",
+      "result": "PASS"
+    }
+  ],
+  "snapshot_source_pins": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+  },
+  "source_lines": {
+    "fee_fields": "early_smoke.py:467-486",
+    "nonce_balance": "early_smoke.py:487-492",
+    "signer_order": "early_smoke.py:604-609"
+  },
+  "source_pins_match": false,
+  "source_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+  "supplemental_numeric_probes": [
+    {
+      "actual_signed_max_fee_wei": 20200000,
+      "base_fee_wei": 20120000,
+      "name": "basefee +0.6%",
+      "result": "PASS"
+    },
+    {
+      "actual_signed_max_fee_wei": 20200000,
+      "base_fee_wei": 20200000,
+      "name": "basefee +1% equal maxFee",
+      "result": "PASS"
+    },
+    {
+      "actual_signed_max_fee_wei": 20200000,
+      "base_fee_wei": 20200001,
+      "name": "basefee one wei over actual maxFee",
+      "result": "REJECT:FINAL_SIGN_MAX_FEE_BOUNDARY"
+    },
+    {
+      "name": "above cost cap",
+      "result": "REJECT:FINAL_SIGN_COST_CAP_BOUNDARY"
+    }
+  ],
+  "verdict": "CODE_GATE_ACCEPT_MATERIAL_BINDING_NOT_FINAL"
+}

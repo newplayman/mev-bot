@@ -1,0 +1,23 @@
+{
+  "assessment": "candidate manifest remains c56/410 but at least two member bytes no longer match; no further live candidate files read after detection; review remains bound only to retained original snapshot S",
+  "early_smoke_sha256_observed": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+  "manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/SOURCE-MANIFEST-T045-FINAL.json",
+  "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+  "manifest_sha256_still_c56": true,
+  "mismatches_observed_at_least": [
+    {
+      "manifest_sha256": "3c64655d1ecbd599cb1dc82029907b05b944595af60ce888721fdc07ed520763",
+      "manifest_size_bytes": 5731,
+      "observed_live_sha256": "2b3a6506b2585c3ea9dfdbd5b138dc5482e57168aadcc581c8b731b537b9442b",
+      "observed_live_size_bytes": 9894,
+      "path": "append_t472_final_sign_boundary_once.py"
+    },
+    {
+      "manifest_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+      "observed_live_sha256": "53b7287e040bf4afe9579759396d71c01778c02e9547eb5a7f6c8a68dce3be0f",
+      "observed_live_size_bytes": "NOT_RECORDED",
+      "path": "native_wei.py"
+    }
+  ],
+  "observed_utc": "2026-10-16T12:40:04Z"
+}

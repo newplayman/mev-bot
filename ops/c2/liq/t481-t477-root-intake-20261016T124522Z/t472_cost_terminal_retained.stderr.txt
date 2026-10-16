@@ -1,0 +1,13 @@
+test_basefee_above_actual_maxfee_and_cost_cap_fail (test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_above_actual_maxfee_and_cost_cap_fail) ... ok
+test_basefee_plus_0_6_percent_uses_actual_signer_transaction (test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_plus_0_6_percent_uses_actual_signer_transaction) ... ok
+test_authentic_eight_rows_and_legacy_terminal_read (test_t472_cost_terminal.T472LedgerTerminalTests.test_authentic_eight_rows_and_legacy_terminal_read) ... ok
+test_hash_mismatch_nonce_balance_and_duplicate_are_rejected (test_t472_cost_terminal.T472LedgerTerminalTests.test_hash_mismatch_nonce_balance_and_duplicate_are_rejected) ... ok
+test_live_out_final_gate_or_submit_audit_presence_rejects_append (test_t472_cost_terminal.T472LedgerTerminalTests.test_live_out_final_gate_or_submit_audit_presence_rejects_append) ... ok
+test_readonly_nonce_or_balance_change_is_rejected (test_t472_cost_terminal.T472LedgerTerminalTests.test_readonly_nonce_or_balance_change_is_rejected) ... ok
+test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative (test_t472_cost_terminal.T472LedgerTerminalTests.test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative) ... ok
+test_signer_and_key_read_facts_and_live_out_observation_are_mandatory (test_t472_cost_terminal.T472LedgerTerminalTests.test_signer_and_key_read_facts_and_live_out_observation_are_mandatory) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.013s
+
+OK

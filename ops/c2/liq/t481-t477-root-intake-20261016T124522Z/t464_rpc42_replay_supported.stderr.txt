@@ -1,0 +1,27 @@
+test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key (test_t464_live_rpc42_replay.T464LiveReplayTests.test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key) ... ERROR
+
+======================================================================
+ERROR: test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key (test_t464_live_rpc42_replay.T464LiveReplayTests.test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub/tests/test_t464_live_rpc42_replay.py", line 98, in test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key
+    c.run(mode='mock-live',out=out)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub/early_smoke.py", line 568, in run
+    if self.auth_path is None or hash_file(self.auth_path)!=nw.R2_SHA:raise SmokeBlocked('R2_AUTH_BINDING_BLOCKED')
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub/early_smoke.py", line 50, in hash_file
+    def hash_file(p:Path)->str:return sha(p.read_bytes())
+                                          ~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.035s
+
+FAILED (errors=1)

@@ -1,0 +1,63 @@
+{
+  "_meta": {
+    "candidate_source_manifest_entries": 410,
+    "candidate_source_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+    "computed_from": "retained pinned snapshot; early_smoke.main lines 687-688 AST + SmokeBundle.verify; 18 literal keys matched",
+    "gas_review_status": "NOT_FINAL",
+    "material_sources": [
+      {
+        "name": "gas-plan.json",
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/gas-plan.json",
+        "sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+        "size_bytes": 1392
+      },
+      {
+        "name": "asset-plan.json",
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/asset-plan.json",
+        "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+        "size_bytes": 310
+      },
+      {
+        "name": "deployment-evidence.json",
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/deployment-evidence.json",
+        "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+        "size_bytes": 544
+      },
+      {
+        "name": "cross-sender-ledger.json",
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/cross-sender-ledger.json",
+        "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+        "size_bytes": 538
+      }
+    ],
+    "not_reused": [
+      "old binding",
+      "old gas review",
+      "old role qualification"
+    ],
+    "role": "independent_review",
+    "schema": "t477-independent-preliminary-bindings/v1",
+    "source_closure_sha256": "b85885812df763e805f1ab66104070254700b5371e51de7a2a1c50e4011eda45",
+    "trusted_root_file": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+    "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+    "verdict": "REJECT"
+  },
+  "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "candidate_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+  "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "create_native_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+  "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+  "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+  "runtime_config_sha256": "ba206784a4220177a43a508232e7eb969e34ec20e5063644c65f0143a880c566",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "smoke_config_sha256": "bd0f5e818479655182bbf3df5ca321a87232f38fd7739f2473fd668280e01697",
+  "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+  "smoke_module_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+  "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+  "stage": "smoke",
+  "stage_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0"
+}

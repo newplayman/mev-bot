@@ -1,0 +1,296 @@
+{
+  "broad_suite": {
+    "errors": 35,
+    "exit_code": 1,
+    "failures": 16,
+    "limitations": [
+      "bootstrap-evidence/root-preflight/T178 fixture inputs are missing from manifest-based test copy; candidate source contains unmanifested bootstrap input but no raw T178 root-verification fixture.",
+      "T148 gas review cases use old source/review pins; no current gas review is available.",
+      "No result from this suite is relabeled PASS."
+    ],
+    "stderr_path": "full_suite.stderr.txt",
+    "stderr_sha256": "7331e6a3c91c09061fdf4ccb320eddd94ad90cd9dd2b9f20fd439f8ef91740a1",
+    "stdout_path": "full_suite.stdout.txt",
+    "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+    "tests": 135
+  },
+  "copy_integrity": [
+    {
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub",
+      "entries": 410,
+      "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "member_pin_mismatches": [],
+      "test_artifacts_retained": true
+    },
+    {
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-early-smoke-copy-33rnmfpe",
+      "entries": 410,
+      "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "member_pin_mismatches": [],
+      "test_artifacts_retained": true
+    },
+    {
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j",
+      "entries": 410,
+      "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "member_pin_mismatches": [],
+      "test_artifacts_retained": true
+    }
+  ],
+  "old_T475_logs_reused_as_current": false,
+  "raw_logs": [
+    {
+      "path": "t472_cost_terminal_retained.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t472_cost_terminal_retained.stderr.txt",
+      "sha256": "5d158c060b712e3f7a8060fa96d0dfcce623148f138c9cfa3c3e650ef5b87257",
+      "size_bytes": 1504
+    },
+    {
+      "path": "baseline_t273_terminal.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "baseline_t273_terminal.stderr.txt",
+      "sha256": "552466dde0c2eef72bdc035019491fd7f96e25f44fa66cba8e4a1431bfc55959",
+      "size_bytes": 1292
+    },
+    {
+      "path": "t436_append_compatibility.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t436_append_compatibility.stderr.txt",
+      "sha256": "c07652f42d0b6979dd3d245f52794558dd27861b8670432a31385172cf890411",
+      "size_bytes": 778
+    },
+    {
+      "path": "t238_gas_authorized_fixes.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t238_gas_authorized_fixes.stderr.txt",
+      "sha256": "38a6883fb464e19f678a8155766a16223cce8e8a6507f77dbedc2c507e025cab",
+      "size_bytes": 1446
+    },
+    {
+      "path": "early_smoke.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "early_smoke.stderr.txt",
+      "sha256": "92c81a9b0fd2b2b6cb879f4e38ae98ec234f720589eb6729e0e3788368225cc9",
+      "size_bytes": 7998
+    },
+    {
+      "path": "early_smoke_allowlisted.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "early_smoke_allowlisted.stderr.txt",
+      "sha256": "44041ecae6c17ee92d79cc41c2ddae7db380d0a53483ec188847a87e7be3376e",
+      "size_bytes": 7806
+    },
+    {
+      "path": "early_smoke_isolated.stdout.txt",
+      "sha256": "0661dbb861e27a2fdd0fc41a817ec6453dc340c39b503740c7826d83390ada4f",
+      "size_bytes": 133
+    },
+    {
+      "path": "early_smoke_isolated.stderr.txt",
+      "sha256": "c9feac0468b5517fc682ccd05c3396856d48c3e833691c824952b721b08b397e",
+      "size_bytes": 267
+    },
+    {
+      "path": "full_suite.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "full_suite.stderr.txt",
+      "sha256": "7331e6a3c91c09061fdf4ccb320eddd94ad90cd9dd2b9f20fd439f8ef91740a1",
+      "size_bytes": 105534
+    },
+    {
+      "path": "t472_cost_terminal.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t472_cost_terminal.stderr.txt",
+      "sha256": "e6987c0663c777111acdbeff2fe3320759c338ccbf1fe2393b375c10cf4610fc",
+      "size_bytes": 763
+    },
+    {
+      "path": "t472_cost_terminal_discover.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t472_cost_terminal_discover.stderr.txt",
+      "sha256": "c1279d0666606c14227c429185873d4cf2d80e233caa78afed5ee174f54a1da7",
+      "size_bytes": 1504
+    },
+    {
+      "path": "t464_rpc42_replay.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t464_rpc42_replay.stderr.txt",
+      "sha256": "10ef7bcdbfe28eb750418a7987cfff3c7113e94a53c08fe49bac5fb8e7fb1893",
+      "size_bytes": 787
+    },
+    {
+      "path": "t464_rpc42_replay_discover.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t464_rpc42_replay_discover.stderr.txt",
+      "sha256": "91ae79c54728239b0f32d693205412f04c92973c04942bbabc33689f5e4ca50b",
+      "size_bytes": 2024
+    },
+    {
+      "path": "t464_rpc42_replay_supported.stdout.txt",
+      "sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "size_bytes": 25
+    },
+    {
+      "path": "t464_rpc42_replay_supported.stderr.txt",
+      "sha256": "8c80386173bf729e100cdd06840aa975ab9c48d72dc3416dd7e3869c0c5f97c6",
+      "size_bytes": 2594
+    }
+  ],
+  "schema": "t477-offline-test-results/v1",
+  "selected_pass_counts": {
+    "T238": 8,
+    "T273": 6,
+    "T436": 4,
+    "T464": 1,
+    "T472": 8,
+    "early_smoke_isolated": 1
+  },
+  "selected_runs": [
+    {
+      "classification": "pass",
+      "command": "python -m unittest discover -s tests -p test_t472_cost_terminal.py -v",
+      "exit_code": 0,
+      "stderr_path": "t472_cost_terminal_retained.stderr.txt",
+      "stderr_sha256": "5d158c060b712e3f7a8060fa96d0dfcce623148f138c9cfa3c3e650ef5b87257",
+      "stdout_path": "t472_cost_terminal_retained.stdout.txt",
+      "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "summary": "OK",
+      "tag": "T472 terminal/cost",
+      "tests_run": 8
+    },
+    {
+      "classification": "pass; synthetic signer, stop before submit",
+      "command": "python -m unittest discover -s tests -p test_t464_live_rpc42_replay.py -v",
+      "exit_code": null,
+      "stderr_path": "t464_live_rpc42_replay_authsupported.stderr.txt",
+      "stderr_sha256": null,
+      "stdout_path": "t464_live_rpc42_replay_authsupported.stdout.txt",
+      "stdout_sha256": null,
+      "summary": "NO_UNITTEST_SUMMARY",
+      "tag": "T464 RPC42 replay",
+      "tests_run": null
+    },
+    {
+      "classification": "pass",
+      "command": "python -m unittest discover -s tests -p test_t273_non_submitted_terminal.py -v",
+      "exit_code": 0,
+      "stderr_path": "baseline_t273_terminal.stderr.txt",
+      "stderr_sha256": "552466dde0c2eef72bdc035019491fd7f96e25f44fa66cba8e4a1431bfc55959",
+      "stdout_path": "baseline_t273_terminal.stdout.txt",
+      "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "summary": "OK",
+      "tag": "T273 terminal compatibility",
+      "tests_run": 6
+    },
+    {
+      "classification": "pass",
+      "command": "python -m unittest discover -s tests -p test_t436_append_entrypoint.py -v",
+      "exit_code": 0,
+      "stderr_path": "t436_append_compatibility.stderr.txt",
+      "stderr_sha256": "c07652f42d0b6979dd3d245f52794558dd27861b8670432a31385172cf890411",
+      "stdout_path": "t436_append_compatibility.stdout.txt",
+      "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "summary": "OK",
+      "tag": "T436 append compatibility",
+      "tests_run": 4
+    },
+    {
+      "classification": "pass",
+      "command": "python -m unittest discover -s tests -p test_t238_authorized_fixes.py -v",
+      "exit_code": 0,
+      "stderr_path": "t238_gas_authorized_fixes.stderr.txt",
+      "stderr_sha256": "38a6883fb464e19f678a8155766a16223cce8e8a6507f77dbedc2c507e025cab",
+      "stdout_path": "t238_gas_authorized_fixes.stdout.txt",
+      "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "summary": "OK",
+      "tag": "T238 fee regression",
+      "tests_run": 8
+    },
+    {
+      "classification": "guard-induced subprocess errors; not candidate outcome",
+      "command": "python -m unittest discover -s tests -p test_early_smoke.py -v",
+      "exit_code": 1,
+      "stderr_path": "early_smoke.stderr.txt",
+      "stderr_sha256": "92c81a9b0fd2b2b6cb879f4e38ae98ec234f720589eb6729e0e3788368225cc9",
+      "stdout_path": "early_smoke.stdout.txt",
+      "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "summary": "FAILED (errors=2)",
+      "tag": "early smoke whole module, blanket guard",
+      "tests_run": 30
+    },
+    {
+      "classification": "one test-order failure; affected test isolated pass",
+      "command": "python -m unittest discover -s tests -p test_early_smoke.py -v",
+      "exit_code": 1,
+      "stderr_path": "early_smoke_allowlisted.stderr.txt",
+      "stderr_sha256": "44041ecae6c17ee92d79cc41c2ddae7db380d0a53483ec188847a87e7be3376e",
+      "stdout_path": "early_smoke_allowlisted.stdout.txt",
+      "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "summary": "FAILED (failures=1)",
+      "tag": "early smoke whole module, allowlisted guard",
+      "tests_run": 30
+    },
+    {
+      "classification": "pass",
+      "command": "unittest.loadTestsFromName(EarlySmokeTests.test_cli_mock_qualified_readonly_uses_entrypoint_and_exits_zero)",
+      "exit_code": 0,
+      "stderr_path": "early_smoke_isolated.stderr.txt",
+      "stderr_sha256": "c9feac0468b5517fc682ccd05c3396856d48c3e833691c824952b721b08b397e",
+      "stdout_path": "early_smoke_isolated.stdout.txt",
+      "stdout_sha256": "0661dbb861e27a2fdd0fc41a817ec6453dc340c39b503740c7826d83390ada4f",
+      "summary": "OK",
+      "tag": "early smoke isolated affected test",
+      "tests_run": 1
+    },
+    {
+      "classification": "135 tests; 16 failures/35 errors, missing unmanifested historic data + old gas-review bindings; not a passing suite",
+      "command": "python -m unittest discover -s tests -v",
+      "exit_code": 1,
+      "stderr_path": "full_suite.stderr.txt",
+      "stderr_sha256": "7331e6a3c91c09061fdf4ccb320eddd94ad90cd9dd2b9f20fd439f8ef91740a1",
+      "stdout_path": "full_suite.stdout.txt",
+      "stdout_sha256": "d76800b4f3ec24cd8b3a50e83a704fcad52a9a748a7208e76ef548dc458e9e40",
+      "summary": "FAILED (failures=16, errors=35)",
+      "tag": "all 14 manifest test modules",
+      "tests_run": 135
+    }
+  ],
+  "signature_scan": {
+    "RPC42_trace_contains_sha256_only": true,
+    "long_raw_tx_pattern_found": false
+  }
+}

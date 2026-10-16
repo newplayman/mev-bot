@@ -1,0 +1,254 @@
+{
+  "NEW_ENTRYPOINT_VERDICT": "REJECT",
+  "TERMINAL_EVIDENCE_VERDICT": "REJECT",
+  "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "authorization_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t468-smoke-finalgate-newscope-draft-20261016T112420Z/USER-AUTH-DRAFT.txt",
+  "authorization_sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4",
+  "base_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "candidate_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+  "candidate_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+  "conditions": [
+    "Re-freeze a new unique candidate whose source members all match its manifest; do not reuse moved c56/410 path as pinned.",
+    "Fix the lock-before-snapshot guarantee and add a test proving any pre-lock snapshot is rejected.",
+    "Create a new gas plan and gas-bound review bound to the final source; the old review SHA is not reused.",
+    "C2 wraps this review with real git provenance and dispatch PID.",
+    "T1J separately reviews new RID and production append; any eventual production readonly/stat/final approval/smoke remain downstream.",
+    "Bootstrap expires 2026-10-17T00:00Z; auth window ends 2026-10-21T19:38:20Z."
+  ],
+  "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "create_native_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+  "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+  "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+  "findings": [
+    {
+      "counterexample": "PRELOCK-SNAPSHOT-COUNTEREXAMPLE.json",
+      "counterexample_observation": {
+        "append_status": "APPENDED_ONCE",
+        "captured_before_lock_seconds": 60.0,
+        "production_or_network_used": false,
+        "synthetic_ledger_only": true
+      },
+      "id": "T477-F1",
+      "locations": [
+        {
+          "detail": "evidence JSON parsed before lock",
+          "file": "append_t472_final_sign_boundary_once.py",
+          "line": 16
+        },
+        {
+          "detail": "wallet lock acquired after evidence read",
+          "file": "append_t472_final_sign_boundary_once.py",
+          "line": 18
+        },
+        {
+          "detail": "captured_utc validated by age window 0..120 seconds, not ordered after lock acquisition",
+          "file": "native_wei.py",
+          "lines": [
+            93,
+            97
+          ]
+        }
+      ],
+      "required_behavior": "under acquired wallet lock perform a new same-round chainId/latest/pending/balance/no-submit/no-chain reconciliation and bind captured time after lock; reject any stale/prelock snapshot",
+      "severity": "BLOCKING",
+      "title": "入口未保证锁后新采同轮链状态"
+    },
+    {
+      "assessment": "current candidate path cannot be called the c56/410 frozen source; audit conclusion binds only retained snapshot S; no moving-target source was chased",
+      "id": "T477-F2",
+      "locations": [
+        {
+          "manifest_sha256": "3c64655d1ecbd599cb1dc82029907b05b944595af60ce888721fdc07ed520763",
+          "observed_sha256": "2b3a6506b2585c3ea9dfdbd5b138dc5482e57168aadcc581c8b731b537b9442b",
+          "path": "append_t472_final_sign_boundary_once.py"
+        },
+        {
+          "manifest_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+          "observed_sha256": "53b7287e040bf4afe9579759396d71c01778c02e9547eb5a7f6c8a68dce3be0f",
+          "path": "native_wei.py"
+        }
+      ],
+      "manifest_sha256_remained": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "severity": "BLOCKING",
+      "title": "冻结候选路径在独审期间与其410项manifest漂移"
+    }
+  ],
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "gas_review": {
+    "caps_base": {
+      "CREATE_CAP": 300000000000000,
+      "DAY_CAP": 1000000000000000,
+      "ENVELOPE_CAP": 2000000000000000,
+      "NATIVE_FLOOR": 400000000000000,
+      "REVERT_DAY_CAP": 390000000000000,
+      "SMOKE_CAP": 30000000000000
+    },
+    "caps_snapshot": {
+      "CREATE_CAP": 300000000000000,
+      "DAY_CAP": 1000000000000000,
+      "ENVELOPE_CAP": 2000000000000000,
+      "NATIVE_FLOOR": 400000000000000,
+      "REVERT_DAY_CAP": 390000000000000,
+      "SMOKE_CAP": 30000000000000
+    },
+    "caps_unchanged": true,
+    "declared_old_gas_review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+    "gas_material_status": "NOT_FINAL",
+    "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+    "gas_plan_source_pins": {
+      "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+    },
+    "missing": [
+      "new gas plan source pins must include final early_smoke SHA 9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "no new gas-bound review is a member of frozen 410 source",
+      "do not reuse old review bound to early_smoke SHA 19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+    ],
+    "old_external_review_pins": {
+      "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+    },
+    "old_external_review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+    "old_review_reused": false,
+    "rpc42_recorded_replay": {
+      "actual_signed_max_fee_per_gas_wei": 60096000,
+      "base_fee_per_gas_wei": 20150000,
+      "frames": 42,
+      "ledger_reserve_wei": 9454536000000,
+      "network_calls": 0,
+      "note": "the trace cost and new RID ledger reserve are distinct",
+      "raw_signed_transaction_persisted": false,
+      "signer_called_after_gate": true,
+      "submit_called": false,
+      "synthetic_sign_called_in_memory": true,
+      "transaction_fee_wei": 9374976000000
+    },
+    "six_checks": [
+      {
+        "requirement": "actual transaction gas * actual transaction maxFeePerGas",
+        "result": "PASS"
+      },
+      {
+        "requirement": "latest baseFee <= actual signed maxFeePerGas",
+        "result": "PASS"
+      },
+      {
+        "requirement": "reserve + SMOKE/DAY/ENVELOPE caps and rollback cap",
+        "result": "PASS"
+      },
+      {
+        "requirement": "nonce latest/pending match prepared nonce",
+        "result": "PASS"
+      },
+      {
+        "requirement": "balance unchanged and above native floor + fee",
+        "result": "PASS"
+      },
+      {
+        "requirement": "signer/key-read after final gate; true state recorded after construction",
+        "result": "PASS"
+      }
+    ],
+    "snapshot_source_pins": {
+      "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+    },
+    "source_lines": {
+      "fee_fields": "early_smoke.py:467-486",
+      "nonce_balance": "early_smoke.py:487-492",
+      "signer_order": "early_smoke.py:604-609"
+    },
+    "source_pins_match": false,
+    "source_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "supplemental_numeric_probes": [
+      {
+        "actual_signed_max_fee_wei": 20200000,
+        "base_fee_wei": 20120000,
+        "name": "basefee +0.6%",
+        "result": "PASS"
+      },
+      {
+        "actual_signed_max_fee_wei": 20200000,
+        "base_fee_wei": 20200000,
+        "name": "basefee +1% equal maxFee",
+        "result": "PASS"
+      },
+      {
+        "actual_signed_max_fee_wei": 20200000,
+        "base_fee_wei": 20200001,
+        "name": "basefee one wei over actual maxFee",
+        "result": "REJECT:FINAL_SIGN_MAX_FEE_BOUNDARY"
+      },
+      {
+        "name": "above cost cap",
+        "result": "REJECT:FINAL_SIGN_COST_CAP_BOUNDARY"
+      }
+    ],
+    "verdict": "CODE_GATE_ACCEPT_MATERIAL_BINDING_NOT_FINAL"
+  },
+  "git_commit": "UNKNOWN_C2_REAL_PROVENANCE_PENDING",
+  "identity": "nonauthor independent session",
+  "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+  "known_nonblocking_baseline_limitations": [
+    {
+      "item": "generic settle/held limitation",
+      "not_reopened": true,
+      "status": "NONBLOCKING_BY_T1J_2026-10-16T10:20Z"
+    }
+  ],
+  "native_accounting_mechanics": "ACCEPT",
+  "observed_utc": "2026-10-16T12:40:04Z",
+  "prior_411_to_410": "UNKNOWN: no full 411 member list retained",
+  "prior_T475_review_preserved": {
+    "old_T475_test_results_reused": false,
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+    "rewritten": false,
+    "sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+    "verdict": "REJECT"
+  },
+  "production_actions": {
+    "HTTP_external": 0,
+    "RPC": 0,
+    "SSH": 0,
+    "production_ledger_reads_writes": 0,
+    "production_lock": 0,
+    "real_key_reads": 0,
+    "real_signatures": 0,
+    "service_lifecycle": 0,
+    "submission": 0
+  },
+  "reviewed_snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-candidate-copy-0tjxf6ub",
+  "reviewer_effort": "xhigh",
+  "reviewer_model": "gpt-6-luna",
+  "reviewer_os_pid": "UNKNOWN",
+  "reviewer_os_pid_source": "C2 dispatch PID not present in session evidence; no process list/environment inspected",
+  "reviewer_session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "role": "independent_review",
+  "runtime_config_sha256": "ba206784a4220177a43a508232e7eb969e34ec20e5063644c65f0143a880c566",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "schema": "t477-independent-review/v1",
+  "scope_verdicts": {
+    "A_material_diff": "ACCEPT",
+    "current_live_candidate_path": "REJECT due T477-F2 manifest drift",
+    "gas_code": "ACCEPT",
+    "gas_review_binding": "NOT_FINAL",
+    "immutable_components_and_wei_caps": "ACCEPT",
+    "manifest_and_closure_of_retained_snapshot": "ACCEPT",
+    "native_accounting_mechanics": "ACCEPT",
+    "new_entrypoint": "REJECT",
+    "original_410_snapshot": "REJECT due T477-F1",
+    "production_readiness": "BLOCKED",
+    "terminal_evidence": "REJECT"
+  },
+  "smoke_config_sha256": "bd0f5e818479655182bbf3df5ca321a87232f38fd7739f2473fd668280e01697",
+  "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+  "smoke_module_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+  "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+  "stage": "smoke",
+  "stage_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+  "verdict": "REJECT"
+}

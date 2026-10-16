@@ -1,0 +1,913 @@
+test_author_qualification_missing_is_blocked (test_early_smoke.EarlySmokeTests.test_author_qualification_missing_is_blocked) ... ok
+test_author_uuid_cannot_create_review_acceptance (test_early_smoke.EarlySmokeTests.test_author_uuid_cannot_create_review_acceptance) ... ok
+test_calldata_is_exact_empty_leg_case (test_early_smoke.EarlySmokeTests.test_calldata_is_exact_empty_leg_case) ... ok
+test_cli_missing_qualification_is_explicit_block_not_path_exception (test_early_smoke.EarlySmokeTests.test_cli_missing_qualification_is_explicit_block_not_path_exception) ... ok
+test_cli_mock_qualified_readonly_uses_entrypoint_and_exits_zero (test_early_smoke.EarlySmokeTests.test_cli_mock_qualified_readonly_uses_entrypoint_and_exits_zero) ... FAIL
+test_cli_requires_explicit_isolated_paths_for_readonly_and_production_paths_for_live (test_early_smoke.EarlySmokeTests.test_cli_requires_explicit_isolated_paths_for_readonly_and_production_paths_for_live) ... ok
+test_cross_sender_new_nonce_is_blocked (test_early_smoke.EarlySmokeTests.test_cross_sender_new_nonce_is_blocked) ... ok
+test_cross_sender_proof_refreshes_dynamic_head_nonce_without_pinning_result_sha (test_early_smoke.EarlySmokeTests.test_cross_sender_proof_refreshes_dynamic_head_nonce_without_pinning_result_sha) ... ok
+test_cross_sender_valid_fresh_rpc_count_above_old_limit_is_observed_not_rejected (test_early_smoke.EarlySmokeTests.test_cross_sender_valid_fresh_rpc_count_above_old_limit_is_observed_not_rejected) ... ok
+test_family_archive_is_separate_and_sender_fresh_cannot_be_relabelled (test_early_smoke.EarlySmokeTests.test_family_archive_is_separate_and_sender_fresh_cannot_be_relabelled) ... ok
+test_full_mock_early_revert_lifecycle_completes_with_verified_node_interface_abi (test_early_smoke.EarlySmokeTests.test_full_mock_early_revert_lifecycle_completes_with_verified_node_interface_abi) ... ok
+test_lock_busy_prevents_factory_and_submit (test_early_smoke.EarlySmokeTests.test_lock_busy_prevents_factory_and_submit) ... ok
+test_missing_deployment_stops_before_factory (test_early_smoke.EarlySmokeTests.test_missing_deployment_stops_before_factory) ... ok
+test_node_interface_selector_and_arguments_are_bound (test_early_smoke.EarlySmokeTests.test_node_interface_selector_and_arguments_are_bound) ... ok
+test_node_interface_selector_encoding_and_uint64_decode (test_early_smoke.EarlySmokeTests.test_node_interface_selector_encoding_and_uint64_decode) ... ok
+test_prepare_stops_on_syncing_node_or_execution_head_over_30s (test_early_smoke.EarlySmokeTests.test_prepare_stops_on_syncing_node_or_execution_head_over_30s) ... ok
+test_read_rpc_has_no_spacing_or_shared_request_cap (test_early_smoke.EarlySmokeTests.test_read_rpc_has_no_spacing_or_shared_request_cap) ... ok
+test_receipt_scope_shares_observation_count_without_enforcing_a_cap (test_early_smoke.EarlySmokeTests.test_receipt_scope_shares_observation_count_without_enforcing_a_cap) ... ok
+test_selector_and_intrinsic_are_numeric (test_early_smoke.EarlySmokeTests.test_selector_and_intrinsic_are_numeric) ... ok
+test_smoke_qualification_requires_both_distinct_review_roles (test_early_smoke.EarlySmokeTests.test_smoke_qualification_requires_both_distinct_review_roles) ... ok
+test_socket_guard_blocks_network_connect (test_early_smoke.EarlySmokeTests.test_socket_guard_blocks_network_connect) ... ok
+test_source_binding_detects_modified_copy (test_early_smoke.EarlySmokeTests.test_source_binding_detects_modified_copy) ... ok
+test_stop_union_detects_any_present_sentinel (test_early_smoke.EarlySmokeTests.test_stop_union_detects_any_present_sentinel) ... ok
+test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok
+test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok
+test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok
+test_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok
+test_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok
+test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok
+test_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok
+test_arb_retains_300ms_and_one_block_limits (test_head_gate.HeadGateTests.test_arb_retains_300ms_and_one_block_limits) ... ok
+test_both_real_coordinator_helpers_enforce_fee_interval_before_factory (test_head_gate.HeadGateTests.test_both_real_coordinator_helpers_enforce_fee_interval_before_factory) ... ok
+test_create_coordinator_uses_shared_latest_pre_sign_function (test_head_gate.HeadGateTests.test_create_coordinator_uses_shared_latest_pre_sign_function) ... ok
+test_create_frozen_bundle_binds_new_policy_and_unchanged_executor (test_head_gate.HeadGateTests.test_create_frozen_bundle_binds_new_policy_and_unchanged_executor) ... ok
+test_early_smoke_coordinator_uses_shared_latest_pre_sign_function (test_head_gate.HeadGateTests.test_early_smoke_coordinator_uses_shared_latest_pre_sign_function) ... ok
+test_fee_interval_is_closed_and_preserves_both_original_bounds (test_head_gate.HeadGateTests.test_fee_interval_is_closed_and_preserves_both_original_bounds) ... ok
+test_head_movement_during_sample_requires_canonical_lookup (test_head_gate.HeadGateTests.test_head_movement_during_sample_requires_canonical_lookup) ... ok
+test_latest_rpc_fee_missing_or_nonhex_type_stops_before_more_reads (test_head_gate.HeadGateTests.test_latest_rpc_fee_missing_or_nonhex_type_stops_before_more_reads) ... ok
+test_latest_sample_checks_prepared_canonical_identity (test_head_gate.HeadGateTests.test_latest_sample_checks_prepared_canonical_identity) ... ok
+test_missing_bool_zero_and_negative_fee_inputs_fail_closed (test_head_gate.HeadGateTests.test_missing_bool_zero_and_negative_fee_inputs_fail_closed) ... ok
+test_nonce_pending_fee_balance_and_unknown_reserve_fail_closed (test_head_gate.HeadGateTests.test_nonce_pending_fee_balance_and_unknown_reserve_fail_closed) ... ok
+test_phase_mapping_and_unknown_rejection (test_head_gate.HeadGateTests.test_phase_mapping_and_unknown_rejection) ... ok
+test_prepare_older_than_300ms_and_multiblock_progress_passes_create_smoke (test_head_gate.HeadGateTests.test_prepare_older_than_300ms_and_multiblock_progress_passes_create_smoke) ... ok
+test_prepared_block_reorg_is_rejected (test_head_gate.HeadGateTests.test_prepared_block_reorg_is_rejected) ... ok
+test_repriced_cost_obeys_stage_and_prepared_reserve_caps (test_head_gate.HeadGateTests.test_repriced_cost_obeys_stage_and_prepared_reserve_caps) ... ok
+test_archive_volume_does_not_consume_sender46_but_sender47_stops (test_historical_rebuild.HistoricalClosedDayTests.test_archive_volume_does_not_consume_sender46_but_sender47_stops) ... ERROR
+test_closed_days_replay_exact_fee_carry_with_fixed_height_queries (test_historical_rebuild.HistoricalClosedDayTests.test_closed_days_replay_exact_fee_carry_with_fixed_height_queries) ... ERROR
+test_closed_end_wrong_day_or_parent_break_fails (test_historical_rebuild.HistoricalClosedDayTests.test_closed_end_wrong_day_or_parent_break_fails) ... ERROR
+test_historical_latest_and_wrong_day_transaction_are_rejected (test_historical_rebuild.HistoricalClosedDayTests.test_historical_latest_and_wrong_day_transaction_are_rejected) ... ERROR
+test_missing_nonce_duplicate_fee_and_unknown_balance_fail (test_historical_rebuild.HistoricalClosedDayTests.test_missing_nonce_duplicate_fee_and_unknown_balance_fail) ... ERROR
+test_old_date_latest_head_cannot_be_used_as_historical_closeout (test_historical_rebuild.HistoricalClosedDayTests.test_old_date_latest_head_cannot_be_used_as_historical_closeout) ... ERROR
+test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash (test_historical_rebuild.HistoricalClosedDayTests.test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash) ... ERROR
+test_sender_cap_is_shared_across_nested_closed_day_proofs (test_historical_rebuild.HistoricalClosedDayTests.test_sender_cap_is_shared_across_nested_closed_day_proofs) ... ERROR
+test_sender_fresh_cannot_be_reclassified_as_cached (test_historical_rebuild.HistoricalClosedDayTests.test_sender_fresh_cannot_be_reclassified_as_cached) ... ERROR
+test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory (test_native_ledger_rebuild.LedgerCarryTests.test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory) ... ERROR
+test_ledger_reader_rejects_missing_torn_old_and_nonce_gap (test_native_ledger_rebuild.LedgerCarryTests.test_ledger_reader_rejects_missing_torn_old_and_nonce_gap) ... ok
+test_production_ledger_reader_carries_daily_and_window_spend (test_native_ledger_rebuild.LedgerCarryTests.test_production_ledger_reader_carries_daily_and_window_spend) ... ok
+test_t045_broken_local_hash_chain_blocks_nonce_match_without_proof (test_native_ledger_rebuild.LedgerCarryTests.test_t045_broken_local_hash_chain_blocks_nonce_match_without_proof) ... ok
+test_t045_local_nonce_match_needs_no_daily_proof_and_keeps_cumulative_spend (test_native_ledger_rebuild.LedgerCarryTests.test_t045_local_nonce_match_needs_no_daily_proof_and_keeps_cumulative_spend) ... ok
+test_t045_nonce_mismatch_requires_same_day_rebuilt_proof (test_native_ledger_rebuild.LedgerCarryTests.test_t045_nonce_mismatch_requires_same_day_rebuilt_proof) ... ok
+test_call_cap_and_previous_proof_replay_fail_closed (test_native_ledger_rebuild.RebuildTests.test_call_cap_and_previous_proof_replay_fail_closed) ... ERROR
+test_canonical_nonce_coverage_and_unknown_balance_fail_closed (test_native_ledger_rebuild.RebuildTests.test_canonical_nonce_coverage_and_unknown_balance_fail_closed) ... ERROR
+test_daily_fee_and_carry_rebuilt_from_raw_records (test_native_ledger_rebuild.RebuildTests.test_daily_fee_and_carry_rebuilt_from_raw_records) ... ERROR
+test_production_proof_loader_replays_input_and_rejects_forged_proof (test_native_ledger_rebuild.RebuildTests.test_production_proof_loader_replays_input_and_rejects_forged_proof) ... ERROR
+test_raw_request_binding_sha_id_hash_and_program_mutations_fail (test_native_ledger_rebuild.RebuildTests.test_raw_request_binding_sha_id_hash_and_program_mutations_fail) ... ERROR
+test_sender_remaining_cap_counts_records_and_rejects_invalid_counts (test_native_ledger_rebuild.RebuildTests.test_sender_remaining_cap_counts_records_and_rejects_invalid_counts) ... ERROR
+test_node_interface_abi_matches_bound_official_selector_and_layout (test_t036_four_fix.T036Tests.test_node_interface_abi_matches_bound_official_selector_and_layout) ... ok
+test_receipt_forever_null_bounded_and_fail_closed (test_t036_four_fix.T036Tests.test_receipt_forever_null_bounded_and_fail_closed) ... ok
+test_receipt_future_head_fails_closed (test_t036_four_fix.T036Tests.test_receipt_future_head_fails_closed) ... ok
+test_receipt_null_then_head_plus15_and_minimum_wait (test_t036_four_fix.T036Tests.test_receipt_null_then_head_plus15_and_minimum_wait) ... ok
+test_receipt_reorg_and_status_fail_closed (test_t036_four_fix.T036Tests.test_receipt_reorg_and_status_fail_closed) ... ok
+test_signed_request_audit_success_and_rejection_redacts_raw_sentinel (test_t036_four_fix.T036Tests.test_signed_request_audit_success_and_rejection_redacts_raw_sentinel) ... ok
+test_bad_l1_basefee_estimate_and_wei_caps_stop (test_t148_qualification.T148Tests.test_bad_l1_basefee_estimate_and_wei_caps_stop) ... ok
+test_base_fee_above_prepared_max_stops_before_mock_signer (test_t148_qualification.T148Tests.test_base_fee_above_prepared_max_stops_before_mock_signer) ... ERROR
+test_completed_executor_is_accepted_without_process_liveness (test_t148_qualification.T148Tests.test_completed_executor_is_accepted_without_process_liveness) ... ERROR
+test_create_fee_application_and_success_settlement_have_no_undefined_balance (test_t148_qualification.T148Tests.test_create_fee_application_and_success_settlement_have_no_undefined_balance) ... ok
+test_create_qualification_uses_same_no_signature_provenance (test_t148_qualification.T148Tests.test_create_qualification_uses_same_no_signature_provenance) ... FAIL
+test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) ... 
+  test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='executor_pid') ... FAIL
+  test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='author_uuid') ... FAIL
+  test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='reviewer_uuid') ... FAIL
+  test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='executor_output_path') ... FAIL
+  test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='executor_output_sha256') ... FAIL
+test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) ... 
+  test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='EXCEEDS_REVIEWED') ... FAIL
+  test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='CURRENT_SIMULATION') ... FAIL
+  test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='CURRENT_SIMULATION') ... FAIL
+  test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='CURRENT_SIMULATION') ... FAIL
+test_empty_missing_and_changed_original_output_are_rejected (test_t148_qualification.T148Tests.test_empty_missing_and_changed_original_output_are_rejected) ... FAIL
+test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof (test_t148_qualification.T148Tests.test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof) ... ERROR
+test_missing_commit_path_and_arbitrary_repository_cannot_self_assert (test_t148_qualification.T148Tests.test_missing_commit_path_and_arbitrary_repository_cannot_self_assert) ... ok
+test_missing_dispatch_and_author_mismatch_stop (test_t148_qualification.T148Tests.test_missing_dispatch_and_author_mismatch_stop) ... FAIL
+test_new_dynamic_block_simulation_and_l1_do_not_invalidate_static_review (test_t148_qualification.T148Tests.test_new_dynamic_block_simulation_and_l1_do_not_invalidate_static_review) ... ERROR
+test_pre_sign_accepts_thirty_blocks_and_rejects_rollback_or_over_30 (test_t148_qualification.T148Tests.test_pre_sign_accepts_thirty_blocks_and_rejects_rollback_or_over_30) ... ERROR
+test_pre_sign_rejects_stale_header_reorg_nonce_and_balance_drift (test_t148_qualification.T148Tests.test_pre_sign_rejects_stale_header_reorg_nonce_and_balance_drift) ... ERROR
+test_pre_sign_rejects_wrong_simulation_reason_or_logs (test_t148_qualification.T148Tests.test_pre_sign_rejects_wrong_simulation_reason_or_logs) ... ERROR
+test_proof_exists_before_signer_factory_and_no_signature_is_created (test_t148_qualification.T148Tests.test_proof_exists_before_signer_factory_and_no_signature_is_created) ... ERROR
+test_proof_fsync_has_source_review_and_raw_rpc_hashes (test_t148_qualification.T148Tests.test_proof_fsync_has_source_review_and_raw_rpc_hashes) ... ok
+test_proof_tampering_stops_before_signer_factory (test_t148_qualification.T148Tests.test_proof_tampering_stops_before_signer_factory) ... ERROR
+test_proof_write_failure_does_not_return_permission (test_t148_qualification.T148Tests.test_proof_write_failure_does_not_return_permission) ... ok
+test_proof_write_failure_stops_before_signer_factory (test_t148_qualification.T148Tests.test_proof_write_failure_stops_before_signer_factory) ... ERROR
+test_real_coordinator_reloads_dynamic_rpc_and_refreshes_block_bound_calldata (test_t148_qualification.T148Tests.test_real_coordinator_reloads_dynamic_rpc_and_refreshes_block_bound_calldata) ... ERROR
+test_reprice_and_gas_caps_fail_closed (test_t148_qualification.T148Tests.test_reprice_and_gas_caps_fail_closed) ... ERROR
+test_repriced_fee_is_in_signer_transaction_and_proof (test_t148_qualification.T148Tests.test_repriced_fee_is_in_signer_transaction_and_proof) ... ERROR
+test_review_and_plan_bind_exactly_four_static_categories (test_t148_qualification.T148Tests.test_review_and_plan_bind_exactly_four_static_categories) ... ERROR
+test_review_author_is_rejected (test_t148_qualification.T148Tests.test_review_author_is_rejected) ... ok
+test_sign_boundary_nonce_and_balance_drift_stop (test_t148_qualification.T148Tests.test_sign_boundary_nonce_and_balance_drift_stop) ... 
+  test_sign_boundary_nonce_and_balance_drift_stop (test_t148_qualification.T148Tests.test_sign_boundary_nonce_and_balance_drift_stop) (mutation={'nonce': 319}) ... ERROR
+  test_sign_boundary_nonce_and_balance_drift_stop (test_t148_qualification.T148Tests.test_sign_boundary_nonce_and_balance_drift_stop) (mutation={'balance': 400000000000000}) ... ERROR
+test_smoke_qualification_accepts_two_distinct_roles_with_real_provenance (test_t148_qualification.T148Tests.test_smoke_qualification_accepts_two_distinct_roles_with_real_provenance) ... FAIL
+test_static_source_calldata_runtime_and_rule_tampering_stop (test_t148_qualification.T148Tests.test_static_source_calldata_runtime_and_rule_tampering_stop) ... ok
+test_uncommitted_modified_review_is_rejected (test_t148_qualification.T148Tests.test_uncommitted_modified_review_is_rejected) ... FAIL
+test_unsigned_review_requires_real_committed_bytes_and_executor (test_t148_qualification.T148Tests.test_unsigned_review_requires_real_committed_bytes_and_executor) ... ERROR
+test_wei_identity_confirmation_constants_unchanged (test_t148_qualification.T148Tests.test_wei_identity_confirmation_constants_unchanged) ... ok
+test_full_create_coordinator_stops_at_non_signing_signer_boundary (test_t178_recorded_replay.T178RecordedReplayTests.test_full_create_coordinator_stops_at_non_signing_signer_boundary) ... ERROR
+test_real_15_call_capture_reaches_repriced_create_sign_boundary (test_t178_recorded_replay.T178RecordedReplayTests.test_real_15_call_capture_reaches_repriced_create_sign_boundary) ... ERROR
+test_cli_main_accepts_manifest_with_pinned_trust_root (test_t197_cli_trust_root.T197CliTrustRootTests.test_cli_main_accepts_manifest_with_pinned_trust_root) ... FAIL
+test_cli_main_blocks_manifest_with_different_trust_root (test_t197_cli_trust_root.T197CliTrustRootTests.test_cli_main_blocks_manifest_with_different_trust_root) ... ok
+test_actual_transaction_fee_allows_base_fee_rise_below_signed_max (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_allows_base_fee_rise_below_signed_max) ... ok
+test_actual_transaction_fee_rejects_base_fee_above_signed_max (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_rejects_base_fee_above_signed_max) ... ok
+test_actual_transaction_fee_rejects_stage_cap (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_rejects_stage_cap) ... ok
+test_final_gate_accepts_small_head_progress (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_accepts_small_head_progress) ... ok
+test_final_gate_rejects_head_31_blocks_ahead (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_head_31_blocks_ahead) ... ok
+test_final_gate_rejects_head_over_five_utc_seconds_old (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_head_over_five_utc_seconds_old) ... ok
+test_final_gate_rejects_nonce_and_balance_drift (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_nonce_and_balance_drift) ... ok
+test_daily_proof_nonce_must_equal_observed_latest (test_t238_authorized_fixes.T238NativeWeiProofEqualityTests.test_daily_proof_nonce_must_equal_observed_latest) ... ok
+test_only_contract_address_changes_and_numeric_value_is_identical (test_t273_non_submitted_terminal.ChecksumMaterialAndSyntheticKeyTests.test_only_contract_address_changes_and_numeric_value_is_identical) ... ok
+test_synthetic_key_rejects_lowercase_to_and_accepts_checksummed_copy (test_t273_non_submitted_terminal.ChecksumMaterialAndSyntheticKeyTests.test_synthetic_key_rejects_lowercase_to_and_accepts_checksummed_copy) ... ok
+test_missing_or_changed_source_and_generic_append_are_rejected (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_missing_or_changed_source_and_generic_append_are_rejected) ... ok
+test_tampered_proof_and_changed_nonce_or_balance_are_rejected (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_tampered_proof_and_changed_nonce_or_balance_are_rejected) ... ok
+test_terminal_does_not_clear_a_different_unknown (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_terminal_does_not_clear_a_different_unknown) ... ok
+test_true_ledger_copy_appends_one_terminal_preserving_history_and_totals (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_true_ledger_copy_appends_one_terminal_preserving_history_and_totals) ... ok
+test_nonce_balance_or_chain_mismatch_stops_without_ledger_append (test_t436_append_entrypoint.AppendEntrypointTests.test_nonce_balance_or_chain_mismatch_stops_without_ledger_append) ... ok
+test_second_run_fails_closed_after_single_append (test_t436_append_entrypoint.AppendEntrypointTests.test_second_run_fails_closed_after_single_append) ... ok
+test_submit_audit_and_ledger_drift_stop_before_rpc (test_t436_append_entrypoint.AppendEntrypointTests.test_submit_audit_and_ledger_drift_stop_before_rpc) ... ok
+test_success_records_raws_readonly_0400_and_appends_once (test_t436_append_entrypoint.AppendEntrypointTests.test_success_records_raws_readonly_0400_and_appends_once) ... ok
+test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key (test_t464_live_rpc42_replay.T464LiveReplayTests.test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key) ... ok
+test_t466_33_frame_readonly_capture_is_superseded_by_authentic_42_frame_live_capture (test_t466_recorded_replay_to_synthetic_signer.T466CoverageTests.test_t466_33_frame_readonly_capture_is_superseded_by_authentic_42_frame_live_capture) ... ok
+test_basefee_above_actual_maxfee_and_cost_cap_fail (test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_above_actual_maxfee_and_cost_cap_fail) ... ok
+test_basefee_plus_0_6_percent_uses_actual_signer_transaction (test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_plus_0_6_percent_uses_actual_signer_transaction) ... ok
+test_authentic_eight_rows_and_legacy_terminal_read (test_t472_cost_terminal.T472LedgerTerminalTests.test_authentic_eight_rows_and_legacy_terminal_read) ... ok
+test_hash_mismatch_nonce_balance_and_duplicate_are_rejected (test_t472_cost_terminal.T472LedgerTerminalTests.test_hash_mismatch_nonce_balance_and_duplicate_are_rejected) ... ok
+test_live_out_final_gate_or_submit_audit_presence_rejects_append (test_t472_cost_terminal.T472LedgerTerminalTests.test_live_out_final_gate_or_submit_audit_presence_rejects_append) ... ok
+test_readonly_nonce_or_balance_change_is_rejected (test_t472_cost_terminal.T472LedgerTerminalTests.test_readonly_nonce_or_balance_change_is_rejected) ... ok
+test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative (test_t472_cost_terminal.T472LedgerTerminalTests.test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative) ... ok
+test_signer_and_key_read_facts_and_live_out_observation_are_mandatory (test_t472_cost_terminal.T472LedgerTerminalTests.test_signer_and_key_read_facts_and_live_out_observation_are_mandatory) ... ok
+
+======================================================================
+ERROR: test_archive_volume_does_not_consume_sender46_but_sender47_stops (test_historical_rebuild.HistoricalClosedDayTests.test_archive_volume_does_not_consume_sender46_but_sender47_stops)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 62, in test_archive_volume_does_not_consume_sender46_but_sender47_stops
+    x=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_closed_days_replay_exact_fee_carry_with_fixed_height_queries (test_historical_rebuild.HistoricalClosedDayTests.test_closed_days_replay_exact_fee_carry_with_fixed_height_queries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 23, in test_closed_days_replay_exact_fee_carry_with_fixed_height_queries
+    first_input,first,second_input,second=self.build_pair()
+                                          ~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 17, in build_pair
+    first_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_closed_end_wrong_day_or_parent_break_fails (test_historical_rebuild.HistoricalClosedDayTests.test_closed_end_wrong_day_or_parent_break_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 39, in test_closed_end_wrong_day_or_parent_break_fails
+    x=historical_input(self.program);rec=x['records'][x['record_ids']['first_next_day_block']];replace_result(rec,{'number':'0x6e','timestamp':hex(int(datetime(2026,10,15,0,0,1,tzinfo=timezone.utc).timestamp())),'hash':'0x'+'1'*64,'parentHash':'0x'+'0'*64})
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_historical_latest_and_wrong_day_transaction_are_rejected (test_historical_rebuild.HistoricalClosedDayTests.test_historical_latest_and_wrong_day_transaction_are_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 31, in test_historical_latest_and_wrong_day_transaction_are_rejected
+    x=historical_input(self.program);x['records']['900']=rec(900,'eth_getBlockByNumber',['latest',False],{})
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_missing_nonce_duplicate_fee_and_unknown_balance_fail (test_historical_rebuild.HistoricalClosedDayTests.test_missing_nonce_duplicate_fee_and_unknown_balance_fail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 46, in test_missing_nonce_duplicate_fee_and_unknown_balance_fail
+    x=historical_input(self.program);x['known_transactions']=[]
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_old_date_latest_head_cannot_be_used_as_historical_closeout (test_historical_rebuild.HistoricalClosedDayTests.test_old_date_latest_head_cannot_be_used_as_historical_closeout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 97, in test_old_date_latest_head_cannot_be_used_as_historical_closeout
+    fixture=RebuildTests();fixture.setUp();x=fixture.build_input();x['utc_day']='2026-10-14';mid=int(datetime(2026,10,14,tzinfo=timezone.utc).timestamp())
+                                             ~~~~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash (test_historical_rebuild.HistoricalClosedDayTests.test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 53, in test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash
+    first_input,first,second_input,second=self.build_pair()
+                                          ~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 17, in build_pair
+    first_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_sender_cap_is_shared_across_nested_closed_day_proofs (test_historical_rebuild.HistoricalClosedDayTests.test_sender_cap_is_shared_across_nested_closed_day_proofs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 79, in test_sender_cap_is_shared_across_nested_closed_day_proofs
+    first_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_sender_fresh_cannot_be_reclassified_as_cached (test_historical_rebuild.HistoricalClosedDayTests.test_sender_fresh_cannot_be_reclassified_as_cached)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_historical_rebuild.py", line 89, in test_sender_fresh_cannot_be_reclassified_as_cached
+    x=historical_input(self.program);x['records']['300']=rec(300,'eth_syncing',[],False,False,'cached');x['new_rpc_record_ids']=['300']
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory (test_native_ledger_rebuild.LedgerCarryTests.test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 205, in test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory
+    code_resp=json.loads((ROOT/'root-preflight-evidence/remote-evidence/harness-audit/rpc-07-resp.raw').read_text())['result']
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/root-preflight-evidence/remote-evidence/harness-audit/rpc-07-resp.raw'
+
+======================================================================
+ERROR: test_call_cap_and_previous_proof_replay_fail_closed (test_native_ledger_rebuild.RebuildTests.test_call_cap_and_previous_proof_replay_fail_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 110, in test_call_cap_and_previous_proof_replay_fail_closed
+    x=self.build_input();x['records']['100']=rec(100,'eth_chainId',[],'0x1237',True);x['new_rpc_count']=0
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_canonical_nonce_coverage_and_unknown_balance_fail_closed (test_native_ledger_rebuild.RebuildTests.test_canonical_nonce_coverage_and_unknown_balance_fail_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 102, in test_canonical_nonce_coverage_and_unknown_balance_fail_closed
+    x=self.build_input();x['known_transactions'][0]['canonical_block']['response_raw']=json.dumps({'jsonrpc':'2.0','id':self.records[list(self.records)[-1]]['request']['id'],'result':block(100,self.mid,'e','a')},separators=(',',':'))
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_daily_fee_and_carry_rebuilt_from_raw_records (test_native_ledger_rebuild.RebuildTests.test_daily_fee_and_carry_rebuilt_from_raw_records)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 78, in test_daily_fee_and_carry_rebuilt_from_raw_records
+    p=rb.rebuild(self.build_input(),expected_program_sha256=nw.REBUILD_PROGRAM_SHA,actual_program_sha256=self.program)
+                 ~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_production_proof_loader_replays_input_and_rejects_forged_proof (test_native_ledger_rebuild.RebuildTests.test_production_proof_loader_replays_input_and_rejects_forged_proof)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 84, in test_production_proof_loader_replays_input_and_rejects_forged_proof
+    value=self.build_input(); built=rb.rebuild(value,expected_program_sha256=nw.REBUILD_PROGRAM_SHA,actual_program_sha256=self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_raw_request_binding_sha_id_hash_and_program_mutations_fail (test_native_ledger_rebuild.RebuildTests.test_raw_request_binding_sha_id_hash_and_program_mutations_fail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 96, in test_raw_request_binding_sha_id_hash_and_program_mutations_fail
+    x=self.build_input();x['records'][self.ids['chain_id']]['response_sha256']='0'*64
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_sender_remaining_cap_counts_records_and_rejects_invalid_counts (test_native_ledger_rebuild.RebuildTests.test_sender_remaining_cap_counts_records_and_rejects_invalid_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 120, in test_sender_remaining_cap_counts_records_and_rejects_invalid_counts
+    x=self.build_input()
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/native_wei.py", line 144, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_base_fee_above_prepared_max_stops_before_mock_signer (test_t148_qualification.T148Tests.test_base_fee_above_prepared_max_stops_before_mock_signer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 432, in test_base_fee_above_prepared_max_stops_before_mock_signer
+    c,result=self.coordinator(mutation={'base_fee':3*BF+1});called=[]
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_completed_executor_is_accepted_without_process_liveness (test_t148_qualification.T148Tests.test_completed_executor_is_accepted_without_process_liveness)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 118, in test_completed_executor_is_accepted_without_process_liveness
+    got=ce.verify_review_provenance(path,review,provenance,author=es.AUTHOR)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/create_entrypoint.py", line 128, in verify_review_provenance
+    except (OSError,ValueError,subprocess.SubprocessError):raise RunBlocked('REVIEW_ART_COMMIT_UNAVAILABLE') from None
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof (test_t148_qualification.T148Tests.test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 416, in test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof
+    c,result=self.coordinator(mutation={'base_fee':20_040_000});captured={}
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_new_dynamic_block_simulation_and_l1_do_not_invalidate_static_review (test_t148_qualification.T148Tests.test_new_dynamic_block_simulation_and_l1_do_not_invalidate_static_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 207, in test_new_dynamic_block_simulation_and_l1_do_not_invalidate_static_review
+    a=self.evaluate(gp,plan,calldata)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_pre_sign_accepts_thirty_blocks_and_rejects_rollback_or_over_30 (test_t148_qualification.T148Tests.test_pre_sign_accepts_thirty_blocks_and_rejects_rollback_or_over_30)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 356, in test_pre_sign_accepts_thirty_blocks_and_rejects_rollback_or_over_30
+    c,result=self.coordinator(mutation={'head':130})
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_pre_sign_rejects_stale_header_reorg_nonce_and_balance_drift (test_t148_qualification.T148Tests.test_pre_sign_rejects_stale_header_reorg_nonce_and_balance_drift)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 369, in test_pre_sign_rejects_stale_header_reorg_nonce_and_balance_drift
+    c,result=self.coordinator(mutation=mutation)
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_pre_sign_rejects_wrong_simulation_reason_or_logs (test_t148_qualification.T148Tests.test_pre_sign_rejects_wrong_simulation_reason_or_logs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 374, in test_pre_sign_rejects_wrong_simulation_reason_or_logs
+    c,result=self.coordinator(mutation=mutation)
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_proof_exists_before_signer_factory_and_no_signature_is_created (test_t148_qualification.T148Tests.test_proof_exists_before_signer_factory_and_no_signature_is_created)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 400, in test_proof_exists_before_signer_factory_and_no_signature_is_created
+    c,result=self.coordinator();called=[]
+             ~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_proof_tampering_stops_before_signer_factory (test_t148_qualification.T148Tests.test_proof_tampering_stops_before_signer_factory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 462, in test_proof_tampering_stops_before_signer_factory
+    c,result=self.coordinator();called=[];c.signer_factory=lambda:called.append(True)
+             ~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_proof_write_failure_stops_before_signer_factory (test_t148_qualification.T148Tests.test_proof_write_failure_stops_before_signer_factory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 455, in test_proof_write_failure_stops_before_signer_factory
+    c,result=self.coordinator();called=[];c.signer_factory=lambda:called.append(True)
+             ~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_real_coordinator_reloads_dynamic_rpc_and_refreshes_block_bound_calldata (test_t148_qualification.T148Tests.test_real_coordinator_reloads_dynamic_rpc_and_refreshes_block_bound_calldata)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 339, in test_real_coordinator_reloads_dynamic_rpc_and_refreshes_block_bound_calldata
+    c,result=self.coordinator()
+             ~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_reprice_and_gas_caps_fail_closed (test_t148_qualification.T148Tests.test_reprice_and_gas_caps_fail_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 379, in test_reprice_and_gas_caps_fail_closed
+    c,result=self.coordinator(mutation={'base_fee':50_000_000})
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_repriced_fee_is_in_signer_transaction_and_proof (test_t148_qualification.T148Tests.test_repriced_fee_is_in_signer_transaction_and_proof)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 439, in test_repriced_fee_is_in_signer_transaction_and_proof
+    c,result=self.coordinator(mutation={'base_fee':BF//2});captured={}
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_review_and_plan_bind_exactly_four_static_categories (test_t148_qualification.T148Tests.test_review_and_plan_bind_exactly_four_static_categories)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 224, in test_review_and_plan_bind_exactly_four_static_categories
+    self.evaluate(gp,plan,calldata)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_sign_boundary_nonce_and_balance_drift_stop (test_t148_qualification.T148Tests.test_sign_boundary_nonce_and_balance_drift_stop) (mutation={'nonce': 319})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 395, in test_sign_boundary_nonce_and_balance_drift_stop
+    c,result=self.coordinator(mutation=mutation)
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_sign_boundary_nonce_and_balance_drift_stop (test_t148_qualification.T148Tests.test_sign_boundary_nonce_and_balance_drift_stop) (mutation={'balance': 400000000000000})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 395, in test_sign_boundary_nonce_and_balance_drift_stop
+    c,result=self.coordinator(mutation=mutation)
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 314, in coordinator
+    'fresh_end_ns':es.time.time_ns(),'gas':self.evaluate(gp,plan,calldata),
+                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 86, in evaluate
+    return es.GasPlan(gp).evaluate(plan, **args)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/early_smoke.py", line 314, in evaluate
+    except ce.RunBlocked as exc:raise SmokeBlocked(str(exc)) from None
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_unsigned_review_requires_real_committed_bytes_and_executor (test_t148_qualification.T148Tests.test_unsigned_review_requires_real_committed_bytes_and_executor)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 91, in test_unsigned_review_requires_real_committed_bytes_and_executor
+    got = ce.verify_review_provenance(path, review, provenance, author=es.AUTHOR)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/create_entrypoint.py", line 128, in verify_review_provenance
+    except (OSError,ValueError,subprocess.SubprocessError):raise RunBlocked('REVIEW_ART_COMMIT_UNAVAILABLE') from None
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+======================================================================
+ERROR: test_full_create_coordinator_stops_at_non_signing_signer_boundary (test_t178_recorded_replay.T178RecordedReplayTests.test_full_create_coordinator_stops_at_non_signing_signer_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t178_recorded_replay.py", line 68, in test_full_create_coordinator_stops_at_non_signing_signer_boundary
+    rpc=RecordedReplay(); signer_observation={}; boundary_log=[]
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t178_recorded_replay.py", line 16, in __init__
+    self.index=json.loads((FIXTURE/'root-verification.json').read_text())['raw_attempts']
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/test-fixtures/T178-recorded-rpc/root-verification.json'
+
+======================================================================
+ERROR: test_real_15_call_capture_reaches_repriced_create_sign_boundary (test_t178_recorded_replay.T178RecordedReplayTests.test_real_15_call_capture_reaches_repriced_create_sign_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t178_recorded_replay.py", line 47, in test_real_15_call_capture_reaches_repriced_create_sign_boundary
+    rpc=RecordedReplay()
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t178_recorded_replay.py", line 16, in __init__
+    self.index=json.loads((FIXTURE/'root-verification.json').read_text())['raw_attempts']
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/test-fixtures/T178-recorded-rpc/root-verification.json'
+
+======================================================================
+FAIL: test_cli_mock_qualified_readonly_uses_entrypoint_and_exits_zero (test_early_smoke.EarlySmokeTests.test_cli_mock_qualified_readonly_uses_entrypoint_and_exits_zero)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_early_smoke.py", line 208, in test_cli_mock_qualified_readonly_uses_entrypoint_and_exits_zero
+    self.assertEqual(status,0,printed.getvalue());self.assertIn('READY_FOR_REVIEW',printed.getvalue());self.assertFalse((outdir/'submit-audit.jsonl').exists())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : {"data_pass": true, "gas": {"all_in_gas_units": 33767, "all_in_upper_gas_units": 120000, "base_fee_wei": 20000000, "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a", "cost_cap_wei": 9360000000000, "dynamic_calldata": {"block_number": 100, "calldata_sha256": "bc03769644289f32b2bddefb99de78e236fb901082febb5c4b10d23567f32e38", "deadline": 1792154274, "decoded": {"amount_in": 1, "deadline": 1792154274, "legs": 0, "max_block_number": 101, "min_profit": 20000000000000, "quote": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"}, "destination": "0x1111111111111111111111111111111111111111", "external_calls": 0, "legs": 0, "max_block_number": 101, "selector": "0xac832dd5", "timestamp": 1792154214, "value_wei": 0}, "effective_max_fee_per_gas_wei": 60000000, "gas_limit": 156000, "gas_rules": {"all_in_upper_gas_units": 120000, "create_cap_wei": 300000000000000, "day_cap_wei": 1000000000000000, "envelope_cap_wei": 2000000000000000, "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)", "max_fee_formula": "3*base_fee_wei", "native_floor_wei": 400000000000000, "relation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee", "smoke_cap_wei": 30000000000000, "trace_gas_relation_to_intrinsic": "includes_intrinsic"}, "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f", "intrinsic_gas": 22484, "l1_gas_units": 1000, "l1_quote_mode": "verified_positive", "max_fee_per_gas_wei": 60000000, "node_interface_base_fee_wei": 20000000, "node_interface_l1_base_fee_estimate_wei": 1, "prepared_max_fee_per_gas_wei": 60000000, "review_provenance": {"review_sha256": "514676ef910cfa8fb0b2974d814426c64335a419e5f474fbb4f9a69e470df897", "unit_test_only": true}, "simulation_gas": 32767, "trace_relation": "includes_intrinsic"}, "rpc_count": 30, "send": false, "sign": false, "signer_factory_called": false, "stage_qualification": false, "status": "BLOCKED_DATA_QUALIFICATION_OR_HEAD"}
+
+
+======================================================================
+FAIL: test_create_qualification_uses_same_no_signature_provenance (test_t148_qualification.T148Tests.test_create_qualification_uses_same_no_signature_provenance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 200, in test_create_qualification_uses_same_no_signature_provenance
+    got=q.check('create');self.assertEqual(got['state'],'ACCEPT',got)
+                          ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'BLOCKED' != 'ACCEPT'
+- BLOCKED
++ ACCEPT
+ : {'state': 'BLOCKED', 'reasons': ['REVIEW_ART_COMMIT_UNAVAILABLE:independent_review', 'REVIEW_ART_COMMIT_UNAVAILABLE:level1_review'], 'provenance': []}
+
+======================================================================
+FAIL: test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='executor_pid')
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 130, in test_dispatch_sha_and_each_identity_binding_fail_closed
+    with self.assertRaisesRegex(ce.RunBlocked,'DISPATCH_SHA_MISMATCH'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "DISPATCH_SHA_MISMATCH" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='author_uuid')
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 130, in test_dispatch_sha_and_each_identity_binding_fail_closed
+    with self.assertRaisesRegex(ce.RunBlocked,'DISPATCH_SHA_MISMATCH'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "DISPATCH_SHA_MISMATCH" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='reviewer_uuid')
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 130, in test_dispatch_sha_and_each_identity_binding_fail_closed
+    with self.assertRaisesRegex(ce.RunBlocked,'DISPATCH_SHA_MISMATCH'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "DISPATCH_SHA_MISMATCH" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='executor_output_path')
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 130, in test_dispatch_sha_and_each_identity_binding_fail_closed
+    with self.assertRaisesRegex(ce.RunBlocked,'DISPATCH_SHA_MISMATCH'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "DISPATCH_SHA_MISMATCH" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) (field='executor_output_sha256')
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 130, in test_dispatch_sha_and_each_identity_binding_fail_closed
+    with self.assertRaisesRegex(ce.RunBlocked,'DISPATCH_SHA_MISMATCH'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "DISPATCH_SHA_MISMATCH" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='EXCEEDS_REVIEWED')
+----------------------------------------------------------------------
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 239, in test_dynamic_gas_over_approved_upper_and_wrong_revert_stop
+    with self.subTest(reason=reason),self.assertRaisesRegex(es.SmokeBlocked,reason):
+                                     ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "EXCEEDS_REVIEWED" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='CURRENT_SIMULATION')
+----------------------------------------------------------------------
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 239, in test_dynamic_gas_over_approved_upper_and_wrong_revert_stop
+    with self.subTest(reason=reason),self.assertRaisesRegex(es.SmokeBlocked,reason):
+                                     ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "CURRENT_SIMULATION" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='CURRENT_SIMULATION')
+----------------------------------------------------------------------
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 239, in test_dynamic_gas_over_approved_upper_and_wrong_revert_stop
+    with self.subTest(reason=reason),self.assertRaisesRegex(es.SmokeBlocked,reason):
+                                     ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "CURRENT_SIMULATION" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) (reason='CURRENT_SIMULATION')
+----------------------------------------------------------------------
+early_smoke.SmokeBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 239, in test_dynamic_gas_over_approved_upper_and_wrong_revert_stop
+    with self.subTest(reason=reason),self.assertRaisesRegex(es.SmokeBlocked,reason):
+                                     ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "CURRENT_SIMULATION" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_empty_missing_and_changed_original_output_are_rejected (test_t148_qualification.T148Tests.test_empty_missing_and_changed_original_output_are_rejected)
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 153, in test_empty_missing_and_changed_original_output_are_rejected
+    with self.assertRaisesRegex(ce.RunBlocked,'OUTPUT_UNAVAILABLE'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "OUTPUT_UNAVAILABLE" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_missing_dispatch_and_author_mismatch_stop (test_t148_qualification.T148Tests.test_missing_dispatch_and_author_mismatch_stop)
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 143, in test_missing_dispatch_and_author_mismatch_stop
+    with self.assertRaisesRegex(ce.RunBlocked,'DISPATCH_UNAVAILABLE'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "DISPATCH_UNAVAILABLE" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_smoke_qualification_accepts_two_distinct_roles_with_real_provenance (test_t148_qualification.T148Tests.test_smoke_qualification_accepts_two_distinct_roles_with_real_provenance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 173, in test_smoke_qualification_accepts_two_distinct_roles_with_real_provenance
+    self.assertEqual(got['state'],'ACCEPT',got)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'BLOCKED' != 'ACCEPT'
+- BLOCKED
++ ACCEPT
+ : {'state': 'BLOCKED', 'reasons': ['REVIEW_ART_COMMIT_UNAVAILABLE:independent_review', 'REVIEW_ART_COMMIT_UNAVAILABLE:level1_review'], 'provenance': []}
+
+======================================================================
+FAIL: test_uncommitted_modified_review_is_rejected (test_t148_qualification.T148Tests.test_uncommitted_modified_review_is_rejected)
+----------------------------------------------------------------------
+create_entrypoint.RunBlocked: REVIEW_ART_COMMIT_UNAVAILABLE
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t148_qualification.py", line 99, in test_uncommitted_modified_review_is_rejected
+    with self.assertRaisesRegex(ce.RunBlocked,'COMMITTED_SHA_MISMATCH'):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "COMMITTED_SHA_MISMATCH" does not match "REVIEW_ART_COMMIT_UNAVAILABLE"
+
+======================================================================
+FAIL: test_cli_main_accepts_manifest_with_pinned_trust_root (test_t197_cli_trust_root.T197CliTrustRootTests.test_cli_main_accepts_manifest_with_pinned_trust_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/t477-full-suite-copy-24f18i8j/tests/test_t197_cli_trust_root.py", line 83, in test_cli_main_accepts_manifest_with_pinned_trust_root
+    self.assertEqual(result['status'],'QUALIFIED_DATA_READY')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'READY_FOR_REVIEW' != 'QUALIFIED_DATA_READY'
+- READY_FOR_REVIEW
++ QUALIFIED_DATA_READY
+
+
+----------------------------------------------------------------------
+Ran 135 tests in 3.766s
+
+FAILED (failures=16, errors=35)
