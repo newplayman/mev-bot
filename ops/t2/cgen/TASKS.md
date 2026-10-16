@@ -441,3 +441,7 @@
 - T281 [DONE-ACCEPT-HISTORICAL-REGISTRY-30] 2026-10-16T00:15:57.137033+00:00 4642实706s交完整，root30 SHA/275raw映射/5params derive/实际helper30VERIFIED/价格30Δ0，非作者0/14/29链抽核。金额decimal string根工具比较错误已严格转换重核，不算业务失败。0RPC/paid/生产；只是历史B点，不启LIVE。
 
 - T282 [IN-PROGRESS-PORTABLE-STAGE-OFFLINE] 2026-10-16T00:17:33.263622+00:00 档1/model=gemini-3.8-flash/effort=high/第1次，16970/retained10268/1200s双wake；1ed源0改，只新包+跨路径manifest重绑定/原raw SHA不变，先组件0RPC检查再备真机审包。0外连/paid/key/生产，不是3B审，不重派作者。
+
+- T283 [PARTIAL-DATA-ACCEPT-CHECKER-REJECT] 2026-10-16T00:35:08.614880+00:00 T282两包20源/287证据/30历史接受；root原raw篡改+canary误放实证，工具第1次拒；0RPC/生产。T284档1/model=gemini-3.8-flash/effort=high/同任务第2次 SPEC/OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t284-portable-checker-r2-dlipty9_，随后实际PID补记。
+
+- T284 [IN-PROGRESS-TIER1-QUALITY2] 2026-10-16T00:35:36.834236+00:00 PID29188/retained31328/1200s双wake，model=gemini-3.8-flash effort=high，纯pack/check工具首反例修正/0业务改；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t284-portable-checker-r2-dlipty9_。
