@@ -1,0 +1,11 @@
+test_only_contract_address_changes_and_numeric_value_is_identical (test_t273_non_submitted_terminal.ChecksumMaterialAndSyntheticKeyTests.test_only_contract_address_changes_and_numeric_value_is_identical) ... ok
+test_synthetic_key_rejects_lowercase_to_and_accepts_checksummed_copy (test_t273_non_submitted_terminal.ChecksumMaterialAndSyntheticKeyTests.test_synthetic_key_rejects_lowercase_to_and_accepts_checksummed_copy) ... ok
+test_missing_or_changed_source_and_generic_append_are_rejected (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_missing_or_changed_source_and_generic_append_are_rejected) ... ok
+test_tampered_proof_and_changed_nonce_or_balance_are_rejected (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_tampered_proof_and_changed_nonce_or_balance_are_rejected) ... ok
+test_terminal_does_not_clear_a_different_unknown (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_terminal_does_not_clear_a_different_unknown) ... ok
+test_true_ledger_copy_appends_one_terminal_preserving_history_and_totals (test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_true_ledger_copy_appends_one_terminal_preserving_history_and_totals) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.206s
+
+OK

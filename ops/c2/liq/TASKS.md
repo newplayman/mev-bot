@@ -1639,3 +1639,18 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - T449当前已实交桥但原2条缺4中间minOut，真实0/2；T1J已裁T455用同冻结x86/家庭历史补证。待2/2逐字绑定与同桥接入后，再同一R3作者作最窄收尾，一级完整A审只做那时的一次。0/2不是拟造授权flag能替代，所有生产前置仍NOT_READY。
 - 真实smoke/6h/POSTHOC70%/资金schema/金额批准/独审+发送机readonly/用户批次原文尚未齐，默认readonly/live disabled。0真实key/0生产锁/0资金账本写/0外部网络/0真实签发。
 - 原件ops/c2/liq/t457-minimal-sender-r3-intake-20261016T103544Z；正式主任务仍优先T452同非作者补审af881→18键→T1J专项审。
+
+## T458/T459 2026-10-16T10:45:12.558625+00:00
+[DONE] T458 按T1J10:40裁续同一独审角色范围终稿；原PARTIAL不改，生产仍未放行。
+
+- T452 actual60913已于10:39:14Z自然退出0，log482577B；原修订证据清单34/34 SHA一致；18键与根EXPECTED全部一致；原6+4+122测试stdout均OK/exit0（本轮核原件，未冒称根复跑）。原review总体PARTIAL、新入口与代码delta ACCEPT均原样保存。
+- T458已resume同一UUID01a14428-863f-78d0-ae17-d25a66eea116，actual74462（启动器74461），gpt-6-luna/xhigh，属于同一独审角色澄清、不新增修码轮；spec5adbe307c278d685a1db30a8780a0fc0c89e7db1aba2f74ab709bf72b020bd08，退出守护/20min检查齐。
+- 请审者自行对af881/93候选代码+材料+测试作ACCEPT或REJECT，下游专项审/level1/追加/readonly/stat/最终审列conditions；坚持PARTIAL则如实交回，不替审者改结论。新OUT evidence-t458-20261016T104329Z，不覆盖旧文件。
+- 根原件ops/c2/liq/t458-role-scope-intake-20261016T104445Z。终稿到后才提交真实独审角色/INDEPENDENT-COMMITTED.json并交T1J一次出18键level1+专项审；不复用旧资格，不触生产锁/账本/key/签发。bootstrap10/17 00Z到期风险保留。
+
+[DONE] T459 历史calldata补证同档R2实际起跑，未把计划当交付。
+
+- T455实际67342已退出，rc UNKNOWN/log7448B；本地OUT0件，日志终段仍请求审阅计划，口头自报AMD准备不算验收。两条calldata仍0/2 BOUND。
+- 按阶梯唯一同档R2：agy2 gemini-3.8-flash/high actual75805（启动器75798），spec6e662fddfb009459fee045b5a3eb78e10e9c29d1cf6b1249f177b592b8b0dc0e。AMD新ROOT/data2/liq-history-calldata-replay-r2-20261016T104428Z，所有原件保留；20min+退出守护齐。若再不达标，按v3升luna xhigh，不三轮agy。
+- 明示已获准执行，无需再请审方案；冻结算法/N-1实验与N实际锚分开，不碰hash，不改影子。两条最终calldata逐字100%匹配才可喂POSTHOC与sender。
+- T447 R3仅native rebase与离线组件已验36tests，生产official_submit_post确在默认callgraph，非死码；真实桥尚未接入，完整A审与用户批量原文仍NOT_READY。后续须明确resume原R3作者给冻结桥及BOUND原件，不能靠旁放通知假设已交达。
