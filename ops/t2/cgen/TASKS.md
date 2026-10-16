@@ -610,3 +610,6 @@
 
 - T361 [PARTIAL-ROOT-13CLI-PASS] 2026-10-16T14:07:09.855557+00:00 63602截止901.3s/修订源与bin保留；根13真CLI与离线符合预期/100样本与4算法SHA齐，缺完整交付。详T362。
 - T362 [ROOT-FOREGROUND-BUILD-IN-PROGRESS] 2026-10-16T14:07:09.855557+00:00 仅1行FATAL包装匹配修在新源路径；session44878/900s/nice10/8GiB/-j2，之后根起已批首8块；0真实RPC/生产不动。
+
+- T363 [DONE-FIRST8/PARTIAL-NET] 2026-10-16T14:15:53.301495+00:00 首8真实69.4s/110054逻辑/145dispatch/0池失败；3档24run exit0，截断8/7/4、正gross12/25/56；net/gas/head候选UNKNOWN；剩92根PID364438 retained99761，同2M账/900s，生产不碰。
+- T364 [IN-PROGRESS] 2026-10-16T14:15:53.301495+00:00 tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID88215 retained85591/1200s双wake；首8费用缓存复用工具/候选清单，仅0RPC、后根按原帽。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t364-offline-fee-cache-prep-ye161rqx
