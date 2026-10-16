@@ -56,11 +56,14 @@
 - **T426**（checksum/key_read 窄修，luna 84723）已改为**仅起草**：可在独立工作树写码 + 离线测试，**不得**应用到冻结候选、不得跑 live、不得写生产账本；作为用户选方案 B 时的现成交付。
 - 五项自闸的历史状态（修前版本）：(1) T393 ACCEPT；(2) 独审 eb31cef8（ART 40598fa46）+ 一级 18 键 level1 a8fb8083（ART 685dfe777，58/58）+ qual 63f90a7e；(3) T420 readonly PASS（已因账本状态失效）；(4) key 仅 stat PASS；(5) 一级终审 ACCEPT（ART 01b2e7353）。**修后材料 SHA 会变，须整套重出。**
 
-### 2.2 v3.1d 影子（一级 sonnet 子代理 af0b1c65…，在跑）
-- 已缩为四项：per-token 税闸（仅实证零税可入路线，无实证即排除）、RSS 无界增长修复、截断上限 256/deadline 放宽 4×（换覆盖）、too_many_ticks 只跳该池不废整批。其余（OFFSET_UNKNOWN、尾延迟、搜索算法）本轮不做。
-- 交付物：lib 测试 + 整套回环 + R2 整机回环 + 两侧新包（SHA256SUMS 一致）+ `HANDOFF-V3.1d-CN.md`。**下一任收到后抽核（两侧 `sha256sum -c`、回环/lib 汇总、原语 6562f431 未变），再转 c2-liq 预检 → 一级批 → 起跑 6 h**。
-- 起跑判据（Fable B 步 1）：6 h 内 ≥3 条非税 would-send、扣真实 gas 净>0，且截断率 <50%。6 h 内 0 条且截断率仍 >50% → 先修截断不下结论；0 条且截断率 <50% → 普通池第一单路线作废，转 Fable B′（慢速桶 / V4 零 hook 池接入）。
-- v3.1c 首跑 12 min 实盘证据：`codex-t2/c2liq/v31c-approved-live-20261016T072825Z/stops.jsonl`（320 候选 318 MIN_OUT，根因是 300 bps 转账税代币 0x378a…5c14，见 `ops/t2/cliq/REPORT-T406.md`）；原始日志只读拷贝 AMD `/data2/liq-v31c-stop-evidence-20261016T074419Z/run/`。
+### 2.2 v3.1d 影子（一级 sonnet 子代理已交付，**一级接收 ACCEPT**，等预检 → T1J 批起跑）
+- 交付 AMD `/data2/liq-g2-stagec-v31-universe-20261016T0324Z/HANDOFF-V3.1d-CN.md`（SHA 0c2e7995…）；产物清单 `out/SHA-v31d-artifacts.txt`。一级抽核：aarch64 包 `deliver/g2-live-shadow-pkg-aarch64-v31d-20261016T0945Z/`（SHA256SUMS **12661501e82bc97a9b19…**，`sha256sum -c` **6/6 OK**，bin 4b8eee4d…）、x86 replay 包 e0c3ac32…（6/6 OK）；lib **123/0**、整套回环 **105/0**（final10）、R2 整机 **27/0**、start 脚本 **34/0**；原语 6562f431… 未改。
+- 四项修复：①**税闸**：接入二级 `rh-observation-allowlist.v1`（sha c6e5d317…）为必填 `--universe-token-tax` + `G2_UNIVERSE_TOKEN_TAX_SHA256`（缺 rc2 / 不符 rc5）；仅 TRANSFER_SCREEN 且三向税率全 0 算零税、清单外视为未知、与 `--require-eligible` 同用拒启动；284 池 **29 被拦**（27 含税币 / 2 含未知）、255 干净；**T406 回放 320/320 MIN_OUT 候选全被拦**（原因均 0x378a…5c14，实测 300 bps）。顺带澄清：minOut 海绵是 **10 bps**（`g2_live_shadow.rs:134`），**不是零容差**，故 MIN_OUT 不是取整问题。②**RSS**：根因为实盘静态 **musl malloc 碎片化**（x86-musl 复现 10 min 36→119 MB；glibc 持平），改 **mimalloc** 后 30 min 平台 38→35 MB、斜率 −0.02 MB/min；**aarch64 无机器可测 → 起跑后前 10 min 必须盯 RSS 斜率**。③**放宽截断**：1024 环 / 3200 µs / 1600 报价点，回环截断率 54.1%→37.4%、候选 307→1244、搜索 p99 812→**3219 µs**。④**too_many_ticks 只跳该池**（头记 `touched_pools_without_state`），上限 512→1024（全池满额约 17 MB）；实盘 90 次冷读里 89 次紧跟该失败 → 是 batch RTT p99 292 ms 的全部来源。
+- **预检（c2-liq 在做）**：v3.1c 要求 + 新增 `G2_UNIVERSE_TOKEN_TAX_FILE`/`_SHA256=c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff`，连同 universe 8d837802 / evidence 9e8b2dfa / layout a8a59124 一并核；`G2_FULLEXEC=0`、BASE ≤59 B / UDS ≤107 / 0700、`G2_REQUIRE_ELIGIBLE=0`、strace 只许 8547/8548/9642 且 submit=0。布局抽核 v3.1c 已做（Ohio 15/15），可不重做但须核三 SHA 未变。
+- **起跑由 T1J 批**。报告口径：6 h 首报 + **前 10 min RSS 斜率**；数 = 非税 would-send 条数与扣真实 gas 净利、税闸拦截计数、截断率/deadline 率、各段延迟（搜索 p99 已升至约 3.2 ms、head→候选 p50 约 3.4 ms）、`touched_pools_without_state`、`slot0_tick_inconsistent_with_sqrt`。
+- **判据（Fable B 步 1）**：6 h 内 **≥3 条非税 would-send 且扣真实 gas 净>0，且截断率 <50%** → 普通池第一单路线继续；0 条且截断率仍 >50% → 先修截断不下结论；0 条且截断率 <50% → 路线作废，转 Fable B′（慢速桶 / V4 零 hook 池接入）。
+- **未决**：税清单只是转账层面观察证明、非 swap 证明，不得当生产准入；minOut 10 bps 海绵未动（放宽会暴露 `UniswapV2: K`），等二级逐腿诊断再定；Algebra 15 池仍排除；`production_eligible=true` 为 0；利润仍是合成数字。
+- v3.1c 首跑 12 min 实盘证据：`codex-t2/c2liq/v31c-approved-live-20261016T072825Z/stops.jsonl`；原始日志只读拷贝 AMD `/data2/liq-v31c-stop-evidence-20261016T074419Z/run/`。
 
 ### 2.3 新派的两窄单（c2-liq 起草 spec，codex luna xhigh）
 - **POSTHOC-lite**：对影子每条 would-send，自家节点在块 N−1、from=owner、minProfit=1 对 0xfa63…9abe 做只读 eth_call 重放，记成功/回滚与利润事件；不做同块前缀、不做 calldata SHA 绑定。通过率 <30% → 报价/状态块错位，先修不发真单。
