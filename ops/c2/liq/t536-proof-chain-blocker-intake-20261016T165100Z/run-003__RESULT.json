@@ -1,0 +1,47 @@
+{
+  "apply_daily_proof": {
+    "error": "DAILY_PROOF_CHAIN_OR_CARRY_INVALID",
+    "error_type": "GateError",
+    "status": "REJECTED"
+  },
+  "lab_ledger_after_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "lab_ledger_before_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "ledger_source_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "ledger_unchanged_by_apply": true,
+  "line_count_after": 11,
+  "line_count_before": 11,
+  "native_load_state": {
+    "covered_through_nonce": 318,
+    "day_spent_wei": {
+      "2026-10-15": 70145101650000,
+      "2026-10-16": 665544816000
+    },
+    "envelope_spent_wei": 70810646466000,
+    "events": 11,
+    "last_proof_day": "2026-10-15",
+    "last_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "next_nonce": 320,
+    "pending_reservations": {},
+    "unknown": false,
+    "unknown_reservations": []
+  },
+  "production_writes": 0,
+  "proof": {
+    "baseline_nonce": 319,
+    "covered_through_nonce": 319,
+    "daily_gas_spent_wei": 0,
+    "envelope_spent_wei": 70145101650000,
+    "file_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+    "previous_proof_sha256": "ab33225d085ce40ea1a503fefd19678e82d09d0075482ebaac487d7910529b9d",
+    "sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461",
+    "utc_day": "2026-10-16"
+  },
+  "rpc_calls": 0,
+  "schema": "t534-offline-drill/v1",
+  "socket_guard": {
+    "blocked_attempts": 0,
+    "socket_and_create_connection_blocked": true
+  },
+  "status": "BLOCKED",
+  "wallet_key_or_production_lock_reads": 0
+}

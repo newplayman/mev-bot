@@ -1,0 +1,1 @@
+{"program_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8", "proof_sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461", "rpc_count": 0, "status": "PROOF_WRITTEN"}

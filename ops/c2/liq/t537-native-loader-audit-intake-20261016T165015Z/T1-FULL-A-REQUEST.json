@@ -1,0 +1,42 @@
+{
+  "schema": "c2-r4-full-fund-audit-request/v1",
+  "status": "REQUEST_ONLY_NOT_READY",
+  "candidate_source_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t531-20261016T162807Z/candidate-r4-native-authority-t518-20261016T155753Z-v3/SOURCE-MANIFEST.json",
+  "candidate_source_manifest_sha256": "0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e",
+  "candidate_source_manifest_entries": 48,
+  "sole_author_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+  "author_original_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z/candidate-r4-native-authority-t518-20261016T155753Z-v3",
+  "directed_reviews": [
+    {
+      "task": "T514",
+      "sha256": "463c850c5a7dbb282429e32a487e5f0e72608ad30576a819e39f0bc9145fccce",
+      "scope": "T506 original maxblock N+1, protected fields, R2 fuse; raw schema finding later fixed"
+    },
+    {
+      "task": "T531",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t531-20261016T162807Z/review.json",
+      "sha256": "4e8b7835da08c19e5322e5bede1a11ac51afd914f7abae5446278a1627576290",
+      "scope": "T518 native frozen loader single authority delta only",
+      "pid": 7271,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t531-t524-native-review-retry-20261016T162807Z/dispatch.json"
+    }
+  ],
+  "root_evidence": "ops/c2/liq/t537-native-loader-audit-intake-20261016T165015Z/ROOT-T537.json",
+  "raw_review_unchanged": true,
+  "nonauthor_component_result": "ACCEPT",
+  "money_readiness": "BLOCKED: legal day16 gap/day17 proof chain not demonstrated, v31e/posthoc/readonly/final authorization pending",
+  "tier1_scope": [
+    "full final money code, locks/key/signer/submit/ledger/fail-closed",
+    "N+8 original SHA binding then only N_obs+1 unsigned tighten; minProfit unchanged",
+    "native62241 sole authority and extension bookkeeping separation",
+    "R2 revert fuse 10 consecutive or UTC rollback3.9e14; UNKNOWN/netloss stops",
+    "fixed firstbatch daily5e14/single1e14/no probes config and no FX conversion",
+    "production path actual post=None official submission call and evidence closure"
+  ],
+  "not_adopted_conditions": [
+    "raw reviewer invented realtime_channel_6h_continuous_run; original review retained but not a new live gate"
+  ],
+  "source_change_policy": "no modification applied by c2; if proof remedy changes frozen native or sender source, invalidate this request binding and review final SHA instead"
+}

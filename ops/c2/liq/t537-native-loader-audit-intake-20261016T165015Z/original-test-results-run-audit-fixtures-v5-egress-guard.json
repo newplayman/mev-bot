@@ -1,0 +1,10 @@
+{
+  "allowed_loopback_socket_ops": [],
+  "blocked_external_attempts": [],
+  "external_attempt_count": 0,
+  "memory_budget_bytes": 4294967296,
+  "memory_budget_check": "measured_peak <= 4GiB",
+  "passed": true,
+  "peak_rss_bytes": 61636608,
+  "policy": "loopback-only"
+}

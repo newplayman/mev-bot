@@ -1,0 +1,75 @@
+{
+  "actual_r4_current_predicate_calls": [
+    {
+      "code": "NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY",
+      "lab_current_day": "2026-10-17",
+      "message": "NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY",
+      "status": "BLOCKED",
+      "traceback": "Traceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/repro_t534_r4_current_gate_v2.py\", line 77, in main\n    returned=runtime.require_current_native_daily_proof(state,day)\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z/candidate-r4-native-authority-t518-20261016T155753Z-v3/src/arb_runtime_adapter.py\", line 617, in require_current_native_daily_proof\n    raise GateFailure(\"NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY\")\narb_runtime_adapter.GateFailure: NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY\n",
+      "type": "GateFailure"
+    },
+    {
+      "code": "NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE",
+      "lab_current_day": "2026-10-15",
+      "message": "NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE",
+      "status": "BLOCKED",
+      "traceback": "Traceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/repro_t534_r4_current_gate_v2.py\", line 77, in main\n    returned=runtime.require_current_native_daily_proof(state,day)\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z/candidate-r4-native-authority-t518-20261016T155753Z-v3/src/arb_runtime_adapter.py\", line 619, in require_current_native_daily_proof\n    raise GateFailure(\"NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE\")\narb_runtime_adapter.GateFailure: NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE\n",
+      "type": "GateFailure"
+    }
+  ],
+  "callsite_evidence": {
+    "method": "direct call to exact candidate R4 function using state returned by exact candidate verify_native_ledger; no reimplementation",
+    "readonly_preflight_line": 1454,
+    "require_current_definition_line": 615,
+    "send_once_locked_line": 1509,
+    "send_once_prelock_line": 1504
+  },
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z/candidate-r4-native-authority-t518-20261016T155753Z-v3",
+  "lab_clock": "2026-10-17",
+  "ledger_rows": 11,
+  "ledger_source_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "ledger_unchanged": true,
+  "missing_actual_attempt_history_probe": {
+    "code": "FILE_REFERENCE_MISSING_OR_UNKNOWN",
+    "message": "FILE_REFERENCE_MISSING_OR_UNKNOWN",
+    "status": "BLOCKED",
+    "type": "GateFailure"
+  },
+  "production_clock_used": false,
+  "production_lock_or_signer_invoked": false,
+  "r4_verify_native_ledger_state": {
+    "attempt_history_sha256": "ba9fa1ca7d5f294ed545bdf56b61ba9026f97bcabf248b8479304191cd8b704c",
+    "attempt_history_source_is_synthetic": true,
+    "attempts_from_synthetic_empty_fixture": {
+      "arb": 0,
+      "probe": 0
+    },
+    "consecutive_reverts": 1,
+    "cumulative_spent_wei": 70810646466000,
+    "daily_spent_wei": {
+      "2026-10-15": 70145101650000,
+      "2026-10-16": 665544816000
+    },
+    "last_proof_day": "2026-10-15",
+    "next_nonce": 320,
+    "pending_count": 0,
+    "proof_covered_through_nonce": 318,
+    "rollback_by_day": {
+      "2026-10-16": 665544816000
+    },
+    "source_events": 11,
+    "source_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "stopped": false,
+    "unknown": false,
+    "used_nonces": [
+      318,
+      319
+    ]
+  },
+  "rpc_calls": 0,
+  "schema": "t534-r4-gate-drill/v1",
+  "socket_guard": {
+    "attempts": 0,
+    "blocked": true
+  }
+}

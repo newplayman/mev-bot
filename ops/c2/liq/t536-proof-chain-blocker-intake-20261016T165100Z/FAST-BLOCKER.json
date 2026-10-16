@@ -1,0 +1,66 @@
+{
+  "apply_exception": "DAILY_PROOF_CHAIN_OR_CARRY_INVALID",
+  "apply_exception_type": "GateError",
+  "apply_traceback_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/apply_daily_proof.traceback.txt",
+  "finding": "FROZEN_APPLY_DAILY_PROOF_REJECTS_REAL_T464_2026_10_16_CURRENT_DAY_PROOF",
+  "future_2026_10_17_data_missing": true,
+  "gate_conditions": {
+    "envelope_covers": false,
+    "expected_next_day": "2026-10-16",
+    "ledger_envelope_wei": 70810646466000,
+    "ledger_last_proof": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "ledger_next_nonce": 320,
+    "next_day": "2026-10-16",
+    "nonce_covers": false,
+    "previous_proof_matches": false,
+    "proof_covered_nonce": 319,
+    "proof_envelope_wei": 70145101650000,
+    "proof_previous": "ab33225d085ce40ea1a503fefd19678e82d09d0075482ebaac487d7910529b9d"
+  },
+  "lab_ledger_after_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "lab_ledger_before_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "ledger_source_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "line_count_after": 11,
+  "line_count_before": 11,
+  "native_load_state": {
+    "covered_through_nonce": 318,
+    "day_spent_wei": {
+      "2026-10-15": 70145101650000,
+      "2026-10-16": 665544816000
+    },
+    "envelope_spent_wei": 70810646466000,
+    "events": 11,
+    "last_proof_day": "2026-10-15",
+    "last_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "next_nonce": 320,
+    "pending_reservations": {},
+    "unknown": false,
+    "unknown_reservations": []
+  },
+  "native_source_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+  "production_ledger_writes": 0,
+  "proof": {
+    "baseline_nonce": 319,
+    "covered_through_nonce": 319,
+    "daily_gas_spent_wei": 0,
+    "envelope_spent_wei": 70145101650000,
+    "file_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+    "previous_proof_sha256": "ab33225d085ce40ea1a503fefd19678e82d09d0075482ebaac487d7910529b9d",
+    "sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461",
+    "utc_day": "2026-10-16"
+  },
+  "proof_file_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+  "proof_input_sha256": "e8637ab4c2ec6165454f8d3d885e8670dcbce1cc44f2d8aece1107c7f909cec7",
+  "proven_structural_mismatch": true,
+  "rebuild_program_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+  "rebuild_rc": 0,
+  "rebuild_stderr": "",
+  "rebuild_stdout": "{\"program_sha256\": \"8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8\", \"proof_sha256\": \"7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461\", \"rpc_count\": 0, \"status\": \"PROOF_WRITTEN\"}\n",
+  "rpc_calls": 0,
+  "signatures_created": 0,
+  "socket_guard": {
+    "blocked_attempts": 0,
+    "socket_and_create_connection_blocked": true
+  },
+  "tag": "[BLOCKED]"
+}

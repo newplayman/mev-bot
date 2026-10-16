@@ -1,0 +1,26 @@
+{
+  "utc": "2026-10-16T16:50:45.784241+00:00",
+  "result": "BLOCKED_EXISTING_MATERIALS",
+  "input_copies_verified": 17,
+  "hash_mismatches": [],
+  "pins": {
+    "FAST-BLOCKER.json": "6aaf35ad3157d58e1454c9fd260fc6105ec4e2fa0072f357dd3a74f89bfe79c2",
+    "run-003/RESULT.json": "f615994eef6fa30e2b40ca96497e585de8c2edf95e68bd0b80b3925ec24d7534",
+    "run-003/INPUT-SOURCES-MANIFEST.json": "8ab21f90cc3dfd55ad592829e98ecaa9499b63e97a4cacafb73b53e832f12b2c",
+    "run-003/rebuild.stdout.txt": "f47cccf0f6dfc487ee4165c105c2708dac2c82ff0e7a220b968b135f00a623d7",
+    "run-003/rebuild.rc.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "run-003/bootstrap-load.stdout.json": "40caccbdc621e2e964d9d139d64c8b1d301b687d51408a9c31152929e6bc1c55",
+    "run-003/apply_daily_proof.traceback.txt": "572fd631562687799319e255de22aaac4c2c824610970adbe4d1afd6e36d2cba",
+    "run-003/apply_daily_proof.stdout.json": "598358e0584db6d833c4f415df3b066e0f542e4c809b58b736ed28951500b011",
+    "run-003/lab-ledger-after-apply.jsonl": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "run-005/RESULT.json": "117d4b65e88bbf6f264d892c9422c3d9f6d4b74dfa6231b95e0941d6bf18a9eb",
+    "run-005/rebuild.stdout.txt": "88aa6be4e4a2677730c19884e957577f5cb2476c006612a0c75e09ff8c00cbe1",
+    "run-007-r4/R4-RESULT.json": "d23da727f50fc2085fcc1dd9585cdb7407c700ed0e766d3469bdfafe6db3b110"
+  },
+  "source_ledger_rows": 11,
+  "after_rows": 11,
+  "ledger_unchanged": true,
+  "scope_limit": "Existing T464 proof rejected; T515 v7 malformed records rejected; no legal day16 nonce320 bridge proof produced, no day17 proof; does not establish all possible chains impossible",
+  "r4_attempt_history_fixture": "synthetic empty fixture only for isolated current guard; not production readiness",
+  "production_actions": false
+}

@@ -1,0 +1,145 @@
+{
+  "copies": [
+    {
+      "bytes": 9134,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/raw/real-11-row-ledger.jsonl",
+      "sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t502-smoke-closeout-raw-intake-20261016T150213Z/original/runner_materials/rh-native-wei-ledger.jsonl"
+    },
+    {
+      "bytes": 1636,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/raw/T464-existing-10-16-proof.json",
+      "sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/daily-bootstrap-proof.json"
+    },
+    {
+      "bytes": 39928,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/frozen/native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/native_wei.py"
+    },
+    {
+      "bytes": 19312,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/frozen/native_ledger_rebuild.py",
+      "sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/native_ledger_rebuild.py"
+    },
+    {
+      "bytes": 195998,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/evidence-real-10-16/daily-rebuild-input.json",
+      "sha256": "e8637ab4c2ec6165454f8d3d885e8670dcbce1cc44f2d8aece1107c7f909cec7",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/daily-rebuild-input.json"
+    },
+    {
+      "bytes": 29877,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/evidence-real-10-16/bootstrap-readonly.stdout",
+      "sha256": "c11b47b38dacc4ddae93c469c97ee26dd3f8b0d17a1bbe118231f446642f6b92",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/bootstrap-readonly.stdout"
+    },
+    {
+      "bytes": 1323,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/evidence-real-10-16/bootstrap-root-reconciled.json",
+      "sha256": "3fe9a8be6b5cae6a181a77f604ae546de2cc562f3e841bec9e7be05a3bb7d1b5",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/bootstrap-root-reconciled.json"
+    },
+    {
+      "bytes": 1139,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/evidence-real-10-16/sender-r2-root-audit.json",
+      "sha256": "6e38c881edaa3128092080bec1a74437d2245370bea3f93b5d104b811885ff57",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/sender-r2-root-audit.json"
+    },
+    {
+      "bytes": 582,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/evidence-real-10-16/root-sample.stdout",
+      "sha256": "b2c739bdf6b5a8afe0b575a03f3ee74e027f682a23ca0b39476ed60c4b37a447",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/root-sample.stdout"
+    },
+    {
+      "bytes": 8161,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/evidence-real-10-16/prod-raw-rpc-evidence.json",
+      "sha256": "2d751ad9e44dab190eba1ca525700205719de29d821e89fa1a77389566608332",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/prod-raw-rpc-evidence.json"
+    },
+    {
+      "bytes": 19312,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/evidence-real-10-16/native_ledger_rebuild.py",
+      "sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/native_ledger_rebuild.py"
+    },
+    {
+      "bytes": 4187,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq5/original-failure-report.md",
+      "sha256": "b31e3a361b0421f377b49e5561c8684f36301d0c592aeeb4d6e3b9c39d6ed59f",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z/run-20261016T160450Z-v7/mapped-artifacts/seq5/original-failure-report.md"
+    },
+    {
+      "bytes": 1646,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq5/readonly-reconciliation.json",
+      "sha256": "af34059c171be887343f37ea000b5c0625891b7835ad653ae528ecb4375b535a",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z/run-20261016T160450Z-v7/mapped-artifacts/seq5/readonly-reconciliation.json"
+    },
+    {
+      "bytes": 87,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/original-failure-report.md",
+      "sha256": "89c1e146a7ceba7018bce1789c7e10e5dd43c5eb122b235a435c44de8a399eea",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z/run-20261016T160450Z-v7/mapped-artifacts/seq8/original-failure-report.md"
+    },
+    {
+      "bytes": 619,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/live-out-absence-observation.json",
+      "sha256": "3f8f16aba5d6f76faaef17ded45dba0d184d1402686f708360fdda1da863648a",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z/run-20261016T160450Z-v7/mapped-artifacts/seq8/live-out-absence-observation.json"
+    },
+    {
+      "bytes": 2240,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/readonly-reconciliation.json",
+      "sha256": "d6f5be1bcf19a9ddc9eb48a34f3a75f22057ca5b04f586b1ca6d1b914470077c",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z/run-20261016T160450Z-v7/mapped-artifacts/seq8/readonly-reconciliation.json"
+    },
+    {
+      "bytes": 241,
+      "copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/stop-union-observation.json",
+      "sha256": "6961ca50689cccafcdb5c9132fa3a8b92965f9ec6871e7d299a50fbc8b8424f3",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z/run-20261016T160450Z-v7/mapped-artifacts/seq8/stop-union-observation.json"
+    }
+  ],
+  "offline_artifact_path_mapping": [
+    {
+      "ledger_artifact_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence/original-failure-report.md",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq5/original-failure-report.md",
+      "mapping_is_lab_only": true,
+      "sha256": "b31e3a361b0421f377b49e5561c8684f36301d0c592aeeb4d6e3b9c39d6ed59f"
+    },
+    {
+      "ledger_artifact_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence/readonly-reconciliation.json",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq5/readonly-reconciliation.json",
+      "mapping_is_lab_only": true,
+      "sha256": "af34059c171be887343f37ea000b5c0625891b7835ad653ae528ecb4375b535a"
+    },
+    {
+      "ledger_artifact_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/original-failure-report.md",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/original-failure-report.md",
+      "mapping_is_lab_only": true,
+      "sha256": "89c1e146a7ceba7018bce1789c7e10e5dd43c5eb122b235a435c44de8a399eea"
+    },
+    {
+      "ledger_artifact_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/live-out-absence-observation.json",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/live-out-absence-observation.json",
+      "mapping_is_lab_only": true,
+      "sha256": "3f8f16aba5d6f76faaef17ded45dba0d184d1402686f708360fdda1da863648a"
+    },
+    {
+      "ledger_artifact_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/readonly-reconciliation.json",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/readonly-reconciliation.json",
+      "mapping_is_lab_only": true,
+      "sha256": "d6f5be1bcf19a9ddc9eb48a34f3a75f22057ca5b04f586b1ca6d1b914470077c"
+    },
+    {
+      "ledger_artifact_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/stop-union-observation.json",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/mapped-artifacts/seq8/stop-union-observation.json",
+      "mapping_is_lab_only": true,
+      "sha256": "6961ca50689cccafcdb5c9132fa3a8b92965f9ec6871e7d299a50fbc8b8424f3"
+    }
+  ],
+  "schema": "t534-input-sources/v1"
+}

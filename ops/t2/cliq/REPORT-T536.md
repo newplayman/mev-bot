@@ -1,0 +1,11 @@
+[ESCALATE] T536 T534离线补缺未通过，既有材料三项不足，不改冻结程序。
+
+原件/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z；根验run003输入复制清单17项全SHA/字节同，冻结rebuild8a/native62241不变；实际rebuild rc0/BootstrapProof.load成功，实际apply拒DAILY_PROOF_CHAIN_OR_CARRY_INVALID。前驱ab33225d…≠账本60ad5b4d…；covered319<320；累计70145101650000<70810646466000，缺冒烟实费665544816000。副本前后SHA都b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a，仍11行，未追加。
+
+T515 v7含nonce319交易的输入772ee147经冻结rebuild另实跑rc2 RPC_METHOD_MISMATCH：id44/45被交易记录复用，与日首nonce/balance引用方法冲突。该旧候选不能当新proof或即将上线的采集器。
+
+R4 exact require_current在LAB10/17时实际拒NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY；该隔离门使用synthetic空attempt-history，仅诊断本门，不冒真实生产尝试历史。生产history仍待来源绑定。
+
+验收范围：现有T464旧proof不适配真实11行是已证；合法10/16补缺覆盖320的方案尚未产出，60ad原始proof输入/f16c来源未定位，10/17日界真实输入尚不存在。不能从旧proof失败推出所有合法补缺方案无解。已先t2-notify报一级请求来源/链语义裁决；R3仍NOT_READY。0新RPC/socket、0key/签发/生产锁/生产账本写，无冻结程序改动。
+
+根证ops/c2/liq/t536-proof-chain-blocker-intake-20261016T165100Z，FAST SHA6aaf35ad3157d58e1454c9fd260fc6105ec4e2fa0072f357dd3a74f89bfe79c2；全部原件与失败试跑留存。

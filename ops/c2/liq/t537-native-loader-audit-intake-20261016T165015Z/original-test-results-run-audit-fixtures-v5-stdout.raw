@@ -1,0 +1,25 @@
+test_01_stopped_and_net_loss_state_rejected_by_frozen_load (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_01_stopped_and_net_loss_state_rejected_by_frozen_load)
+STOP or net_loss=True event fuses ledger in NativeWeiLedger._load() and fails closed. ... ok
+test_02_consecutive_10_reverts_fuses_ledger (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_02_consecutive_10_reverts_fuses_ledger)
+10 consecutive reverts in native ledger triggers LEDGER_FUSE_STOPPED. ... ok
+test_03_unknown_event_blocks_evaluation_and_extension_import (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_03_unknown_event_blocks_evaluation_and_extension_import)
+Unresolved unknown event blocks both evaluate() and ArbExtensionLedger import. ... ok
+test_04_concurrency_ledger_change_during_load_rejected (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_04_concurrency_ledger_change_during_load_rejected)
+Concurrent modification to native ledger during adapter load is rejected atomically. ... ok
+test_05_schema_finding_fixed_seq2_seq10_missing_net_loss_net_profit (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_05_schema_finding_fixed_seq2_seq10_missing_net_loss_net_profit)
+Confirm T514 finding is resolved: seq2 & seq10 in real ledger lack net_loss/profit but succeed. ... ok
+test_06_extension_does_not_double_count_or_replay_native_events (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_06_extension_does_not_double_count_or_replay_native_events)
+ArbExtensionLedger applies only arb events from events[1:], avoiding double-counting native events. ... ok
+test_07_attempt_history_strict_source_and_tamper_rejection (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_07_attempt_history_strict_source_and_tamper_rejection)
+Attempt history cannot be forged or defaulted to 0; missing or bad SHA fails closed. ... ok
+test_08_missing_proof320_rejected_by_current_day_guard (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_08_missing_proof320_rejected_by_current_day_guard)
+Proof for nonce 320 on day 2026-10-16 is missing; current day proof check fails closed. ... ok
+test_09_bridge_tightening_real_samples_and_bounds (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_09_bridge_tightening_real_samples_and_bounds)
+Bridge tightening retains exact semantics on both real samples and rejects bounds violations. ... ok
+test_10_offline_mapping_test_only_and_production_enoent (test_t531_independent_counterexamples_v5.IndependentAuditCounterexampleTests.test_10_offline_mapping_test_only_and_production_enoent)
+All 6 production artifact paths are ENOENT in test environment; fails closed without offline mapping. ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.084s
+
+OK

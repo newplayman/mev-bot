@@ -1,0 +1,9 @@
+test_01_stopped_and_net_loss_state_rejected_by_frozen_load (root_t537_tests.IndependentAuditCounterexampleTests.test_01_stopped_and_net_loss_state_rejected_by_frozen_load)
+STOP or net_loss=True event fuses ledger in NativeWeiLedger._load() and fails closed. ... ok
+test_04_concurrency_ledger_change_during_load_rejected (root_t537_tests.IndependentAuditCounterexampleTests.test_04_concurrency_ledger_change_during_load_rejected)
+Concurrent modification to native ledger during adapter load is rejected atomically. ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+OK

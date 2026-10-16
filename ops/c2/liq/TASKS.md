@@ -2405,3 +2405,27 @@ ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-firs
 controller/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t535-v31e-existing-mac-pipeline-20261016T163504Z
 specSHA83373e1f07b2cb832ed8048521969eef43d052008d48f62e0d3694132e5866fa
 同任务场地澄清不计失败；20min/退出守护齐。仅最小公开calldata记录四项，0部署/生产重启/feed/签发。
+
+
+## T536 2026-10-16T16:50:45.784241+00:00
+[ESCALATE] T536 T534离线补缺未通过，既有材料三项不足，不改冻结程序。
+
+原件/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z；根验run003输入复制清单17项全SHA/字节同，冻结rebuild8a/native62241不变；实际rebuild rc0/BootstrapProof.load成功，实际apply拒DAILY_PROOF_CHAIN_OR_CARRY_INVALID。前驱ab33225d…≠账本60ad5b4d…；covered319<320；累计70145101650000<70810646466000，缺冒烟实费665544816000。副本前后SHA都b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a，仍11行，未追加。
+
+T515 v7含nonce319交易的输入772ee147经冻结rebuild另实跑rc2 RPC_METHOD_MISMATCH：id44/45被交易记录复用，与日首nonce/balance引用方法冲突。该旧候选不能当新proof或即将上线的采集器。
+
+R4 exact require_current在LAB10/17时实际拒NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY；该隔离门使用synthetic空attempt-history，仅诊断本门，不冒真实生产尝试历史。生产history仍待来源绑定。
+
+验收范围：现有T464旧proof不适配真实11行是已证；合法10/16补缺覆盖320的方案尚未产出，60ad原始proof输入/f16c来源未定位，10/17日界真实输入尚不存在。不能从旧proof失败推出所有合法补缺方案无解。已先t2-notify报一级请求来源/链语义裁决；R3仍NOT_READY。0新RPC/socket、0key/签发/生产锁/生产账本写，无冻结程序改动。
+
+根证ops/c2/liq/t536-proof-chain-blocker-intake-20261016T165100Z，FAST SHA6aaf35ad3157d58e1454c9fd260fc6105ec4e2fa0072f357dd3a74f89bfe79c2；全部原件与失败试跑留存。
+
+
+## T537 2026-10-16T16:51:33.180675+00:00
+[ESCALATE] T537 T531真实独审组件收，最终R4完整A审请求已齐；生产仍NOT_READY。
+
+独审review 4e8b7835da08c19e5322e5bede1a11ac51afd914f7abae5446278a1627576290，源0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e/48。154交付SHA/字节根核0差；原56回归+10独立反例exit0/0外连，根仅抽2项STOP/net_loss与并发账本变化反例均PASS，未复跑全套。候选src禁删扫描0命中。原语native62241/bridge d856/r2 98ab等清单原件同。
+
+结论只覆盖T518权威native loader与旧变换/熔断继承，不等于生产A审。审者原件有新加“实时通道连续6h”条件，不在T1J16:11第一轮裁中，不采为新增闸，原review保留不改；其current16 proof条件以最新16补缺→17实际current为准，金额帽按固定wei原文，均不擅加FX。
+
+一级请求ops/c2/liq/t537-native-loader-audit-intake-20261016T165015Z/T1-FULL-A-REQUEST.json；完整A审留一级在最终源一次做。T536合法补缺链尚未产出，若后续改冻结native/sender须重绑最终SHA，不能复用旧A结论。v31e实时通道/最近20>=14/真实readonly/最终材料与用户亲贴仍未齐，0真实签发/生产写。

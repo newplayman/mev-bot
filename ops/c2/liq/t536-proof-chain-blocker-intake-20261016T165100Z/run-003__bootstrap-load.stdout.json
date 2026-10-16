@@ -1,0 +1,21 @@
+{
+  "baseline_nonce": 319,
+  "covered_through_nonce": 319,
+  "daily_gas_spent_wei": 0,
+  "daily_rebuilt": true,
+  "envelope_spent_wei": 70145101650000,
+  "previous_proof_sha256": "ab33225d085ce40ea1a503fefd19678e82d09d0075482ebaac487d7910529b9d",
+  "proof_sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461",
+  "source_files": {
+    "bootstrap-readonly.stdout": "c11b47b38dacc4ddae93c469c97ee26dd3f8b0d17a1bbe118231f446642f6b92",
+    "bootstrap-root-reconciled.json": "3fe9a8be6b5cae6a181a77f604ae546de2cc562f3e841bec9e7be05a3bb7d1b5",
+    "daily-bootstrap-proof.json": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+    "daily-rebuild-input.json": "e8637ab4c2ec6165454f8d3d885e8670dcbce1cc44f2d8aece1107c7f909cec7",
+    "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "prod-raw-rpc-evidence.json": "2d751ad9e44dab190eba1ca525700205719de29d821e89fa1a77389566608332",
+    "root-sample.stdout": "b2c739bdf6b5a8afe0b575a03f3ee74e027f682a23ca0b39476ed60c4b37a447",
+    "sender-r2-root-audit.json": "6e38c881edaa3128092080bec1a74437d2245370bea3f93b5d104b811885ff57"
+  },
+  "status": "PASS",
+  "utc_day": "2026-10-16"
+}

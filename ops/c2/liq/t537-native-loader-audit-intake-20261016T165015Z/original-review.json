@@ -1,0 +1,223 @@
+{
+  "schema": "t531-native-loader-review/v1",
+  "task": "T531",
+  "business_task": "T524 native loader independent review unique same-tier retry",
+  "actual_pid": 7271,
+  "spec_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T531-T524-NATIVE-REVIEW-RETRY-20261016T162807Z.md",
+  "spec_sha256": "a68e049bab43939906010de05e308236e0b8557161a3a5831482b20c532e930d",
+  "reviewer": {
+    "role": "independent_directed_component_reviewer",
+    "reviewer_id": "reviewer-t531-native-loader-review",
+    "is_author": false,
+    "author_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+    "authority_limitations": "新非作者独审，仅在组件范围内审查与反例测试，只审不改码，0网络，不越权放行生产资金授权；一级完整资金A审与实盘部署由一级在最终源一次完成。"
+  },
+  "candidate": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z/candidate-r4-native-authority-t518-20261016T155753Z-v3",
+    "source_manifest_sha256": "0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e",
+    "source_manifest_entries": 48,
+    "external_manifest_t518_sha256": "072a4b436a5c29ebf0b38f0e5e5a826f2515eacfd43ca24561401fe79056449e",
+    "external_manifest_entries": 214,
+    "baseline_t514_review_sha256": "463c850c5a7dbb282429e32a487e5f0e72608ad30576a819e39f0bc9145fccce"
+  },
+  "overall_verdict": {
+    "component_audit_scope": "T518 冻结原生加载器权限收紧、资金状态唯一映射、回滚熔断与 Schema 修复定向独审",
+    "verdict": "ACCEPT",
+    "verdict_notes": "T518 候选通过重构资金状态源，将所有资金与熔断状态权威委任给冻结的 NativeWeiLedger._load()，彻底移除了易出错的平行事件重算解析器，成功修复了 T514 发现的真实账本缺失 net_loss / net_profit_wei 导致的 schema finding。在审者新沙箱中，56 项全回归与 10 项新增独立反例测试均 100% 通过（exit 0，0 外部网络连接，内存占用远低于 4 GiB 上限）。原 bridge 两笔真实 maxBlock 收紧原位语义继承良好，回滚 10 次及日上限熔断逻辑有效。组件本身达到受控沙箱合格标准，生产放行仍受限于下游前置条件（详见 conditions）。"
+  },
+  "evaluation_items": [
+    {
+      "id": "ITEM-1",
+      "title": "全部 T506→T518 diff 与冻结原语一致性",
+      "verdict": "ACCEPT",
+      "facts": {
+        "diff_scope": "仅 arb_runtime_adapter.py（将资金解析重构为委任冻结 _load）与 test_t506_r4_policy_and_tightening.py（proof 目录隔离）两处继承代码修改；新增 test_t518_native_loader_authority.py 及真实账本与离线副本 fixtures。",
+        "frozen_primitives_verified": {
+          "src/native_wei.py": {
+            "expected_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+            "actual_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+            "tampered": false
+          },
+          "src/frozen_bridge.py": {
+            "expected_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+            "actual_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+            "tampered": false
+          },
+          "src/r2_sender.py": {
+            "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+            "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+            "tampered": false
+          },
+          "src/sender_primitive.py": {
+            "expected_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+            "actual_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+            "tampered": false
+          },
+          "src/native_ledger_rebuild.py": {
+            "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+            "actual_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+            "tampered": false
+          },
+          "src/create_entrypoint.py": {
+            "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+            "actual_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+            "tampered": false
+          },
+          "src/base/early_smoke.py": {
+            "expected_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+            "actual_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+            "tampered": false
+          },
+          "src/runtime.bin": {
+            "expected_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+            "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+            "tampered": false
+          }
+        }
+      }
+    },
+    {
+      "id": "ITEM-2",
+      "title": "资金状态唯一 NativeWeiLedger._load 映射与 Schema Finding 修复",
+      "verdict": "ACCEPT",
+      "facts": {
+        "authoritative_loading": "verify_native_ledger() 唯一调用 nw.NativeWeiLedger(path)._load(allow_pending=True)，不再平行重算 native 事件中的费用或熔断计数。事件循环仅提取 reserve 事件的 reservation_id 与 nonce 做身份去重验证。",
+        "schema_finding_resolution": "T514 中发现的生产账本 seq2 与 seq10 缺少 net_loss / net_profit_wei 字段问题得到彻底解决：冻结的 NativeWeiLedger._load() 具备权威解析能力，成功映射 11 行真实账本并返回正确状态。",
+        "real_ledger_state_verified": {
+          "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+          "events_count": 11,
+          "next_nonce": 320,
+          "cumulative_spent_wei": 70810646466000,
+          "day_spent_wei_2026_10_16": 665544816000,
+          "rollback_by_day_2026_10_16": 665544816000,
+          "consecutive_reverts": 1,
+          "unknown": false,
+          "pending_count": 0,
+          "last_proof_day": "2026-10-15",
+          "proof_covered_through_nonce": 318
+        },
+        "stopped_false_safety": "由于冻结 NativeWeiLedger._load() 内部在 stop 或 max_reverts >= 10 时直接抛出 LEDGER_FUSE_STOPPED 异常，任何处于 stopped / 熔断状态的原生账本均在加载前被阻断，因此映射结果中 stopped=False 在前提上是严格安全且闭合的。"
+      }
+    },
+    {
+      "id": "ITEM-3",
+      "title": "Bridge 真实两笔 maxBlock 收紧原位语义继承与边界防绕过",
+      "verdict": "ACCEPT",
+      "facts": {
+        "tightening_mechanism": "maxBlock 原位收紧在偏移 4 + 32 * 6 处，仅允许由 observed_head + 1 且不得大于原 maxBlock；同块重派幂等；deadline 严格不变或减小；解码比对验证 selector、quote_token、amounts、route、pools、minOut 逐字段一致，且 minProfit 不降低。",
+        "real_samples_verified": {
+          "89990566": {
+            "source_block": 89990566,
+            "original_max_block": 89990574,
+            "transformed_max_block": 89990567,
+            "original_sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+            "calldata_bytes": 1572,
+            "plan_preserved_without_drift": true
+          },
+          "89991226": {
+            "source_block": 89991226,
+            "original_max_block": 89991234,
+            "transformed_max_block": 89991227,
+            "original_sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+            "calldata_bytes": 932,
+            "plan_preserved_without_drift": true
+          }
+        },
+        "bounds_rejection": "observed_head < source_block 或 observed_head >= original_max_block 均由 BridgeBindingError 强拦截。"
+      }
+    },
+    {
+      "id": "ITEM-4",
+      "title": "回滚结算、10次熔断与日上限语义继承",
+      "verdict": "ACCEPT",
+      "facts": {
+        "revert_counting": "status 0 时累加当天 UTC 实际费用，并在内存与扩展账本中递增 consecutive_reverts；达到连续 10 次时置 stopped = True 熔断；当单日回滚费达到已批准上限时置 stopped = True 熔断。",
+        "status1_and_unknown": "status 1 且 net_profit_wei <= 0 立即熔断；UNKNOWN 事件一次即停；正净收益成功结算重置 consecutive_reverts = 0，但保留当天 rollback_by_day 已消耗费用；跨 UTC 日连续 revert 计数器不重置；重启时从只追加账本顺序重放，不丢失累计与状态。",
+        "ledger_orthogonality": "原生 native ledger 与 extension ledger 职责分明：原生账本由 NativeWeiLedger._load() 验证预算与 nonce，扩展账本记录逐笔执行明细，不重算原生事件，不漏算不双算。"
+      }
+    },
+    {
+      "id": "ITEM-5",
+      "title": "独立回归（56）与新增反例（10）测试验证",
+      "verdict": "ACCEPT",
+      "facts": {
+        "regression_56": {
+          "tests_run": 56,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "successful": true,
+          "exit_code": 0,
+          "external_socket_attempts": 0,
+          "allowed_loopback_ops": 6,
+          "peak_rss_bytes": 63782912,
+          "proof_sha256": "0344b2eebff7e1bebee79f4fd1703ab0b18e179b4cf48642c91efbcc42be32e8"
+        },
+        "independent_counterexamples_10": {
+          "tests_run": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "successful": true,
+          "exit_code": 0,
+          "external_socket_attempts": 0,
+          "allowed_loopback_ops": 0,
+          "peak_rss_bytes": 61636608
+        }
+      }
+    }
+  ],
+  "prohibited_commands_scan": {
+    "files_scanned": 48,
+    "prohibited_patterns_checked": [
+      "rm", "unlink", "rmtree", "os.remove", "os.replace", "TemporaryDirectory", "TempDir", "shutil.rmtree"
+    ],
+    "prohibited_hits": 0,
+    "verdict": "CLEAN"
+  },
+  "downstream_conditions": [
+    {
+      "name": "proof320_real_intake",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "真实当前日（2026-10-16）覆盖至 nonce 320 的 daily_proof 生产账本接入与校验通过"
+    },
+    {
+      "name": "posthoc_ratio_ge_70",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "POSTHOC 最近 20 笔 >= 14（>= 70%）证明成立"
+    },
+    {
+      "name": "realtime_channel_6h_continuous_run",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "实时通道接入且 6 小时连续运行无异常证明"
+    },
+    {
+      "name": "level1_fund_audit_a",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "一级完整资金 A 审在最终源一次完成并签发批准"
+    },
+    {
+      "name": "production_readonly_recheck",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "生产实盘环境只读重核通过（不在 Mac，不冒充 READY）"
+    },
+    {
+      "name": "user_batch_authorization",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "新用户批次授权确认（包含 usd_rollback_cap_wei 规则已批状态确认）"
+    }
+  ],
+  "evidence_artifacts": {
+    "test_results_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t531-20261016T162807Z/test-results",
+    "regression_stdout_sha256": "21a053c758e6e6b7ffe542d165534a7126a38674aea53c277dd61af5c0ea41f3",
+    "regression_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "regression_exit_sha256": "923ded09b94996451316ba8794fe4a93b4a7882268d495b475f75681b2f53017",
+    "regression_egress_guard_sha256": "2928cda1c32d569784c1b045c45518344ef4d7c93f66b2d96e21d668d27a5dd6",
+    "bridge_tightening_proof_sha256": "0344b2eebff7e1bebee79f4fd1703ab0b18e179b4cf48642c91efbcc42be32e8",
+    "audit_fixtures_source_sha256": "859057bc064dd11bf88d99023e3c5795cdfa0da595869a6f115eaabd9f0b8fff",
+    "audit_fixtures_stdout_sha256": "32fca6e9401ec32553dcb46b679e6e7a49377dbcaaf7b597196b2315f9cc4d66",
+    "audit_fixtures_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "audit_fixtures_exit_sha256": "f40ad0fd8ea736e64bf9bf67c165cb827e7c2cb14a7b2380934674e79e848aa0",
+    "audit_fixtures_egress_guard_sha256": "8858dc2685c42cfc7935e152bad9fd88906e8b6e59d026cd2a37c505de51076d"
+  }
+}

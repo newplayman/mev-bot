@@ -1,0 +1,16 @@
+{
+  "utc": "2026-10-16T16:50:15.768389+00:00",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t531-20261016T162807Z",
+  "source_manifest_sha256": "0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e",
+  "source_manifest_entries": 48,
+  "delivery_manifest_entries": 154,
+  "manifest_mismatches": [],
+  "review_sha256": "4e8b7835da08c19e5322e5bede1a11ac51afd914f7abae5446278a1627576290",
+  "raw_component_verdict": "ACCEPT",
+  "root_tests": 2,
+  "root_failures": 0,
+  "root_errors": 0,
+  "root_socket_attempts": 0,
+  "acceptance_scope": "T518 delta component only; full A review pending",
+  "excluded_reviewer_added_condition": "new realtime channel six-hour requirement is not authorized by T1J16:11/R2; raw preserved, not adopted as gate"
+}

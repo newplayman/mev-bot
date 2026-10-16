@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/repro_t534_native_chain_v4.py", line 150, in main
+    apply_result = ledger.apply_daily_proof(proof, lock_token=LocalTestLockToken())
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z/run-003/frozen/native_wei.py", line 347, in apply_daily_proof
+    if proof.previous_proof_sha256!=state['last_proof_sha256'] or proof.envelope_spent_wei<state['envelope_spent_wei'] or proof.covered_through_nonce<state['next_nonce']: raise GateError('DAILY_PROOF_CHAIN_OR_CARRY_INVALID')
+                                                                                                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: DAILY_PROOF_CHAIN_OR_CARRY_INVALID

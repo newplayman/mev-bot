@@ -1,0 +1,10 @@
+{
+  "input_sha256": "772ee147d76a1a8de2e030c2e18cb36a8d1ff83d10e59842d50e78f92fb29055",
+  "proof_written": false,
+  "rebuild_rc": 2,
+  "rebuild_stderr": "",
+  "rebuild_stdout": "{\"reason\": \"ValueError:RPC_METHOD_MISMATCH\", \"rpc_count\": 0, \"status\": \"BLOCKED\"}\n",
+  "rpc_calls": 0,
+  "schema": "t534-v7-rebuild-attempt/v1",
+  "socket_blocked_attempts": 0
+}
