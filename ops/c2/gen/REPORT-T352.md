@@ -1,0 +1,12 @@
+[DONE] T352 首版真实数部分接受；可续算脚本REJECT-1，T353第二agy已派
+- 2026-10-16T11:12:37.097862+00:00，87339实际738.207553s退出，交件在evidence-hourly-v1而非OUT根；双wake0/0，不当零交付。WT git status空，业务未改。禁删/网络调用扫描未命中实际调用。
+- 原script root在新OUT完整真实重跑exit0，原始数字复现；另独立stream原JSONL重算，不采用worker报告句子。源scope10:54:36–49非原子快照/不足1h，文件原SHA未动。
+- 6条would-send的全部route代币逐项join真实tax c6e的ZERO_TAX_OBSERVED+TRANSFER_SCREEN+exact/in/out全0；6条均正估净、记录重算差0。这是观察层零税证明，不是swap税/生产资格，不把all_legs_eligible=false当有税。
+- 估gross709730618614032−REVM估gas81892645394000−safety70973061861401=net556864911358631wei=0.000556864911358631ETH；gross−gas627837973220032。非实收/非真实链上gas，USD与未证额外费用UNKNOWN，不称可赚现金。
+- nodestate32729事件；有真实truncated布尔的搜索分母8287，截断5358(64.6555%)、deadline5352；WS所在搜索截断5/6。fullexec源为空，不能报有覆盖的0%截断。
+- HEADLAG32828 PAIRED/独立差分错0，negative32710(99.64055%)；中位head−feed=-221766ns=-0.221766ms，负数=node早；UNKNOWN760。仅同hash本机到达差，不是可靠高度落后/官方feed延迟/利润证明。
+- ≥3raw已实读：node行715/offset918486/净19350540863866；node行1/offset0/真实搜索截断；head行5/offset1510/-317051ns。lineSHA、原字段与差分见ROOT-THREE-SAMPLES.json；六WS完整税join与财务总和见ROOT-RAW-RECOUNT.json。
+- 可续算拒收：①输出/HEADLAG固定09/10桶，实CLI11Z case exit0但小时表丢11Z、仅ALL=1；②真实缺gas CLI exit1/UnboundLocalError gross_profit_int(:536)，原边界脚本重写简化逻辑没调用真实分析器；③报告写死6笔/64.66%/line715/样本SHA与结论；④缺gross/safety/net默认0、分母0渲染0%、prefix尺寸校验错，不能泛化续算。
+- 首版6条与截断64.66%的数值证据保留，不因脚本拒收抹掉原证。覆盖约3328.562s(<6h)，≥3正估净计数仅当前窗进度；截断未达<50%。10/19所需20次真实尝试/落位仍UNKNOWN，不作留/关节点裁决。
+- T353同任务第二质量轮已实派tier1/agy2/gemini-3.8-flash/native effort high/attempt2，PID3077 retained93314 900s/双wake；仅本地修统计脚本，不生产/RPC/key。改动态全UTC桶/缺字段unknown/动态报告，并用真CLI复跑11Z/跨日/零WS/缺gas-safety/重复/负时差/SHA拒等小反例。
+- 原OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t351-node-decision-hourly-s_mgo505；root验证OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t352-hourly-root-review-2_7a1gay；T353 OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t353-hourly-quality2-uzwtl8hq。原脚本/表不覆盖，输出新版本另存。0生产写/0RPC，Base冻结不变。

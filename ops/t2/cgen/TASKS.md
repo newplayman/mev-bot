@@ -592,3 +592,5 @@
 - T350 [DONE-FORENSICS-CLOSEOUT/ROOT-EXCEPTION-UNKNOWN] 2026-10-16T09:08:46.293327+00:00 取证交T1J：seq5453已记账但无物理metric，宽catch还包含共享pause/凭据校验，直接PAID_DISABLED已证、底层异常UNKNOWN；0RPC/不读key/不修不启。累计$0.029634/原账SHA4584不变，S03696337活，Base冻结/执行器0。
 
 - T351 [IN-PROGRESS] 2026-10-16T10:57:19.321415+00:00 T1J10:53 RH节点10/19只读小时证据包：snapshot60505611B/税SHAc6e已取，tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID87339 retained36010 900s双wake；本地分析/0RPC/不生产，待首版表与≥3raw。Base冻结不变。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t351-node-decision-hourly-s_mgo505
+
+- T352 [PARTIAL-RAW/REJECT-REUSABLE-1] 2026-10-16T11:12:37.097862+00:00 87339实738s有交付/root原快照exit0，6非税正估净合556864911358631wei/截断5358of8287/head−feed p50−221766ns已独立核；11Z真漏桶/缺gas真崩/报告预写，未收可续算。T353 tier1/agy2/gemini-3.8-flash/high/attempt2 PID3077 retained93314 900s双wake，仅本地脚本修，不生产。
