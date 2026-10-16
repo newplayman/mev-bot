@@ -1,0 +1,18 @@
+{
+  "note_sha256": "848893a3ac0107fc428c7f4477666c124b1f57967bddf414a709380f3fd73119",
+  "scope": "offline same-author three-source closure only",
+  "linux_path_example": "/home/ubuntu/ohio_research/liq-art-readonly.git",
+  "linux_path_status": "PROPOSAL_NOT_STAGE_APPROVAL",
+  "must_bind": [
+    "approved absolute mirror path",
+    "full source ART commit",
+    "record path",
+    "record file sha256",
+    "genesis-only review role and R7 original permission provenance"
+  ],
+  "reject_arbitrary_repo_self_verdict": true,
+  "no_whole_repo_migration": true,
+  "mirror_real_world_staging_and_readonly_verification": "later separate review",
+  "new_user_permission": false,
+  "production_ssh_writes": 0
+}

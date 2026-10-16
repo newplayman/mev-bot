@@ -1,0 +1,6 @@
+T1K补T641同sol/high作者正式跨主机可达性必须收口（原三代码文件内，仅离线0SSH/生产写）：
+T638 r7_extension_bootstrap_once.py把ART_REPOSITORY硬编码/Volumes/.../mev-bot-artifacts，Ohio不能git-show。现sender verify_final_level1_binding本身是从已绑定record取绝对repo路径，并非同样固定Mac常量。请按真实现函数原则提出并实现“经审Linux只读ART镜像路径+固定完整commit+记录path/文件SHA”的具体机器绑定。不能只把常量换任意CLI repo/只信自造verdict；禁止任意自建repo生成自造ACCEPT冒来源可信。
+允许提出一个明确Linux只读镜像目标literal（例如/home/ubuntu/ohio_research/liq-art-readonly.git；仅候选，实际路径/镜像staging后由T1另审）。固定commit/path/blobSHA须来自已审专项来源与R7贴文/T2自核原件绑定，不从不可信repo自由取HEAD或ref。不靠任意环境变量替换仓库。需防wrongrepo/wrongcommit/wrongpath/wrongSHA/symlink/replace-ref等将source身份漂移为自造记录。
+请给不搬全仓的最小镜像/可核对象闭包方案（选定commit及git-show该record所需tree/blob与逐对象/文件哈希清单；可用经审小bundle/objectpack而非全仓），包括离线实际git-show同commit:path→同文件SHA正例与错来源负例。正式代码可依经审record的绝对Linux镜像path严格绑定，缺镜像/字节不符/未审配置即拒；fixture临时repo必须显式区分，不能当生产已存在/已审镜像。
+本轮只离线实现与测试/镜像方案，不在Ohio建repo/不stage/不SSH/不联网拉源/不新授权/不要求用户重贴；Linux实际镜像实物、权限/owner、staging/实机CLI核验另审。不能留“Linux未验证”同时声称component可实盘；请分清代码接口已实现/离线可复现/真实镜像仍未部署。
+所有T641既有路径、>=100087011B规模扫描、有界readonly等候、genesis-only非新增授权/不等资金终审、同FD/300ms/四差argv/20后退出、9pins/caps/tax不变要求继续。请交付前读取最新T644/T645旁证并逐项承接；不造未来offset/来源审定闭环，不把镜像审查变成新粘贴门。
