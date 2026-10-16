@@ -1,0 +1,60 @@
+{
+  "balance_wei": 1798090000727195,
+  "captured_utc": "2026-10-16T10:58:11.210860+00:00",
+  "chain_id": 4663,
+  "eth_chainId": {
+    "http_status": 200,
+    "request": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "eth_chainId",
+      "params": []
+    },
+    "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"0x1237\"}"
+  },
+  "eth_getBalance": {
+    "http_status": 200,
+    "request": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "eth_getBalance",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "latest"
+      ]
+    },
+    "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":\"0x6635a73c47c9b\"}"
+  },
+  "eth_getTransactionCount": {
+    "http_status": 200,
+    "request": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "latest"
+      ]
+    },
+    "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":\"0x13f\"}"
+  },
+  "eth_getTransactionCountpending": {
+    "http_status": 200,
+    "request": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "pending"
+      ]
+    },
+    "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":\"0x13f\"}"
+  },
+  "nonce_latest": 319,
+  "nonce_pending": 319,
+  "prior_ledger_sha256": "caece7c1b68b6c6aa73c36eb3b694822207d99c5154d7671960765a0b2fea234",
+  "reservation_id": "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb",
+  "schema": "rh-t273-readonly-reconciliation/v1",
+  "submit_audit_exists": false
+}
