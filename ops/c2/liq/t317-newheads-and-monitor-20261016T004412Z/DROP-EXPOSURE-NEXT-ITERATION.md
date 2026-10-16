@@ -1,0 +1,1 @@
+一级当前裁第③项：下次经审代码迭代须在每分钟/小时rollup暴露reader队列dropped总量、delta、分母、reader接收帧序号、处理帧数/积压。应从实际有界队列丢弃分支原子计数读取；不得以日志未见drop填0。本轮不热改冻结影子。当前summary未出且rollup无该字段，drop=UNKNOWN。

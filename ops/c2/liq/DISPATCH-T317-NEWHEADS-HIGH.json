@@ -1,0 +1,23 @@
+{
+  "task": "T317",
+  "business_task": "8548 newHeads相对现有feed一小时测量器准备",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-newheads-feed-20261016T004412Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-newheads-feed-20261016T004412Z/evidence-20261016T004412Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/newheads-feed-t317-20261016T004412Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T317-newheads-feed-onehour-20261016T004412Z.md",
+  "spec_sha256": "08ddca2d3393dfa2cab8fbb3764b83df95a1243bcddb63ce7d35a4bed9322c4a",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/newheads-feed-t317-20261016T004412Z/worker.log",
+  "status": "QUEUED_FOUR_RUNNING",
+  "authorized_by": "一级当前裁；只新增自家8548一条WS，worker阶段不连接，验收后root运行",
+  "known_active_pids": [
+    27849,
+    27856,
+    27863,
+    27870
+  ]
+}

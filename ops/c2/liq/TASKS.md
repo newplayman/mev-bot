@@ -1192,3 +1192,5 @@
 - 2026-10-16T00:35:39.751287+00:00 T315：档1第1次agy2 gemini-3.8-flash high actual27863，specSHAff12e1a91152c76101e8f676a6e74f00e36159525e68114703cab033ae069399，ROOT/data2/liq-missing-state37-20261016T003232Z；补37缺状态（精确缺项、复用缓存），共享家庭5HTTP/s，0key/签发/官方feed，先实际代码+原件非计划。
 
 - 2026-10-16T00:35:39.751287+00:00 T316：档1第1次agy2 gemini-3.8-flash high actual27870，specSHAdbdbfbf35d20597ab536d66deb30e0efc1c08f298fe045e96079bbff36ab2893，ROOT/data2/liq-posthoc-validator-20261016T003232Z；影子事后eth_simulateV1验证器（异步/0发送），共享家庭5HTTP/s，0key/签发/官方feed，先实际代码+原件非计划。
+
+- 2026-10-16T00:46:21.536950+00:00 T317：一级新裁已落本地监护v3 PID34957，小时DIFF>2%/连续≥3停；暖/冷/校准分报，逐条55DIFF保全且机制UNKNOWN。8548实验spec08ddca2d3393dfa2cab8fbb3764b83df95a1243bcddb63ce7d35a4bed9322c4a，agy2 high档1第1次待四槽首空，排队实际PID36206；真实实验尚未启动，不谎报模型PID。

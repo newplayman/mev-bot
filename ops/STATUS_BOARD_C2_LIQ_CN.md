@@ -442,3 +442,45 @@
 - 2026-10-15T20:00:03.419854+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 9694, "routes": 87219, "would_send": 1, "unknown": 0, "below_floor": 0, "revert_total": 87218, "unhealthy": 3} REVERT={"REVERT_NO_REASON": 38763, "transferFrom reverted": 38764, "UniswapV2: K": 9691}；0key/签发，候选incomplete不放行。
 
 - 2026-10-15T20:54:45.226313+00:00 T273晨间合并原文c6592abe一级审可交用户，待本人t2-liq贴，未执行任何部分。SMOKE只备离线夹具/旧只读证据agy2 high71797；G2-D release同作者67782在途；G2-S第3档一级sonnet接手。NC按T268收口不投工程。0签发，实际本线自管2执行器（另S一级调度），无下限/上限4。
+
+- 2026-10-15T21:00:03.449175+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 13293, "routes": 119610, "would_send": 1, "unknown": 0, "below_floor": 0, "revert_total": 119609, "unhealthy": 3} REVERT={"REVERT_NO_REASON": 53159, "transferFrom reverted": 53160, "UniswapV2: K": 13290}；0key/签发，候选incomplete不放行。
+
+- 2026-10-15T21:02:45.314019+00:00 T276：T274 PID67782原execution rc=0自然结束但未验收；有界非作者收据核已实际起第一档agy2 gemini-3.8-flash effort high第1次PID77479，specSHAfa625db6bd206aa96fa83e0cffe3b51684970eaa177e66dccb8451eb3269c6eb，只核原release/profile/常驻逐事件/manifest与分母，禁止root或执行器补跑benchmark/回放/测试/新RPC。3状态不冒53覆盖，公共锁pending/网络UNKNOWN保留。T275夹具71797仍活，T273贴前任何步骤不执行；S由一级sonnet负责，本线2在跑。
+
+- 2026-10-15T21:08:02.879834+00:00 T277夹具数据包已接受：27SHA/17来源/28待执行，资金测试0；T278阶段B规格47bf8c31待一级审，V2先行/常驻增量/统一lock，S第三档一级负责，D release收据77479在审；SMOKE本人贴前不执行。
+
+- 2026-10-15T21:14:14.251092+00:00 T280：一级S NODELAY/单写ACCEPT已核消息；根S manifest37526912 65项/6源/binary全同，Ddb5bbca4 554项/收据核毕，A2_READY，报一级续派现S sonnet第三档。不另起作者。A1–A4新附录SHAc3224f10b567697bd147b7138458983feded62c212cf2aaf22f3b05d6602dbde：首增量V2+V3且重发现阶段A逐wei，B过审即C自家9642只读影子，D真实提交另规格；原47bf稿不改。
+
+- 2026-10-15T21:17:51.643020+00:00 T281：一级已派阶段B现S作者sonnet第三档120min，本线勿重复。阶段C清单已备ops/c2/liq/g2-stagec-readonly-checklist-t281-20261015T211751Z SHAc73eede4aea015955214eb0298257ea1c6853dcad09f5537d8b9ee07f5b640f5：B非作者过审后实盘机冻结release/自家9642/合成key/0提交/连接账本，真实CLI与新SHA待B保留null。0上传/新连接/服务动作；官方ACK/到达钟证缺则UNKNOWN。
+
+- 2026-10-15T21:43:17.730326+00:00 T282独审agy2high7048＋T283家庭补采agy2high7055实际并行，B manifest5377539c，C清单T284c2a2c61a已增补。一级另派C前置；本线2执行器/全线含S≤4，0生产提交。
+
+- 2026-10-15T22:00:10.506657+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 16900, "routes": 152064, "would_send": 1, "unknown": 0, "below_floor": 0, "revert_total": 152063, "unhealthy": 4} REVERT={"REVERT_NO_REASON": 67583, "transferFrom reverted": 67584, "UniswapV2: K": 16896}；0key/签发，候选incomplete不放行。
+
+- 2026-10-15T22:06:35.196823+00:00 T288：C清单补充SHAc28307f1bdb11f93e913e999a3a6e6e43ee1176dd45b7120c2d9abebab5ed54a，offline-prep21would-send非实时，最终WS/binary一级另派；T28623416+T28723426在跑，T2837055原人口不重复，合计本线3+一级WS1≤4。0实盘新连/真实发送。
+
+- 2026-10-15T22:20:21.251689+00:00 T290/T291：T283/T287首轮均无交付目录，未采数不验收；同档high第2次实际33311/33318起，C独审23416仍原任务，一级WS作者不重复。健康裁非质量失败，当前零交付另计首次。0真实发送。
+
+- 2026-10-15T22:29:10.067311+00:00 T292：T290第一档agy2 high第2次33311 INTERNAL500退，留下2脚本但根拒collector:470 true冒零税/:405缺ticks冒完整/:115无rawbytes/:507覆盖游标/:92无响应帽和redirect/健康连续异常计时错，未启动，不入M3。原件ops/c2/liq/t290-rejected-collector-intake-t292-20261015T222814Z。按v3第二档gpt-6-luna xhigh第1次实际39496，specSHAfb4b1ba8a45371bc4d9dc2a854a94393051663d512d29beb17f59112989c43f1，ROOT/data2/liq-k1-collector-luna-xhigh-20261015T222814Z；非健康失败/审批拒绝，不再三轮agy。
+
+- 2026-10-15T22:33:39.718770+00:00 T293：T286 agy2 high首轮23416独审review40c342c0已根核49清单、C253产物/9源/2binary、原release49+反例2exit0，离线组件ACCEPT；跨块相邻0/WS无socket未证。21wouldsend均coldfalse/dirtyhit>0/0submit。handoff hardcodedAMD AUTH_PREFIX与cold/resync全池代理语义到一级现C作者，不称当前21违规。所有研究gross非verified利润，88770401及>1%异常隔离。
+
+- 2026-10-15T22:42:00.256003+00:00 T294：T291 agy2 high第2次33318原raw已核：本地AMD1133SHA/9.237MB同、6块72receipt72trace/父46的162账户+541槽可交S增量回放；ledger504ba0aa/index576a2d23。代码拒收DO_NOT_RESUME：LIQ-T291-CURSOR-REPLACE-20261015 os.replace覆盖游标；LIQ-T291-HEALTH-EARLY-RESUME-20261015一次正常即恢复，提前168/169dataRPC。不是健康抖动计质败而是代码不合规。原raw单独接受，原程序不再跑，code_len/空cursor误导记根收据；不因已采齐再消耗修码模型槽。
+
+- 2026-10-15T22:45:10.995386+00:00 T295：一级收T294原raw并转现S sonnet跨块逐槽/脏集合/Gap-Reorg60min，本线勿重复。T292 luna39496与AMD实际collector3741836已知PID安全字段活，截面RPCRAW1820/STATE8/TAX58，均处理进度不冒完整/0税证明；HealthState两正常源码分支已核，现场恢复链最终待验。0root新RPC/钱动作。
+
+- 2026-10-15T23:00:06.035300+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 20494, "routes": 184302, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 184298, "unhealthy": 16} REVERT={"REVERT_NO_REASON": 81910, "transferFrom reverted": 81904, "UniswapV2: K": 20478, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
+
+- 20261015T230415Z T296独审63026在途；跨块空账户补采取消。T292有真实raw但17/50处理/完整池0，税方向复用待独审，未放行续采。
+
+- 2026-10-15T23:18:10.857668+00:00 T299跨块六块池态+Gap/Reorg负例离线ACCEPT（100+6SHA同），全系统/网络未证。T300 K1已审续采3955511在跑17min；50receipt/完整池0基线，旧税不注册。
+
+- 2026-10-15T23:37:26.659084+00:00 T301收raw9292/新增3900 SHA与id0差、状态27/50/66池complete0；两次健康暂停数据RPC0且两正常恢复实证。T302 sameSHA4053054限时在跑，0发送。
+
+- 2026-10-15T23:56:32.105918+00:00 T304累计14385raw/状态46/50/完整池0；T3054155928补余4与重试，同源限17min。T303独审90313仍在途，0生产发送。
+
+- 2026-10-16T00:00:09.436923+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 24097, "routes": 216720, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 216716, "unhealthy": 17} REVERT={"REVERT_NO_REASON": 96318, "transferFrom reverted": 96312, "UniswapV2: K": 24080, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
+
+- 2026-10-16T00:35:39.751287+00:00 StageC影子2031668实际起，1连接/0提交，首p50recv-end22.47ms未达标/DIFF20单列；M3四闸高档agy27849/27856/27863/27870并行，真钱门槛仍未过。
+
+- 2026-10-16T00:46:21.536950+00:00 T317：影子PID2031668运行/1连接/0提交，监护小时2%及连3闸已落；8548一小时实验待首空槽agy2 high实现后根验启动，当前4在途。详REPORT-T317。

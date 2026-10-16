@@ -1,0 +1,280 @@
+{
+  "rolling_hour_audits": {
+    "n": 11436,
+    "diff": 57,
+    "fraction": 0.004984260230849948,
+    "threshold": 0.02,
+    "window_seconds_observed": 1175.754333972931,
+    "time_source": "matched event recv_wall_ns; unmatched ingestion time explicit in DIFF attribution"
+  },
+  "latency_groups": {
+    "initial_or_resync_unknown.ws_recv_to_decoded_ns": {
+      "n": 908,
+      "p50_ms": 0.000992,
+      "p99_ms": 0.003471
+    },
+    "initial_or_resync_unknown.queue_wait_ns": {
+      "n": 908,
+      "p50_ms": 19.936167,
+      "p99_ms": 142.448661
+    },
+    "initial_or_resync_unknown.frame_parse_ns": {
+      "n": 908,
+      "p50_ms": 0.0,
+      "p99_ms": 0.069333
+    },
+    "initial_or_resync_unknown.pop_to_end_ns": {
+      "n": 908,
+      "p50_ms": 0.013014,
+      "p99_ms": 129.67621
+    },
+    "initial_or_resync_unknown.recv_to_end_ns": {
+      "n": 908,
+      "p50_ms": 20.27844,
+      "p99_ms": 267.512041
+    },
+    "initial_or_resync_unknown.recv_to_end_hot_ns": {
+      "n": 908,
+      "p50_ms": 20.252693,
+      "p99_ms": 213.261205
+    },
+    "initial_or_resync_unknown.inter_arrival_ns": {
+      "n": 772,
+      "p50_ms": 5.966695,
+      "p99_ms": 151.023307
+    },
+    "cold_read.inter_arrival_ns": {
+      "n": 11241,
+      "p50_ms": 100.653645,
+      "p99_ms": 196.933512
+    },
+    "cold_read.ws_recv_to_decoded_ns": {
+      "n": 11241,
+      "p50_ms": 0.001846,
+      "p99_ms": 0.012513
+    },
+    "cold_read.queue_wait_ns": {
+      "n": 11241,
+      "p50_ms": 0.060192,
+      "p99_ms": 1069.403792
+    },
+    "cold_read.frame_parse_ns": {
+      "n": 11241,
+      "p50_ms": 0.023409,
+      "p99_ms": 0.214882
+    },
+    "cold_read.tx_decode_ns": {
+      "n": 11241,
+      "p50_ms": 3.419499,
+      "p99_ms": 30.059971
+    },
+    "cold_read.apply_total_ns": {
+      "n": 11241,
+      "p50_ms": 14.406012,
+      "p99_ms": 199.200856
+    },
+    "cold_read.apply_cold_ns": {
+      "n": 11241,
+      "p50_ms": 12.903677,
+      "p99_ms": 188.70399
+    },
+    "cold_read.apply_hot_ns": {
+      "n": 11241,
+      "p50_ms": 1.402978,
+      "p99_ms": 12.393207
+    },
+    "cold_read.pop_to_end_ns": {
+      "n": 11241,
+      "p50_ms": 18.631796,
+      "p99_ms": 216.962576
+    },
+    "cold_read.recv_to_end_ns": {
+      "n": 11241,
+      "p50_ms": 21.964083,
+      "p99_ms": 1147.684802
+    },
+    "cold_read.recv_to_end_hot_ns": {
+      "n": 11241,
+      "p50_ms": 5.601408,
+      "p99_ms": 1081.486524
+    },
+    "initial_or_resync_unknown.tx_decode_ns": {
+      "n": 120,
+      "p50_ms": 2.198827,
+      "p99_ms": 21.91853
+    },
+    "warm_no_cold_read.inter_arrival_ns": {
+      "n": 195,
+      "p50_ms": 93.818567,
+      "p99_ms": 183.366148
+    },
+    "warm_no_cold_read.ws_recv_to_decoded_ns": {
+      "n": 195,
+      "p50_ms": 0.003209,
+      "p99_ms": 0.012209
+    },
+    "warm_no_cold_read.queue_wait_ns": {
+      "n": 195,
+      "p50_ms": 0.05202,
+      "p99_ms": 574.098556
+    },
+    "warm_no_cold_read.frame_parse_ns": {
+      "n": 195,
+      "p50_ms": 0.016058,
+      "p99_ms": 0.034379
+    },
+    "warm_no_cold_read.tx_decode_ns": {
+      "n": 195,
+      "p50_ms": 0.715816,
+      "p99_ms": 10.137957
+    },
+    "warm_no_cold_read.apply_total_ns": {
+      "n": 195,
+      "p50_ms": 0.214258,
+      "p99_ms": 2.279286
+    },
+    "warm_no_cold_read.apply_cold_ns": {
+      "n": 195,
+      "p50_ms": 0.0,
+      "p99_ms": 0.0
+    },
+    "warm_no_cold_read.apply_hot_ns": {
+      "n": 195,
+      "p50_ms": 0.214258,
+      "p99_ms": 2.279286
+    },
+    "warm_no_cold_read.pop_to_end_ns": {
+      "n": 195,
+      "p50_ms": 1.030602,
+      "p99_ms": 12.800837
+    },
+    "warm_no_cold_read.recv_to_end_ns": {
+      "n": 195,
+      "p50_ms": 1.231929,
+      "p99_ms": 583.035049
+    },
+    "warm_no_cold_read.recv_to_end_hot_ns": {
+      "n": 195,
+      "p50_ms": 1.231929,
+      "p99_ms": 583.035049
+    },
+    "initial_or_resync_unknown.apply_total_ns": {
+      "n": 20,
+      "p50_ms": 110.594624,
+      "p99_ms": 504.537808
+    },
+    "initial_or_resync_unknown.apply_cold_ns": {
+      "n": 20,
+      "p50_ms": 44.101983,
+      "p99_ms": 218.181642
+    },
+    "initial_or_resync_unknown.apply_hot_ns": {
+      "n": 20,
+      "p50_ms": 48.712164,
+      "p99_ms": 366.459231
+    }
+  },
+  "queue_dropped": null,
+  "drop_note": "UNKNOWN until frozen binary summary/rollup exposes exact counter; no absent-field zero",
+  "cold_note": "cold ns contains probes+fetch; not isolated RPC RTT",
+  "utc": "2026-10-16T00:45:59.775446+00:00",
+  "elapsed_s": 1175.7754559516907,
+  "events": 12344,
+  "data_frame_reader_seq_max": 11637,
+  "outcomes": {
+    "events": 12344,
+    "UNKNOWN": 908,
+    "FAIL_CLOSED_PRE_SIGN": 11436,
+    "audit_MATCH": 11379,
+    "audit_DIFF": 57
+  },
+  "stages": {
+    "ws_recv_to_decoded_ns": {
+      "n": 12344,
+      "p50_ms": 0.001214,
+      "p99_ms": 0.012324
+    },
+    "queue_wait_ns": {
+      "n": 12344,
+      "p50_ms": 0.061414,
+      "p99_ms": 977.44965
+    },
+    "frame_parse_ns": {
+      "n": 12344,
+      "p50_ms": 0.022572,
+      "p99_ms": 0.213454
+    },
+    "pop_to_end_ns": {
+      "n": 12344,
+      "p50_ms": 16.487008,
+      "p99_ms": 214.005673
+    },
+    "recv_to_end_ns": {
+      "n": 12344,
+      "p50_ms": 21.350733,
+      "p99_ms": 1086.1109
+    },
+    "recv_to_end_hot_ns": {
+      "n": 12344,
+      "p50_ms": 5.885983,
+      "p99_ms": 1005.73764
+    },
+    "inter_arrival_ns": {
+      "n": 12208,
+      "p50_ms": 99.855483,
+      "p99_ms": 192.048667
+    },
+    "tx_decode_ns": {
+      "n": 11556,
+      "p50_ms": 3.414355,
+      "p99_ms": 29.647126
+    },
+    "apply_total_ns": {
+      "n": 11456,
+      "p50_ms": 14.058324,
+      "p99_ms": 199.911512
+    },
+    "apply_cold_ns": {
+      "n": 11456,
+      "p50_ms": 12.55763,
+      "p99_ms": 188.587905
+    },
+    "apply_hot_ns": {
+      "n": 11456,
+      "p50_ms": 1.383114,
+      "p99_ms": 12.623682
+    },
+    "discovery.build_ns": {
+      "n": 1668,
+      "p50_ms": 0.005022,
+      "p99_ms": 0.006277
+    },
+    "discovery.search_ns": {
+      "n": 1668,
+      "p50_ms": 0.080918,
+      "p99_ms": 0.107798
+    }
+  },
+  "cold": {
+    "accounts": 125314,
+    "slots": 1222370,
+    "codes": 68290,
+    "block_hashes": 6,
+    "reads": 1415980,
+    "ns": 289363989950,
+    "retries": 0,
+    "errors": 0,
+    "batches": 275940,
+    "batch_items": 1598312,
+    "deferred_misses": 60949,
+    "probe_runs": 296530,
+    "verified_empty_accounts": 1453,
+    "serial_reads": 0,
+    "arbos_refresh_slots": 0
+  },
+  "connections": 1,
+  "rss_kb": 65448,
+  "load1": 1.3984375,
+  "summary": null,
+  "metric_window_note": "latency_groups are event-timestamp rolling hour by cold-read category; stages legacy sample counters; outcomes cumulative since startup replay"
+}
