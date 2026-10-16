@@ -1,0 +1,743 @@
+{
+  "name": "full-112-rerun",
+  "argv": [
+    "/usr/bin/nice",
+    "-n",
+    "10",
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate",
+  "environment_keys_only": [
+    "CARGO_TARGET_DIR",
+    "LC_ALL",
+    "PATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "PYTHONPATH",
+    "TMPDIR"
+  ],
+  "environment_values_recorded": false,
+  "returncode": 0,
+  "reported_test_counts": [
+    112
+  ],
+  "stdout_path": "commands/full-112-rerun.stdout",
+  "stderr_path": "commands/full-112-rerun.stderr",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "10014f14c3b7681a4948c52826a9e33edb904e53cccb6fa1e9ab7ce6c2f982ce",
+  "ps_safe_samples": [
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo    608 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  39664 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  42688 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  42768 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  42768 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  42784 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43024 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43072 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43072 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43168 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43216 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43520 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43520 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43536 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43536 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43552 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43552 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43552 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43552 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43552 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43552 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43552 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43568 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43584 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43600 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43632 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43680 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43712 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43712 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43728 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43744 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 RN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43776 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43904 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43904 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "84708 SN   /Library/Framewo  43904 Fri Oct 16 15:24:27 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "84708",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "",
+      "stderr": "",
+      "returncode": 1
+    }
+  ],
+  "peak_rss_kib_observed": 43904
+}

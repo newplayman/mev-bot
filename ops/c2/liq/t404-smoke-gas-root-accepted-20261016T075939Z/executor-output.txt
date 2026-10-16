@@ -1,0 +1,429 @@
+=== audit-inputs ===
+argv=["/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/audit_inputs.py"]
+Popen.returncode=0
+stdout_sha256=13a0e5491ca1cda24d6f2b9b40d53ed4f7360166718bb43354f6d9a9fe2fbbc1
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+{"all_rpc_ids_match": true, "candidate_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde", "executor_pid": 74750, "explicit_pin_match_count": 10, "manifest_entry_count": 85, "manifest_pin_match_count": 85, "reviewer_uuid": "01a1438d-8757-7c31-867d-a8edf56bc7f4", "safety_scan_file_count": 21, "safety_scan_hit_count": 8, "source_diff_count": 7, "t266_pair_count": 4, "t269_pair_count": 3}
+
+--- stderr ---
+
+=== auth-copy ===
+argv=["/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/complete_stage2.py"]
+Popen.returncode=0
+stdout_sha256=d61ce2ab70b15db8d7bdcfe59e51ef2a27f927b625ea33778012afe33c67bead
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+[{"matches_input_copy": true, "path": "candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md", "sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b", "size_bytes": 12178}, {"matches_input_copy": true, "path": "negative-run/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md", "sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b", "size_bytes": 12178}]
+
+--- stderr ---
+
+=== complete-stage ===
+argv=["/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/complete_stage.py"]
+Popen.returncode=0
+stdout_sha256=7aa45261126de32b0f637244a6cb6ea21a52e36028a2348b6eb245a232215159
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+[{"copy_path": "candidate/T281-NARROW-DIFF.patch", "copy_sha256": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475", "matches": true, "size_bytes": 34061, "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/T281-NARROW-DIFF.patch", "source_sha256": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475"}, {"copy_path": "candidate/network-guard/sitecustomize.py", "copy_sha256": "7b34ac9164b3bf86ae3fd57f4fa2bfaea74ffa259e825f5ae09027acb650e2bf", "matches": true, "size_bytes": 223, "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/network-guard/sitecustomize.py", "source_sha256": "7b34ac9164b3bf86ae3fd57f4fa2bfaea74ffa259e825f5ae09027acb650e2bf"}]
+
+--- stderr ---
+
+=== full-112-rerun ===
+argv=["/usr/bin/nice", "-n", "10", "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "-m", "unittest", "discover", "-s", "tests"]
+Popen.returncode=0
+stdout_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+stderr_sha256=10014f14c3b7681a4948c52826a9e33edb904e53cccb6fa1e9ab7ce6c2f982ce
+--- stdout ---
+
+--- stderr ---
+................................................................................................................
+----------------------------------------------------------------------
+Ran 112 tests in 6.007s
+
+OK
+
+=== full-112 ===
+argv=["/usr/bin/nice", "-n", "10", "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "-m", "unittest", "discover", "-s", "tests"]
+Popen.returncode=1
+stdout_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+stderr_sha256=ea2663233d098107d291a68fee8c6926384b823958ecf702d4bc8befdbfe93f8
+--- stdout ---
+
+--- stderr ---
+.............................................EEEEEEEEEE.....EEEEEE.....................................EE.......
+======================================================================
+ERROR: test_archive_volume_does_not_consume_sender46_but_sender47_stops (test_historical_rebuild.HistoricalClosedDayTests.test_archive_volume_does_not_consume_sender46_but_sender47_stops)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 62, in test_archive_volume_does_not_consume_sender46_but_sender47_stops
+    x=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_closed_days_replay_exact_fee_carry_with_fixed_height_queries (test_historical_rebuild.HistoricalClosedDayTests.test_closed_days_replay_exact_fee_carry_with_fixed_height_queries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 23, in test_closed_days_replay_exact_fee_carry_with_fixed_height_queries
+    first_input,first,second_input,second=self.build_pair()
+                                          ~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 17, in build_pair
+    first_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_closed_end_wrong_day_or_parent_break_fails (test_historical_rebuild.HistoricalClosedDayTests.test_closed_end_wrong_day_or_parent_break_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 39, in test_closed_end_wrong_day_or_parent_break_fails
+    x=historical_input(self.program);rec=x['records'][x['record_ids']['first_next_day_block']];replace_result(rec,{'number':'0x6e','timestamp':hex(int(datetime(2026,10,15,0,0,1,tzinfo=timezone.utc).timestamp())),'hash':'0x'+'1'*64,'parentHash':'0x'+'0'*64})
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_historical_latest_and_wrong_day_transaction_are_rejected (test_historical_rebuild.HistoricalClosedDayTests.test_historical_latest_and_wrong_day_transaction_are_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 31, in test_historical_latest_and_wrong_day_transaction_are_rejected
+    x=historical_input(self.program);x['records']['900']=rec(900,'eth_getBlockByNumber',['latest',False],{})
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_missing_nonce_duplicate_fee_and_unknown_balance_fail (test_historical_rebuild.HistoricalClosedDayTests.test_missing_nonce_duplicate_fee_and_unknown_balance_fail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 46, in test_missing_nonce_duplicate_fee_and_unknown_balance_fail
+    x=historical_input(self.program);x['known_transactions']=[]
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_old_date_latest_head_cannot_be_used_as_historical_closeout (test_historical_rebuild.HistoricalClosedDayTests.test_old_date_latest_head_cannot_be_used_as_historical_closeout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 97, in test_old_date_latest_head_cannot_be_used_as_historical_closeout
+    fixture=RebuildTests();fixture.setUp();x=fixture.build_input();x['utc_day']='2026-10-14';mid=int(datetime(2026,10,14,tzinfo=timezone.utc).timestamp())
+                                             ~~~~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash (test_historical_rebuild.HistoricalClosedDayTests.test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 53, in test_prior_day_must_replay_from_complete_closed_input_not_claimed_hash
+    first_input,first,second_input,second=self.build_pair()
+                                          ~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 17, in build_pair
+    first_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_sender_cap_is_shared_across_nested_closed_day_proofs (test_historical_rebuild.HistoricalClosedDayTests.test_sender_cap_is_shared_across_nested_closed_day_proofs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 79, in test_sender_cap_is_shared_across_nested_closed_day_proofs
+    first_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_sender_fresh_cannot_be_reclassified_as_cached (test_historical_rebuild.HistoricalClosedDayTests.test_sender_fresh_cannot_be_reclassified_as_cached)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_historical_rebuild.py", line 89, in test_sender_fresh_cannot_be_reclassified_as_cached
+    x=historical_input(self.program);x['records']['300']=rec(300,'eth_syncing',[],False,False,'cached');x['new_rpc_record_ids']=['300']
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory (test_native_ledger_rebuild.LedgerCarryTests.test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 205, in test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory
+    code_resp=json.loads((ROOT/'root-preflight-evidence/remote-evidence/harness-audit/rpc-07-resp.raw').read_text())['result']
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/root-preflight-evidence/remote-evidence/harness-audit/rpc-07-resp.raw'
+
+======================================================================
+ERROR: test_call_cap_and_previous_proof_replay_fail_closed (test_native_ledger_rebuild.RebuildTests.test_call_cap_and_previous_proof_replay_fail_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 110, in test_call_cap_and_previous_proof_replay_fail_closed
+    x=self.build_input();x['records']['100']=rec(100,'eth_chainId',[],'0x1237',True);x['new_rpc_count']=0
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_canonical_nonce_coverage_and_unknown_balance_fail_closed (test_native_ledger_rebuild.RebuildTests.test_canonical_nonce_coverage_and_unknown_balance_fail_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 102, in test_canonical_nonce_coverage_and_unknown_balance_fail_closed
+    x=self.build_input();x['known_transactions'][0]['canonical_block']['response_raw']=json.dumps({'jsonrpc':'2.0','id':self.records[list(self.records)[-1]]['request']['id'],'result':block(100,self.mid,'e','a')},separators=(',',':'))
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_daily_fee_and_carry_rebuilt_from_raw_records (test_native_ledger_rebuild.RebuildTests.test_daily_fee_and_carry_rebuilt_from_raw_records)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 78, in test_daily_fee_and_carry_rebuilt_from_raw_records
+    p=rb.rebuild(self.build_input(),expected_program_sha256=nw.REBUILD_PROGRAM_SHA,actual_program_sha256=self.program)
+                 ~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_production_proof_loader_replays_input_and_rejects_forged_proof (test_native_ledger_rebuild.RebuildTests.test_production_proof_loader_replays_input_and_rejects_forged_proof)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 84, in test_production_proof_loader_replays_input_and_rejects_forged_proof
+    value=self.build_input(); built=rb.rebuild(value,expected_program_sha256=nw.REBUILD_PROGRAM_SHA,actual_program_sha256=self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_raw_request_binding_sha_id_hash_and_program_mutations_fail (test_native_ledger_rebuild.RebuildTests.test_raw_request_binding_sha_id_hash_and_program_mutations_fail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 96, in test_raw_request_binding_sha_id_hash_and_program_mutations_fail
+    x=self.build_input();x['records'][self.ids['chain_id']]['response_sha256']='0'*64
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_sender_remaining_cap_counts_records_and_rejects_invalid_counts (test_native_ledger_rebuild.RebuildTests.test_sender_remaining_cap_counts_records_and_rejects_invalid_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 120, in test_sender_remaining_cap_counts_records_and_rejects_invalid_counts
+    x=self.build_input()
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 73, in build_input
+    prior_input=historical_input(self.program)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_native_ledger_rebuild.py", line 45, in historical_input
+    legacy=nw.validate_legacy_reconciliation(ROOT/'bootstrap-evidence')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/native_wei.py", line 57, in validate_legacy_reconciliation
+    if any(not p.is_file() for p in files):raise GateError('LEGACY_RECONCILIATION_RAW_MISSING')
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: LEGACY_RECONCILIATION_RAW_MISSING
+
+======================================================================
+ERROR: test_full_create_coordinator_stops_at_non_signing_signer_boundary (test_t178_recorded_replay.T178RecordedReplayTests.test_full_create_coordinator_stops_at_non_signing_signer_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_t178_recorded_replay.py", line 68, in test_full_create_coordinator_stops_at_non_signing_signer_boundary
+    rpc=RecordedReplay(); signer_observation={}; boundary_log=[]
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_t178_recorded_replay.py", line 16, in __init__
+    self.index=json.loads((FIXTURE/'root-verification.json').read_text())['raw_attempts']
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/test-fixtures/T178-recorded-rpc/root-verification.json'
+
+======================================================================
+ERROR: test_real_15_call_capture_reaches_repriced_create_sign_boundary (test_t178_recorded_replay.T178RecordedReplayTests.test_real_15_call_capture_reaches_repriced_create_sign_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_t178_recorded_replay.py", line 47, in test_real_15_call_capture_reaches_repriced_create_sign_boundary
+    rpc=RecordedReplay()
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/tests/test_t178_recorded_replay.py", line 16, in __init__
+    self.index=json.loads((FIXTURE/'root-verification.json').read_text())['raw_attempts']
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate/test-fixtures/T178-recorded-rpc/root-verification.json'
+
+----------------------------------------------------------------------
+Ran 112 tests in 6.457s
+
+FAILED (errors=18)
+
+=== gas-focused-7 ===
+argv=["/usr/bin/nice", "-n", "10", "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "-m", "unittest", "test_early_smoke.T281ZeroL1AndIntrinsicTests", "-v"]
+Popen.returncode=0
+stdout_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+stderr_sha256=53e9a1e1fac4f788526154668c5194936d737475fe0feb8f2e67211dd6dd8a93
+--- stdout ---
+
+--- stderr ---
+test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok
+test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok
+test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok
+test_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok
+test_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok
+test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok
+test_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.027s
+
+OK
+
+=== same-call-after-fix ===
+argv=["/usr/bin/nice", "-n", "10", "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/probe_same_call.py"]
+Popen.returncode=0
+stdout_sha256=dc65269380069ec8d2532bc7a22d078730002c3a2be48025611791e808cb34a4
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+{"blocked": true, "reason": "NODE_INTERFACE_VALUE_UNKNOWN"}
+
+--- stderr ---
+
+=== same-call-before-fix ===
+argv=["/usr/bin/nice", "-n", "10", "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/probe_same_call.py"]
+Popen.returncode=0
+stdout_sha256=f207c707a87fa75fe5bbdd70062b8eae5bdfa267c7409a0beae553e31e1c0e8e
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+{"all_in_gas_units": 32780, "blocked": false, "l1_quote_mode": "verified_positive", "node_interface_l1_base_fee_estimate_wei": -1}
+
+--- stderr ---
+
+=== stage-before-fix ===
+argv=["/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/stage_before_fix.py"]
+Popen.returncode=0
+stdout_sha256=8f4b8a58c8c91e951c0bc1e958d3e1e950090bd8f92a4fee3c407d9d2b1e0355
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+{"baseline_manifest_sha256": "5702cda1f8305717359721952337e70d225935a1c52ee3864b18461d08c25265", "entry_count": 85, "pin_match_count": 85, "row_count": 88}
+
+--- stderr ---
+
+=== stage-negative ===
+argv=["/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/stage_negative_candidate.py"]
+Popen.returncode=0
+stdout_sha256=f05b6f5e11941847efd805390a5fd0a86ea00909485631bdb19ceb5c50163174
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+{"all_rows_match": true, "copied_rows": 90, "manifest_match_count": 85}
+
+--- stderr ---
+
+=== stage-test-inputs ===
+argv=["/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/stage_test_inputs.py"]
+Popen.returncode=0
+stdout_sha256=52fbfbb1833e85ed8c19f29edcb81a76bb7c6e4fa8180f4ba9ec3c800456846d
+stderr_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+--- stdout ---
+{"all_copy_hashes_match": true, "input_count": 37, "t178_all_read_only_method_names": true, "t178_method_count": 15}
+
+--- stderr ---
+
+=== t361-negative-11 ===
+argv=["/usr/bin/nice", "-n", "10", "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_t361_review_negative.py", "-v"]
+Popen.returncode=0
+stdout_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+stderr_sha256=0f9c00c5fa9441b1a0a973290a3b9be9ee28b10b7785ea77bf8ee26ae7a35f81
+--- stdout ---
+
+--- stderr ---
+test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok
+test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok
+test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok
+test_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok
+test_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok
+test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok
+test_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok
+test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) ... ok
+test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) ... ok
+test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails) ... ok
+test_zero_l1_with_positive_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_zero_l1_with_positive_l1_base_fee_estimate_fails) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.037s
+
+OK
+

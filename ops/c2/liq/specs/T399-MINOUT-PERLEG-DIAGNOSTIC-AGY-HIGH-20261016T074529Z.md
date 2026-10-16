@@ -1,0 +1,17 @@
+禁止rm/unlink/rmtree/os.remove/TempDir Drop/TemporaryDirectory/os.replace/Delete File/覆盖重建；新路径只追加，mkdtemp只建不删。禁宽ps/args/cmdline/environ/pgrep，仅已知PID安全字段。密钥引用不读内容/不打印复制；0真实签发/部署/生产钱包锁/服务操作。禁止再次子模型转派。
+T399 第一档agy2 gemini-3.8-flash effort high第1次，用户T1I07:37+后续MIN_OUT指令。必须实际做，不能只计划请审。30min首报绝对目标2026-10-16T08:07Z（若收到更晚，先15min原始首样）；20min检查，尽快先3条原证。
+ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t399-minout-diagnostic-20261016T074529Z/evidence-20261016T074529Z;AMDROOT=/data2/liq-minout-diagnostic-20261016T074529Z;只在AMD/data2 nice10/<=4GiB/-j2计算/编译；Mac仅轻文件<300MiB。**禁止SSH到实盘机跑诊断/复制程序**，影子已按监护STOP，不重启不改v31c/d源码；v31d一级作者所有不碰。
+输入复制已由二级做：
+AMD /data2/liq-v31c-stop-evidence-20261016T074419Z/run/{nodestate-events.jsonl,headlag.jsonl,summary.json,universe-loaded.json,universe-warmup.jsonl}
+SHA原件请求包 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t400-v31c-stop-archive-20261016T074419Z/ARCHIVE.json（若刚生成先等文件完成，不把旧目录不存在写永久UNKNOWN）。live源run20261016T072831Z，公开5log，非key。先核5SHA。
+冻结source AMD /data2/liq-g2-stagec-v31-universe-20261016T0324Z/src-copy/worktree；g2_live_shadow.rs SHAee406d02336bae0ecd0c7c93200fea5f4613431babee1988e7d850ba380b564e，layouts /layout-v31c/layouts.json SHAa8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832。
+R2宇宙 /data2/liq-universe-quality-r2-20261016T035544Z/universe.json SHA8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e，evidence9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a；所有源只读复制到新ROOT。真实部署runtime adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4，已取原件 /data2/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.bin，0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe。
+任务：已有153候选151 MIN_OUT，后续数有增。逐事件逐腿本地quote vs真实REVM输出，relative=(local-actual)/actual，actual0单列DEGENERATE。误差<=0.01%与更大分桶，判断是否零容差minOut导致。每条列block/hash、状态block、REVM环境block、池/布局/protocol/factory/费率来源/fee单位/入量/本地out/实际out/误差/证据SHA、MIN_OUT在哪腿。按布局+协议输出误差median/p90、MIN_OUT占比，分母为本组真正可评估腿/事件；全人口表与实测小样分开，UNKNOWN不填0。
+首句必须由证据写“主要来自哪类/是否系统性偏高/建议修什么”，若证据不足说明不足，不预设“利润低/税/布局错”。重点量出是否仅低于1wei/1bp，而非只报回滚字串。
+方法：
+1先全量离线人口+分层（第一批07:28–07:33:37与完整716s均列），并按不同布局/协议至少选6个真实MIN_OUT事件（覆盖实际出现的类别，别强选不存在类别）做实际trace/REVM局部回放；若样本可快批，继续全量151+。
+2可以用同冻结encoder/quote模块在相同历史N状态独立重报价、部署真实runtime做诊断。N态vs原缓存quote不一致单列，核receipts dirty遗漏/跨块carry；源码原nodestate source=N末、simulate_candidate blockenv=N，不能擅写原sim为N+1。另N+1环境比较只作诊断。
+3原MIN_OUT记录可能缺raw calldata/逐腿minOut，必须先字段清单。允许用原route+amount在**同N canonical状态**重新生成诊断call，给重建与原记录gross/hash的可比较维度；缺原bytes/hash不冒称原call逐字节复现。逐腿实际输出可从callTracer pool swap返回/Transfer与Swap日志解码，或真实runtime诊断副本把minOut=0逐腿观测（**只读诊断、非生产闸变更、不计机会/利润**）。cd0 minProfit1和最终cd分开。不能因外层revert未留log就捏造actual=local；哪腿不可见就UNKNOWN并用可解释的独立只读诊断取证。
+4对每pool核layoutclass/codehash/factory与费率（fee_pips/fee_bps/token tax证）来源；优先验证跨tick liquidityNet/fee取值/rounding1wei以及原minOut是exact输出零容差的事实。无需先完成万能回放框架。
+网络只有AMD SSH d3-111-claude里的家庭127.0.0.1:8547只读（不接Ohio/不接实盘、不连feed/WS/第三方）。复用 /data2/liq-m3-four-gates-20261016T003232Z/rpc_pacer.py claim(T399)，共享<=5HTTP/s，batch<=16，超时<=20s，单响应<=16MiB/总<=128MiB/首<=6000logical，写前计帽，proxy/redirect禁/id/方法/params原件xb+SHA+UTC/mono全留。health chain0x1237/syncfalse/headage<=30，异常60s查、连续2正常恢复、>15min终止报，不重启节点。
+输出真实脚本+tests/原命令stdout/stderr/rc/source manifest；TABLE.jsonl全人口、LEG-ERRORS.csv/分组JSON（实测n明确）、REPORT<=60行、至少3原response抽样SHA与数字。不以CLI rc0当分析PASS、不硬编码结论。不启停影子、不改待修v31d代码。没有可得数据先交人口+首条真实trace/缺项、后台job实际PID，绝不能只出计划后退。

@@ -1,0 +1,68 @@
+{
+  "task": "T402",
+  "authority": "T1I2026-10-16T07:39Z user decision",
+  "execution_model": "codex exec gpt-6-luna effort xhigh; new counter per D1-D4, 2 failures then stop and report T1; no automatic sonnet",
+  "max_narrow_tasks": 4,
+  "gap_count": 21,
+  "tasks": [
+    {
+      "id": "D1",
+      "scope": "executeArbN语义+真实golden",
+      "gap_ids": [
+        "G01"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "D2",
+      "scope": "idle-close/partial-write/EOF/slowACK/badJSON/expired-cert/8000ms",
+      "gap_ids": [
+        "G02",
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "depends_on": [
+        "D1 source frozen and T1 readonly ACCEPT if same file"
+      ]
+    },
+    {
+      "id": "D3",
+      "scope": "账本6故障矩阵+SIGKILL4x3+STOP4切点",
+      "gap_ids": [
+        "G09",
+        "G10",
+        "G11",
+        "G12",
+        "G13",
+        "G14",
+        "G15",
+        "G16"
+      ],
+      "depends_on": [
+        "D2 same-file writer complete/accepted"
+      ]
+    },
+    {
+      "id": "D4",
+      "scope": "key/TOCTOU/cold/zeroize/继承8与storm/7TempDir安全镜像",
+      "gap_ids": [
+        "G17",
+        "G18",
+        "G19",
+        "G20",
+        "G21"
+      ],
+      "depends_on": [
+        "D3 same-file writer complete/accepted"
+      ]
+    }
+  ],
+  "source_baseline": "T386 candidate-v7/worktree; g2_stage_d.rs 1faffd33f53020089dd0f762d00eb01a8e72eef8326c6d0405ba65b4c73c1726",
+  "same_file_policy": "single author active for g2_stage_d.rs; D2-D4 not launched concurrently with D1; preserve each ROOT and patch",
+  "production_status": "all blocked until T1 A-class readonly review and integration gates",
+  "online": "only127.0.0.1 synthetic keys/test transport; no real send or deployment"
+}

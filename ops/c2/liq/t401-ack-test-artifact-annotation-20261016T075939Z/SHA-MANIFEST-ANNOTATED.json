@@ -1,0 +1,24 @@
+{
+  "utc": "2026-10-16T07:59:39.571878+00:00",
+  "original_manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t386-staged-luna-r2-20261016T064719Z/evidence-20261016T064719Z/SHA-MANIFEST.jsonl",
+  "original_manifest_sha256": "4de2d7e4fe65d6ce6c1a9f4a4306e2e1ba85a0691e039fecbacc04487419f6b6",
+  "mode": "additional annotation; original unchanged",
+  "records": [
+    {
+      "path": "/data2/liq-g2-staged-luna-r2-20261016T064719Z/test-runs/typedtx-full-r2-20261016T0705Z/req_resp_evidence.jsonl",
+      "sha256": "aa4478ad8dcf887247e0908ac1a7a34bf24670516e908a570f10f534975ef643",
+      "verification": "T386 recorded SHA; remote not reread this turn",
+      "classification": "loopback synthetic ACK, test artifact",
+      "authority": "\u4e00\u7ea7 T1I 2026-10-16T07:37Z",
+      "original_preserved": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t386-staged-luna-r2-20261016T064719Z/evidence-20261016T064719Z/commands/extract-client-reqresp-evidence/stdout.bin",
+      "sha256": "b8b3c4093e4eb60f179f6260cc37ef7089534ccd5c7a9edddd54ed1a950da725",
+      "verification": "local original SHA checked",
+      "classification": "loopback synthetic ACK, test artifact",
+      "authority": "\u4e00\u7ea7 T1I 2026-10-16T07:37Z",
+      "original_preserved": true
+    }
+  ]
+}

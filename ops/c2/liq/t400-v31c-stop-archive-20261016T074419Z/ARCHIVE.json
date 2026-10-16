@@ -1,0 +1,39 @@
+{
+  "task": "T400",
+  "source_live_run": "/home/ubuntu/ohio_research/g31c-20261016T070248Z/runs/20261016T072831Z",
+  "stopped": true,
+  "restart": false,
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v31c-stop-archive-20261016T074419Z",
+  "local_archive": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v31c-stop-archive-20261016T074419Z/stopped-run.tar",
+  "archive_sha256": "6c0906c7a837f6b00b6b27087d802e8855c2c03c34de3691fce7fab4ac5e8d3d",
+  "amd_root": "/data2/liq-v31c-stop-evidence-20261016T074419Z",
+  "files": [
+    {
+      "path": "nodestate-events.jsonl",
+      "bytes": 9410020,
+      "sha256": "af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025"
+    },
+    {
+      "path": "headlag.jsonl",
+      "bytes": 3085062,
+      "sha256": "f59382075c5c45a8063fb95e9b943f6de83b88d93dd1a444c668c0fa6e431387"
+    },
+    {
+      "path": "summary.json",
+      "bytes": 7744,
+      "sha256": "01f49049ea9bc6ef14a46bec29c0d56dafbcf4a127df62db01a8e2e7a068ffd0"
+    },
+    {
+      "path": "universe-loaded.json",
+      "bytes": 3148,
+      "sha256": "cc1a10ab90f7c583e71f9f53fc2a90409f18c76cc65fa079ed4c3ac762b9f854"
+    },
+    {
+      "path": "universe-warmup.jsonl",
+      "bytes": 319,
+      "sha256": "cfae456009b0c8a3218ae197a93dae04831f6191d7576c2da8ccccd92874d0d9"
+    }
+  ],
+  "amd_same_sha": true,
+  "copy_source_scope": "five public log files only; no key/wallet/intent/raw signed tx files"
+}

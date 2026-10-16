@@ -1,0 +1,70 @@
+{
+  "name": "gas-focused-7",
+  "argv": [
+    "/usr/bin/nice",
+    "-n",
+    "10",
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "test_early_smoke.T281ZeroL1AndIntrinsicTests",
+    "-v"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate",
+  "environment_keys_only": [
+    "CARGO_TARGET_DIR",
+    "LC_ALL",
+    "PATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "PYTHONPATH",
+    "TMPDIR"
+  ],
+  "environment_values_recorded": false,
+  "returncode": 0,
+  "reported_test_counts": [
+    7
+  ],
+  "stdout_path": "commands/gas-focused-7.stdout",
+  "stderr_path": "commands/gas-focused-7.stderr",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "53e9a1e1fac4f788526154668c5194936d737475fe0feb8f2e67211dd6dd8a93",
+  "ps_safe_samples": [
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "83329",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "83329 RN   /Library/Framewo     32 Fri Oct 16 15:22:37 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "83329",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "83329 RN   /Library/Framewo  39280 Fri Oct 16 15:22:37 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "83329",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "",
+      "stderr": "",
+      "returncode": 1
+    }
+  ],
+  "peak_rss_kib_observed": 39280
+}

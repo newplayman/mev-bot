@@ -1,0 +1,74 @@
+{
+  "name": "t361-negative-11",
+  "argv": [
+    "/usr/bin/nice",
+    "-n",
+    "10",
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_t361_review_negative.py",
+    "-v"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/negative-run/candidate",
+  "environment_keys_only": [
+    "CARGO_TARGET_DIR",
+    "LC_ALL",
+    "PATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "PYTHONPATH",
+    "TMPDIR"
+  ],
+  "environment_values_recorded": false,
+  "returncode": 0,
+  "reported_test_counts": [
+    11
+  ],
+  "stdout_path": "commands/t361-negative-11.stdout",
+  "stderr_path": "commands/t361-negative-11.stderr",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "0f9c00c5fa9441b1a0a973290a3b9be9ee28b10b7785ea77bf8ee26ae7a35f81",
+  "ps_safe_samples": [
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "83346",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "83346 RN   /Library/Framewo    144 Fri Oct 16 15:22:37 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "83346",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "83346 RN   /Library/Framewo  41920 Fri Oct 16 15:22:37 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "argv": [
+        "/bin/ps",
+        "-p",
+        "83346",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "",
+      "stderr": "",
+      "returncode": 1
+    }
+  ],
+  "peak_rss_kib_observed": 41920
+}

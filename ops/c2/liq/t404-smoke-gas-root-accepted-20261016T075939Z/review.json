@@ -1,0 +1,340 @@
+{
+  "T380_metadata_recheck": {
+    "all_three_serializations_explained": true,
+    "checks": [
+      {
+        "current_insertion_order_params_sha256": "acef5e663e0431caacc0b3fc710900342bbc6a440b8044b7a8c8444d43add350",
+        "current_sorted_params_sha256": "6915240478678cc9c6b9b5096e672b4a7fbc687af8a015ba18a01487ae44311f",
+        "method": "eth_estimateGas",
+        "old_recorded_params_sha256": "acef5e663e0431caacc0b3fc710900342bbc6a440b8044b7a8c8444d43add350",
+        "old_review_sorted_params_sha256": "6915240478678cc9c6b9b5096e672b4a7fbc687af8a015ba18a01487ae44311f",
+        "raw_request_sha_matches": true,
+        "raw_response_sha_matches": true,
+        "recorded_matches_insertion_order": true,
+        "sorted_matches_sorted": true
+      },
+      {
+        "current_insertion_order_params_sha256": "d237b858a3373e8c2295372177b9368e13baedc66153507326f003a000a3cbb7",
+        "current_sorted_params_sha256": "b1a93d82f0d296559e0c10af4c45b4168ab1ac5fa1f2d8a27c039ca4f42cac8a",
+        "method": "eth_simulateV1",
+        "old_recorded_params_sha256": "d237b858a3373e8c2295372177b9368e13baedc66153507326f003a000a3cbb7",
+        "old_review_sorted_params_sha256": "b1a93d82f0d296559e0c10af4c45b4168ab1ac5fa1f2d8a27c039ca4f42cac8a",
+        "raw_request_sha_matches": true,
+        "raw_response_sha_matches": true,
+        "recorded_matches_insertion_order": true,
+        "sorted_matches_sorted": true
+      },
+      {
+        "current_insertion_order_params_sha256": "1b0f0b001a1f739e5526856823d8fa1593e42e13310138e4d8a7c9f77b9987df",
+        "current_sorted_params_sha256": "2b18d4bf5ec3767a6f381a8bb7274ce2eb6954c4c04b462a302f2ff3321c4dd9",
+        "method": "eth_call",
+        "old_recorded_params_sha256": "1b0f0b001a1f739e5526856823d8fa1593e42e13310138e4d8a7c9f77b9987df",
+        "old_review_sorted_params_sha256": "2b18d4bf5ec3767a6f381a8bb7274ce2eb6954c4c04b462a302f2ff3321c4dd9",
+        "raw_request_sha_matches": true,
+        "raw_response_sha_matches": true,
+        "recorded_matches_insertion_order": true,
+        "sorted_matches_sorted": true
+      }
+    ],
+    "gas_math_affected": false,
+    "prior_verdict": "REJECT"
+  },
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "candidate_source": {
+    "auth_matches_R2_SHA": true,
+    "auth_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+    "diff_changed_paths": [
+      "GAS-REVIEW-REQUEST-T281.json",
+      "SOURCE-MANIFEST-T045-FINAL.json",
+      "early-smoke-config.json",
+      "early_smoke.py",
+      "gas-plan.template.json",
+      "tests/test_early_smoke.py"
+    ],
+    "explicit_pin_matches": 9,
+    "gas_plan_review_sha256": null,
+    "gas_request_status": "PENDING_NONAUTHOR_HIGH_REVIEW",
+    "manifest_entries": 85,
+    "manifest_matches": 85,
+    "manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z"
+  },
+  "degeneracy": {
+    "single_capture_n1_not_pooled": true,
+    "statistical_rate_used": false
+  },
+  "executor_dispatch_sha256": "fdaf44df74c306f863328c8f5a50cf7b238b7a1cf329b06eaa6482b78955f202",
+  "executor_output_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec",
+  "findings": [
+    "T380 recorded parameter SHA values use insertion-order JSON while separately shown canonical SHA sorts keys; 3/3 verified by recomputation. This is a metadata-serialization discrepancy; raw request/response SHA and IDs match, so no gas-math change follows."
+  ],
+  "gas_bound_review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+  "limitations": [
+    "No RPC or wallet balance read was performed.",
+    "No live signer, key, lock, stop-file mutation, transaction signing, submission, deployment, service, feed, or WebSocket action occurred.",
+    "18-key qualification and later gate review remain outside this gas-only verdict.",
+    "Conclusion may be negative and is acceptable or even expected; no result is cosmetically adjusted."
+  ],
+  "required_review": [
+    {
+      "evidence_sha256": [
+        "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+        "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+        "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1"
+      ],
+      "file_line": "early_smoke.py:319-327; gas-evidence/t266-chain-proofs/rpc-*; gas-evidence/t269-root-probes/stdout.json",
+      "id": "R1",
+      "observation": "T266 5 pairs; T269 3 pairs; ids/hashes checked; statuses and decoded outputs retained.",
+      "passed": true,
+      "requirement": "verify T266 raw smoke request/response bindings and T269 discriminator originals"
+    },
+    {
+      "evidence_sha256": [
+        "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+        "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+        "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+        "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71"
+      ],
+      "file_line": "early_smoke.py:319-324,501,519; native_wei.py:10; evidence/NodeInterface.sol:1; node-interface-abi-evidence.json",
+      "id": "R2",
+      "observation": "selector=0x77d488a2; response_bytes=96; types=['uint64', 'uint256', 'uint256']; tuple=[0, 21722000, 0]; header baseFee=21706000 wei.",
+      "passed": true,
+      "requirement": "verify zero L1 is accepted only for ABI-verified [0, positive NI base fee, 0] with positive latest header baseFee"
+    },
+    {
+      "evidence_sha256": [
+        "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+      ],
+      "file_line": "early_smoke.py:322-327; tests/test_early_smoke.py:428-436",
+      "id": "R3",
+      "observation": "positive-L1 predicate checks NI base fee == header base fee; same call before blocked=False and after blocked=True; negative suite=[11].",
+      "passed": true,
+      "requirement": "verify positive L1 still requires NI baseFee equal latest header baseFee"
+    },
+    {
+      "evidence_sha256": [
+        "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+        "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+      ],
+      "file_line": "early_smoke.py:287-294,328-334,403-405; native_wei.py:19",
+      "id": "R4",
+      "observation": "static_bindings=True; upper=120000; limit=156000; latest header baseFee=21706000; maxFee=65118000; upper cost=10158408000000 wei.",
+      "passed": true,
+      "requirement": "verify latest header prices transaction and all gas/fee caps remain fixed"
+    },
+    {
+      "evidence_sha256": [
+        "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+        "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15"
+      ],
+      "file_line": "early_smoke.py:328-334; gas-interpretation-evidence.json; tests/test_early_smoke.py:366-375,428-436",
+      "id": "R5",
+      "observation": "simulator gas=32779; intrinsic=22520; all-in=32779; formula recomputed from 220 zero and 40 nonzero bytes.",
+      "passed": true,
+      "requirement": "verify simulator intrinsic is not counted twice and actual calldata intrinsic is recomputed per run"
+    },
+    {
+      "evidence_sha256": [
+        "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+      ],
+      "file_line": "early_smoke.py:384-405,553-562,585-607; create_entrypoint.py:114-149; native_ledger_rebuild.py:13-15",
+      "id": "R6",
+      "observation": "unchanged pinned modules=5/5; readonly boundary and min(prepared,3*latest) source checks=True; sender rebuild cap=48, used=2, remaining=46.",
+      "passed": true,
+      "requirement": "verify existing nonce, balance, canonical, STOP, source, and signer boundary gates remain unchanged"
+    }
+  ],
+  "reviewer_identity_source": {
+    "controller_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t393-smoke-independent-r2-20261016T071147Z/dispatch.json",
+    "controller_dispatch_sha256": "9cf46a62bc6144eb1c79706624b9f05bd11390550f40f3bcf4540baafc62dd47",
+    "effort": "xhigh",
+    "executor_pid": 74750,
+    "model": "gpt-6-luna",
+    "startup_session_marker_count": 1
+  },
+  "reviewer_uuid": "01a1438d-8757-7c31-867d-a8edf56bc7f4",
+  "safety": {
+    "all_broad_process_query_hits_zero": true,
+    "all_delete_or_replace_hits_zero": true,
+    "hit_counts": {
+      "broad_process_query": 0,
+      "deletion_or_replacement": 0,
+      "external_process": 26,
+      "network_api": 50,
+      "signed_payload_output": 0
+    },
+    "network_guard_event_count": 0,
+    "signed_payload_output_hits_zero": true
+  },
+  "schema": "rh-t393-independent-gas-review/v1",
+  "scope": "闸1 GasPlan gas逻辑独审；不是签发、发送、资金、18键资格或后续闸授权",
+  "source_input_count": 410,
+  "task": "T393",
+  "tests": {
+    "full-112": {
+      "argv": [
+        "/usr/bin/nice",
+        "-n",
+        "10",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate",
+      "ok": false,
+      "peak_rss_kib": null,
+      "recorded_stderr_sha256": "ea2663233d098107d291a68fee8c6926384b823958ecf702d4bc8befdbfe93f8",
+      "recorded_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported_test_counts": [
+        112
+      ],
+      "returncode": 1,
+      "stderr_path": "commands/full-112.stderr",
+      "stderr_sha256": "ea2663233d098107d291a68fee8c6926384b823958ecf702d4bc8befdbfe93f8",
+      "stdout_path": "commands/full-112.stdout",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "full-112-rerun": {
+      "argv": [
+        "/usr/bin/nice",
+        "-n",
+        "10",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate",
+      "ok": true,
+      "peak_rss_kib": null,
+      "recorded_stderr_sha256": "10014f14c3b7681a4948c52826a9e33edb904e53cccb6fa1e9ab7ce6c2f982ce",
+      "recorded_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported_test_counts": [
+        112
+      ],
+      "returncode": 0,
+      "stderr_path": "commands/full-112-rerun.stderr",
+      "stderr_sha256": "10014f14c3b7681a4948c52826a9e33edb904e53cccb6fa1e9ab7ce6c2f982ce",
+      "stdout_path": "commands/full-112-rerun.stdout",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "gas-focused-7": {
+      "argv": [
+        "/usr/bin/nice",
+        "-n",
+        "10",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "test_early_smoke.T281ZeroL1AndIntrinsicTests",
+        "-v"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate",
+      "ok": true,
+      "peak_rss_kib": null,
+      "recorded_stderr_sha256": "53e9a1e1fac4f788526154668c5194936d737475fe0feb8f2e67211dd6dd8a93",
+      "recorded_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported_test_counts": [
+        7
+      ],
+      "returncode": 0,
+      "stderr_path": "commands/gas-focused-7.stderr",
+      "stderr_sha256": "53e9a1e1fac4f788526154668c5194936d737475fe0feb8f2e67211dd6dd8a93",
+      "stdout_path": "commands/gas-focused-7.stdout",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "same-call-after-fix": {
+      "argv": [
+        "/usr/bin/nice",
+        "-n",
+        "10",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/probe_same_call.py"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/candidate",
+      "ok": false,
+      "peak_rss_kib": null,
+      "recorded_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "recorded_stdout_sha256": "dc65269380069ec8d2532bc7a22d078730002c3a2be48025611791e808cb34a4",
+      "reported_test_counts": [],
+      "returncode": 0,
+      "stderr_path": "commands/same-call-after-fix.stderr",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_path": "commands/same-call-after-fix.stdout",
+      "stdout_sha256": "dc65269380069ec8d2532bc7a22d078730002c3a2be48025611791e808cb34a4"
+    },
+    "same-call-before-fix": {
+      "argv": [
+        "/usr/bin/nice",
+        "-n",
+        "10",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/probe_same_call.py"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/before-fix/candidate",
+      "ok": false,
+      "peak_rss_kib": null,
+      "recorded_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "recorded_stdout_sha256": "f207c707a87fa75fe5bbdd70062b8eae5bdfa267c7409a0beae553e31e1c0e8e",
+      "reported_test_counts": [],
+      "returncode": 0,
+      "stderr_path": "commands/same-call-before-fix.stderr",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_path": "commands/same-call-before-fix.stdout",
+      "stdout_sha256": "f207c707a87fa75fe5bbdd70062b8eae5bdfa267c7409a0beae553e31e1c0e8e"
+    },
+    "t361-negative-11": {
+      "argv": [
+        "/usr/bin/nice",
+        "-n",
+        "10",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_t361_review_negative.py",
+        "-v"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t393-smoke-independent-r2-20261016T071147Z/evidence-20261016T071147Z/negative-run/candidate",
+      "ok": true,
+      "peak_rss_kib": null,
+      "recorded_stderr_sha256": "0f9c00c5fa9441b1a0a973290a3b9be9ee28b10b7785ea77bf8ee26ae7a35f81",
+      "recorded_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported_test_counts": [
+        11
+      ],
+      "returncode": 0,
+      "stderr_path": "commands/t361-negative-11.stderr",
+      "stderr_sha256": "0f9c00c5fa9441b1a0a973290a3b9be9ee28b10b7785ea77bf8ee26ae7a35f81",
+      "stdout_path": "commands/t361-negative-11.stdout",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "verdict": "ACCEPT"
+}
