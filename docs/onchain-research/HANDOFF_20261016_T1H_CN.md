@@ -33,7 +33,9 @@
 - **阻断：实盘机 18.188.1.151 是 aarch64（2 vCPU/3.8 GB/glibc 2.43）**，交付为 x86 → 23:45Z 已令作者按 R044A 先例在 Mac build-std musl + zig 交叉编译（不下载）。aarch64 性能全部 UNKNOWN，须实盘影子实测。实盘机 9642 当前 0 连接，R4 影子 1665321 不占 9642。
 - 冒烟：T238 二轮独审 ACCEPT（sonnet）；**level1 须按 18 键重出**（一级 c303c9b8 只覆盖 14 静态键，漏读 `early_smoke.py:671`；脚本 `ops/c2/bin/t1_level1_smoke_verify.py` 已支持 18 键）；gas 闸阻断待用户贴 §2.1。
 - NC：收口不投工程（Top10=①2/②7/③1 闪借、无法定价）。
-- K1 状态补采（50 笔）由 c2-liq 走 luna xhigh；K1-7D 七日普查已升第三档 sonnet（截止 10/16 07:34:35Z）；HOOK-M1 在 c2-nevm。
+- K1 状态补采（50 笔）由 c2-liq 走 luna xhigh；HOOK-M1 在 c2-nevm。
+- **K1-7D 七日普查完成（10/16 00:05Z，一级抽核 ACCEPT）** AMD `/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/`（RESULT 049cfe0b…）：EXEC 金额占比中位 14.8%（p25 10.6%/p75 18.8%）；我方合约全赢保守中位 $31/天（仿真中位 $100）；竞争者 k 中位 6 → 等速先验 14%，套利型 k 中位 2 → 33%（非实测）。**期望 ≈ $4–33/天 vs 节点 $16.8/天**：现合约单靠 EXEC 需速度优势才覆盖成本；HOOK 是最大增量。须如实报用户。
+- 阶段 C aarch64 最终包：`deliver/g2-live-shadow-pkg-aarch64-20261016T001000Z/`（SHA256SUMS 6cd005f3…，bin b2916fca…）；原语因 c_char ABI 一行修由 4318178e→6562f431（一级批准，两侧 0 差）；等非作者审后由 c2-liq 部署，起跑前报一级。
 
 ## 4. Base 进度
 - 方案 A 实现：第三档 sonnet 分支 `t1/scheme-a-t250-sonnet-20261015T200623Z`（工作树 `wt-t1-scheme-a-t250-sonnet-20261015T200623Z`）：b5531ab96→fix1 95d456a18→fix2 cf73eb9bc→fix3 1ed7b354a；一级重跑 112/0/0/0 网络 0。fix2 非作者审 ACCEPT；fix3 待非作者审。
