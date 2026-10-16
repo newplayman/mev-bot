@@ -1,0 +1,11 @@
+{
+  "tier1_commit": "e62816a1f",
+  "checks_count": 58,
+  "checks_ok": 58,
+  "source_review": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/T1J-SMOKE-LEVEL1-T460-20261016T105114Z",
+  "special_review_sha256": "b949f14e567feb2a1a80b87f61717792c08728b20e9399cea33f1fa4336d0346",
+  "independent_review_sha256": "072c6de90ab7c7d6b1d77fcfe3115aaa647aa0610dae738b1edf260a405c1b4e",
+  "machine_level1_role": "NOT_PRESENT_IN_COMMIT_E62816A1F",
+  "production_actions_by_c2": [],
+  "observed_utc": "2026-10-16T10:54:07.927591+00:00"
+}
