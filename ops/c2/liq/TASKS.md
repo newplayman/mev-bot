@@ -1220,3 +1220,11 @@
 - 2026-10-16T01:30:26.164907+00:00 T324：01:14:30三连89679692/693/694命中仅本run STOP，实际exit STOP_file/9642=0，事件29329/候选98/Profit94/would4dirty0control/0submit，audit190/28179；全190DIFF原行+冷ctx/64.9MB完整原件已到AMD新/data2/liq-g2-stagec-stopped-20261016T011709Z，12SHA0差，另9家庭RPC三全块/回执hash全同(含3internal共107tx)。原作者修复由一级派，本线不重启不重复派。
 
 - 2026-10-16T01:30:26.164907+00:00 T325/T321：原R2 7SHA/根13tests0收组件；root在新副本只把recv前两行时标移到recv后，新SHAe4c5596f8b9e05a626ba4b0576a3e0e739c3cb3d456749483e5c09d69f3acdb4，同13tests0，未部署。实际feed停后1h实验BLOCKED，无WS新连；依赖阻断不计质量失败，待一级修复流程，禁止为采样重启旧影子。
+
+- 2026-10-16T01:41:06.213559+00:00 T326：档1第1次 agy2 gemini-3.8-flash effort high actual73089，specSHA25f948ec8ba1d9ff544cefa28994dafa1e29a144c17b0ea48273f70b6edd35a5，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-four-would-real-simulation-20261016T014008Z/evidence-20261016T014008Z；4条would-send原块前缀真实模拟，20min检查点/退出守护supervisor73083，原件只读。T326仅家庭共享5HTTP/s/256logical/128MiB，其他三审0新RPC；影子不重启/不重复原S修复/0签发。
+
+- 2026-10-16T01:41:06.213559+00:00 T327：档1第1次 agy2 gemini-3.8-flash effort high actual73096，specSHAf30b881452905cdbd7aa4dc55f3ed6bdc2eac5ae56ab9303910a6e0f7a2129dd，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z；T323离线绑定器非作者独审，20min检查点/退出守护supervisor73083，原件只读。T326仅家庭共享5HTTP/s/256logical/128MiB，其他三审0新RPC；影子不重启/不重复原S修复/0签发。
+
+- 2026-10-16T01:41:06.213559+00:00 T328：档1第1次 agy2 gemini-3.8-flash effort high actual73103，specSHA846a0c64d73e197f2f43f0d95b9ac780f8eba8dfb457e19be1a0abb807e2915b，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-pool-context-tax-independent-20261016T014008Z/evidence-20261016T014008Z；T322真实池执行器税证据非作者独审，20min检查点/退出守护supervisor73083，原件只读。T326仅家庭共享5HTTP/s/256logical/128MiB，其他三审0新RPC；影子不重启/不重复原S修复/0签发。
+
+- 2026-10-16T01:41:06.213559+00:00 T329：档1第1次 agy2 gemini-3.8-flash effort high actual73111，specSHA2e9c713bd2019f490ea341b900dacb310bf360239b33bb50923ef753233cfa4b，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z；T315缺状态补齐真实性独审，20min检查点/退出守护supervisor73083，原件只读。T326仅家庭共享5HTTP/s/256logical/128MiB，其他三审0新RPC；影子不重启/不重复原S修复/0签发。

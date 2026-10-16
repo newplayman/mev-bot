@@ -1,0 +1,8 @@
+[ESCALATE] T329 T315缺状态补齐真实性独审 已派，结果待验
+
+实际执行器 agy2 gemini-3.8-flash effort high，第一档第1次，PID 73111；实际已知PID安全字段核进程为agy，非仅排队。spec SHA 2e9c713bd2019f490ea341b900dacb310bf360239b33bb50923ef753233cfa4b。
+任务根 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z`；控制/dispatch原件 `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/four-would-posthoc-20261016T014008Z/T329`；完整spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T329-missing37-independent-20261016T014008Z.md`。
+
+非作者审查原源/输入/原输出SHA、实际测试、≥3条raw与自然反例；不改原件，不放行资金。缺状态按quote-state完整与税完整分列，不以身份key冒已补全。
+
+影子已按三连DIFF停机且保持停止，未签名/发送/部署，旧run不改。派完结束本轮，守护在执行器退出后通知再验。
