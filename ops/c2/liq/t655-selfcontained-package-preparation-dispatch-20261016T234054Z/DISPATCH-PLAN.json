@@ -1,0 +1,14 @@
+{
+  "task": "T655",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "fresh_session": true,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T655-T653-SELF-CONTAINED-PACKAGE-PREPARE-ONLY-20261016T234054Z.md",
+  "spec_sha256": "93eab8a889385ed22b545c68d3585ab9b99b816ff33944c16d2ed0111bfd0ea2",
+  "stage": "WAIT_T653_NATURAL_EXIT_THEN_PREPARE_ONLY",
+  "zero_rpc_ssh_production": true,
+  "guard_pid_nonmodel": 23647
+}
