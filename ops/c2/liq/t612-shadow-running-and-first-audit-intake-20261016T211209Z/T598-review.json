@@ -1,0 +1,132 @@
+{
+  "schema": "t598-nonauthor-fullchain-review/v1",
+  "verdict": "REJECT",
+  "review_scope": "complete frozen T579+T595 candidate source and formal sender chain",
+  "review_role": "non_author",
+  "final_bindings_issued": false,
+  "downstream_level1_review": "PENDING",
+  "production_materials": "NOT_READY",
+  "production_actions": 0,
+  "author_session_resumed": false,
+  "delegations": 0,
+  "findings": [
+    {
+      "id": "F-001",
+      "class": "code_verdict_reject",
+      "severity": "high",
+      "title": "Formal batch output overwrites settled rollback status",
+      "source": {
+        "r7_batch.py": "lines 474-477",
+        "arb_runtime_adapter.py": "lines 2149-2156",
+        "r7_batch_sha256": "e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc",
+        "arb_runtime_adapter_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf"
+      },
+      "evidence": {
+        "command": "STATUS-FINDING.reproduce.command.txt",
+        "stdout": "STATUS-FINDING.reproduce.stdout.raw",
+        "stdout_sha256": "35add1363aa7b82540af814c1fb7d722a23795e5aa7bb795a640f04f8b032a63",
+        "rc": 0
+      },
+      "observed": "send_once returns status=settled_rollback for receipt status 0; r7_batch unconditionally sets the top-level result status to settled. Nested settlement.status and ledger status retain 0.",
+      "impact": "The official batch result misclassifies a rolled-back settlement at the top-level status field."
+    },
+    {
+      "id": "F-002",
+      "class": "code_verdict_reject",
+      "severity": "high",
+      "title": "Formal live batch has no extension-ledger genesis initialization call",
+      "source": {
+        "initialize": "arb_runtime_adapter.py:806-853",
+        "load_only": "arb_runtime_adapter.py:1644-1656",
+        "formal_test_setup": "test_t579_complete_cli.py:74-84"
+      },
+      "evidence": {
+        "command_and_stdout": "SOURCE-GENESIS-CALLSITE-FINDING.raw",
+        "sha256": "f3713b6c262813e639b06b49e6eaa67ab7f8d1529929add3e945d052da014760",
+        "observation": "Formal CLI fixture initializes the extension ledger before invoking the CLI; production send path loads an already-present extension ledger."
+      },
+      "impact": "The required genesis nonce 320 is covered in seeded tests, but the official complete batch CLI does not perform that bootstrap step; production extension-ledger path is also unset."
+    },
+    {
+      "id": "F-003",
+      "class": "code_verdict_reject",
+      "severity": "high",
+      "title": "File signer has no explicit secret buffer or account zeroization",
+      "source": {
+        "file": "arb_runtime_adapter.py",
+        "lines": "1216-1248"
+      },
+      "evidence": {
+        "command": "KEY-LIFECYCLE-FINDING.command.txt",
+        "stdout": "KEY-LIFECYCLE-FINDING.stdout.raw",
+        "stdout_sha256": "5cda7d799322e5a18f0c80f07abd50fb5e4af48cc5917a074ea05f3a8a422da9",
+        "rc": 0
+      },
+      "observed": "The signer validates file metadata, SHA and address, closes the descriptor, then retains Account.from_key output in self._account. No explicit clearing of raw bytes, decoded text, or the Account object is present in the cited path.",
+      "production_key_touched": false
+    }
+  ],
+  "r7_contract": {
+    "max_submit_started": 20,
+    "probe_single_wei": 0,
+    "arb_single_wei": 100000000000000,
+    "day_wei": 500000000000000,
+    "envelope_wei": 2000000000000000,
+    "balance_floor_wei": 400000000000000,
+    "rollback_day_wei": 390000000000000,
+    "pre_sign_max_age_ns": 300000000,
+    "receipt_confirmations_min": 15,
+    "scope_code_verdict": "REJECT",
+    "production_scope": "NOT_READY"
+  },
+  "freeze": {
+    "index_sha256": "643d5d0837b72e8036b26a43207fb7db8909c439edca68dfbceb79ee3d0a1874",
+    "t579_manifest_sha256": "6764763cd8910aa2c4031533fb026e2562de69438a0701c55c1da074719768f3",
+    "t595_manifest_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+    "t579_files_verified": 1396,
+    "t595_files_verified": 5947,
+    "t579_errors": 0,
+    "t595_errors": 0,
+    "pins_verified": 9
+  },
+  "producer": {
+    "events": 181,
+    "nodestate_would_send": 36,
+    "fail_closed_pre_sign": 99,
+    "unknown": 46,
+    "journal_rows": 36,
+    "identity_sequence_signed_hash_matches": 36,
+    "producer_submit_attempts": 0,
+    "producer_broadcast_count": 0,
+    "candidate_route_rejections": 36,
+    "actual_eligible_pure_v3_records": 0
+  },
+  "tests": {
+    "collected": 143,
+    "final_full_suite_passed": 143,
+    "final_full_suite_failed": 0,
+    "final_full_suite_rc": 0,
+    "targeted_passed": 12,
+    "targeted_deselected": 131,
+    "targeted_rc": 0,
+    "initial_copy_run_passed": 142,
+    "initial_copy_run_failed": 1,
+    "initial_copy_failure": "Missing frozen FROZEN-PINS-T545.json in isolated copy; preserved; rerun with SHA-verified pin passed."
+  },
+  "production_materials": {
+    "status": "NOT_READY",
+    "missing_field_count": 16,
+    "rpc045_expected_sha256": "f63e365785e025b92f8f5f36526712bd74f1cb54ee38f27b1aa0cc45bdd70a17",
+    "rpc045_original_matches": 0,
+    "rpc045_files_checked": 113,
+    "network_calls": 0,
+    "production_actions": 0
+  },
+  "runtime": {
+    "chain_id": 4663,
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "owner": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+    "executor": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+    "required_weth": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+  }
+}

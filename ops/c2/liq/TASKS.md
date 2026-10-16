@@ -2929,3 +2929,5 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T611 | 同一作者实际resume收口，仅离线 | gpt-6-luna/high UUID01a1467f…，supervisor27802非模型 | 20261016T210958Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t611-t605-chain-hardcaps-same-author-20261016T210958Z；chain4663/0x1237正0x1233反；16MiB单响应/256MiB累计须真正硬帽；最终非作者必核，0RPC |
 
 T611 actual27803已核21:09:58.971843Z，27802仅supervisor。T1K21:08旧影子/旧监护退出是原切换预期，本级不误触重启/不另派诊断。
+
+| T612 | 运行事实登记/首审收物，非放行 | root取证；T607同nonauthor luna/xhigh actual28371 | 20261016T211209Z | ops/c2/liq/t612-shadow-running-and-first-audit-intake-20261016T211209Z；新3520299由T2原批准切换；C1与10min待；T598原REJECT保留+补核在途，0本级启停/RPC |

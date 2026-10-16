@@ -1,0 +1,44 @@
+{
+  "references": [
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z/review.json",
+      "copy": "ops/c2/liq/t612-shadow-running-and-first-audit-intake-20261016T211209Z/T598-review.json",
+      "sha256": "be1cbe901b0e6533deccca7f35701c4b63a2eb35c9b7f2a6ad1d09795cfe981a",
+      "bytes": 5481
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z/REPORT.md",
+      "copy": "ops/c2/liq/t612-shadow-running-and-first-audit-intake-20261016T211209Z/T598-REPORT.md",
+      "sha256": "15420f9051ece63a6215e910f00df271731319d3cf4e7172d632529d67d97fd0",
+      "bytes": 10768
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z/SOURCE-CHECKS.json",
+      "copy": "ops/c2/liq/t612-shadow-running-and-first-audit-intake-20261016T211209Z/T598-SOURCE-CHECKS.json",
+      "sha256": "4500eb92119a1b614c4bc2f248e373894290124f2f1ca5675f7254f384cbae31",
+      "bytes": 10561
+    }
+  ],
+  "original_verdict": "REJECT",
+  "first_review_completed_utc": "2026-10-16T21:10:31.310439+00:00",
+  "first_review_preserved": true,
+  "mandatory_supplement_actual_pid": 28371,
+  "same_reviewer_uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+  "mandatory_supplement_status": "RUNNING_NOT_YET_RECEIVED",
+  "first_three_findings_not_tier1_adjudicated": [
+    {
+      "id": "F-001",
+      "title": "Formal batch output overwrites settled rollback status"
+    },
+    {
+      "id": "F-002",
+      "title": "Formal live batch has no extension-ledger genesis initialization call"
+    },
+    {
+      "id": "F-003",
+      "title": "File signer has no explicit secret buffer or account zeroization"
+    }
+  ],
+  "production_approval": false,
+  "c2_root_full_test_rerun": false
+}

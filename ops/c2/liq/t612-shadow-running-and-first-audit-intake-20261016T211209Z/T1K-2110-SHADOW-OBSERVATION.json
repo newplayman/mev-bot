@@ -1,0 +1,27 @@
+{
+  "schema": "t1k-shadow-observation-intake/v1",
+  "source": "用户本会话T1K21:10Z实机只读报告，本级未另发SSH/RPC",
+  "observed_utc": "2026-10-16T21:10Z",
+  "pid": 3520299,
+  "start_ticks": "44589657",
+  "base": "g31e-20261016T200108Z",
+  "run": "run20261016T210926Z",
+  "old_pid_exited": true,
+  "base3696337_alive": true,
+  "connections": {
+    "9642": 1,
+    "8548": 1
+  },
+  "monitor": "monitor-first10-r2.jsonl持续写",
+  "rss_at_60s_mib": 115.27,
+  "initial_full_window_ols_mib_per_min": 22.31,
+  "early_stop_800mib_latched": true,
+  "stop_observed": false,
+  "submit": 0,
+  "hour_rollup": "UNKNOWN; 未到3600s",
+  "nodestate_would_send_in_first_904_events": 0,
+  "c1_candidate_bytes_acceptance": "PENDING_ACTUAL_CANDIDATE",
+  "first_10min_observation": "PENDING",
+  "c2_lifecycle_actions": 0,
+  "search_parameter_changes": 0
+}
