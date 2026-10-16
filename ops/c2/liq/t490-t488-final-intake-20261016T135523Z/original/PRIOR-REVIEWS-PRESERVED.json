@@ -1,0 +1,36 @@
+{
+  "T1J_generic_settle_held_baseline_limitation": "known pre-existing, not reopened",
+  "T483_overall_reject_original": {
+    "path": "gas-materials/gas-review/overall-review-REJECT.original.json",
+    "sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+    "unchanged": true,
+    "verdict": "REJECT"
+  },
+  "reviews": [
+    {
+      "expected_sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+      "sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+      "task": "T475",
+      "unchanged_by_this_review": true,
+      "verdict": "REJECT"
+    },
+    {
+      "expected_sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/review.json",
+      "sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75",
+      "task": "T477",
+      "unchanged_by_this_review": true,
+      "verdict": "REJECT"
+    },
+    {
+      "expected_sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/review.json",
+      "sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "task": "T483",
+      "unchanged_by_this_review": true,
+      "verdict": "REJECT"
+    }
+  ],
+  "schema": "t488-prior-reviews-preserved/v1"
+}

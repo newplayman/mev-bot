@@ -1,0 +1,6 @@
+test_wrong_evidence_path_rejects_before_stop_ledger_mkdir_rpc_or_write (test_t488_path_mismatch_preflight.T488WrongPathPreflight.test_wrong_evidence_path_rejects_before_stop_ledger_mkdir_rpc_or_write) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+OK

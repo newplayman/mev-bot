@@ -1,0 +1,51 @@
+{
+  "attempts": [
+    {
+      "exit_status": 1,
+      "index_path": "T488-LOCALFLOCK-INDEX.json",
+      "name": "localflock-v1",
+      "reason": "probe passed synthetic callback as the production default instead of invoking the module default; valid callbacks were rejected before STOP/ledger checks",
+      "status": "FAIL_HARNESS",
+      "stderr_path": "T488-LOCALFLOCK-STDERR.txt",
+      "stdout_path": "T488-LOCALFLOCK-STDOUT.txt",
+      "tests": 4
+    },
+    {
+      "exit_status": 1,
+      "name": "localflock-v2",
+      "reason": "one probe saved the old _rpc function before patching the in-copy default, so STOP-path override case hit the RPC-identity rejection first; teardown also refused to overwrite its existing local result artifact. No deletion or overwrite occurred.",
+      "runner_post-test_error": "test ID extraction raised after test execution; no index created",
+      "status": "FAIL_HARNESS",
+      "stderr_path": "T488-LOCALFLOCK-V2-STDERR.txt",
+      "stdout_path": "T488-LOCALFLOCK-V2-STDOUT.txt",
+      "tests": 4
+    },
+    {
+      "exit_status": 1,
+      "index_path": "T488-NONTEST-LOCAL-FLOCK-INDEX.json",
+      "name": "nontest-local-v1",
+      "reason": "first local non-test append passed; follow-up retry used a second evidence path and was correctly rejected at fixed-path binding before reaching the expected ledger-SHA rejection; corrected to reuse the same path in fresh copy",
+      "status": "FAIL_HARNESS",
+      "stderr_path": "T488-NONTEST-LOCAL-FLOCK-STDERR.txt",
+      "stdout_path": "T488-NONTEST-LOCAL-FLOCK-STDOUT.txt",
+      "tests": 1
+    },
+    {
+      "name": "nontest-runner-wrong-cwd",
+      "no_test_started": true,
+      "reason": "first runner invocation used workspace cwd and failed module import before any tests; rerun from the declared fresh-copy cwd passed",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "index_path": "T488-LOCALFLOCK-V3-INDEX.json",
+      "name": "corrected-localflock-v3",
+      "status": "PASS"
+    },
+    {
+      "index_path": "T488-NONTEST-LOCAL-FLOCK-V2-INDEX.json",
+      "name": "corrected-nontest-local-v2",
+      "status": "PASS"
+    }
+  ],
+  "schema": "t488-harness-attempts/v1"
+}

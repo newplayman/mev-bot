@@ -1,0 +1,14 @@
+{
+  "schema": "c2-independent-executor-provenance.v1",
+  "executor_pid": 56327,
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "executor_output_path": "executor-output.json",
+  "executor_output_sha256": "665bb40c5bd60b3cb3f399b162742b2bf9825c25e8cb0a208a461d3cf6692411",
+  "source_ctrl_dispatch": {
+    "path": "source-ctrl-dispatch.json",
+    "sha256": "b45f8f2d76c5165a70d73ac7ad2cc447f2dab40bf8279ae83e94b1a94d57b815"
+  },
+  "same_session_resume": true,
+  "scope": "T488 final62c entry-only delta and bound gas/terminal materials; actual raw nonauthor ACCEPT preserved"
+}

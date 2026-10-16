@@ -1,0 +1,123 @@
+--- T483/T473-SOURCE-SHA256.txt
++++ T488/T473-SOURCE-SHA256.txt
+@@ -1,7 +1,7 @@
+ 9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd  early_smoke.py
+ 62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59  native_wei.py
+-ca5bad5649c5a6b013b946b7480e21228bef934b982394aa6276630fe3686d02  append_t472_final_sign_boundary_once.py
+-67e7a0783ee5d4a381eeadfcca5c8a340e11b90caee63cf9b281a4817acee542  tests/test_t472_cost_terminal.py
++d42acd0b3154da38c7f2c8a45a81cd56c49150f8a82afc9c69ac6ac063224021  append_t472_final_sign_boundary_once.py
++ffcb0c710ecff680654abc1e881e0cb0bd91f0725e9afc84a4ff48fd28bb4c6a  tests/test_t472_cost_terminal.py
+ 6e6af741c0bc24fe61d9c16153f2589cab7ae5d78770c4d9c55804f5937c39f8  tests/test_t464_live_rpc42_replay.py
+ a6750ade958001fe59d07a0b0988be39b9e0b665312c5a289e02901641236870  tests/test_t466_recorded_replay_to_synthetic_signer.py
+ a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de  input-fixture/production-ledger-8line-readonly-copy.jsonl
+--- T483/append_t472_final_sign_boundary_once.py
++++ T488/append_t472_final_sign_boundary_once.py
+@@ -33,42 +33,49 @@
+ def append_once(*,ledger:Path,lock_factory,evidence_dir:Path,live_out_dir:Path|None=None,
+                 rpc_call=None,failure_path:Path=FAILURE,stop_paths=None,clock=_utc_now)->dict:
+     rpc_call=_rpc if rpc_call is None else rpc_call
++    stop_paths=nw.STOP_SENTINELS if stop_paths is None else stop_paths
+     live_out_dir=LIVE_OUT if live_out_dir is None else live_out_dir
+     with lock_factory() as lock:
+         if not getattr(lock,'held',False): raise Stop('T472_WALLET_LOCK_NOT_HELD')
+         lock_acquired_utc=_utc_now();lock_acquired_monotonic_ns=time.monotonic_ns()
+         lock_acquired_source='WalletLock.__enter__ returned held=True'
+-        if not getattr(lock,'test_only',False):
++        test_only=bool(getattr(lock,'test_only',False))
++        if not test_only:
+             if ledger!=LEDGER or getattr(lock,'path',None)!=LOCK or evidence_dir!=EVIDENCE_DIR or live_out_dir!=LIVE_OUT or failure_path!=FAILURE:
+                 raise Stop('T472_PRODUCTION_PATH_BINDING_INVALID')
++            if rpc_call is not _rpc: raise Stop('T472_PRODUCTION_RPC_CALLER_INVALID')
++            if stop_paths is not nw.STOP_SENTINELS: raise Stop('T472_PRODUCTION_STOP_PATHS_INVALID')
+         elif ledger==LEDGER or evidence_dir==EVIDENCE_DIR:
+             raise Stop('T472_TEST_PATH_MUST_BE_ISOLATED')
+-        if evidence_dir.exists(): raise Stop('T472_EVIDENCE_DIRECTORY_EXISTS_OR_UNAVAILABLE')
+-        try: nw._check_t472_live_out_absent(live_out_dir)
+-        except nw.GateError as exc: raise Stop(str(exc)) from None
++        try:
++            stop_union=nw.inspect_stop_union(stop_paths)
++            if not isinstance(stop_union,dict) or stop_union.get('state')!='CLEAR': raise Stop('T472_STOP_UNION_NOT_CLEAR')
++        except Stop: raise
++        except Exception: raise Stop('T472_STOP_UNION_UNKNOWN') from None
+         try:
+             initial=ledger.read_bytes()
+             if nw.sha256(initial)!=nw.T472_LEDGER_SHA256: raise Stop('T472_LEDGER_SHA_MISMATCH')
++        except Stop: raise
++        except Exception: raise Stop('T472_LEDGER_READ_FAILED') from None
++        try: absence=nw._check_t472_live_out_absent(live_out_dir)
++        except nw.GateError as exc: raise Stop(str(exc)) from None
++        try:
+             rows,state=nw.NativeWeiLedger(ledger)._load(allow_pending=True)
+             if len(rows)!=8 or state['next_nonce']!=319 or state['unknown_reservations']!=[nw.T472_NOT_SUBMITTED_RESERVATION]: raise Stop('T472_LEDGER_STATE_MISMATCH')
+         except Stop: raise
+         except Exception: raise Stop('T472_LEDGER_READ_FAILED') from None
+-        try:evidence_dir.mkdir(mode=0o700)
+-        except OSError:raise Stop('T472_EVIDENCE_DIRECTORY_EXISTS_OR_UNAVAILABLE') from None
+-        try:
+-            stop_union=nw.inspect_stop_union(nw.STOP_SENTINELS if stop_paths is None else stop_paths)
+-            stop_raw=(json.dumps(stop_union,sort_keys=True,indent=2)+'\n').encode()
+-            _write(evidence_dir/'stop-union-observation.json',stop_raw)
+-            if not isinstance(stop_union,dict) or stop_union.get('state')!='CLEAR': raise Stop('T472_STOP_UNION_NOT_CLEAR')
+-        except Stop: raise
+-        except Exception: raise Stop('T472_STOP_UNION_UNKNOWN') from None
+         try:
+             failure_raw=failure_path.read_bytes()
+             if FAILURE_SHA256 and nw.sha256(failure_raw)!=FAILURE_SHA256: raise Stop('T472_FAILURE_SHA_MISMATCH')
+             if nw.T472_FAILURE.encode() not in failure_raw: raise Stop('T472_FAILURE_SOURCE_INVALID')
+-            _write(evidence_dir/'original-failure-report.md',failure_raw)
+         except Stop: raise
+         except Exception: raise Stop('T472_FAILURE_SOURCE_READ_FAILED') from None
++        if evidence_dir.exists(): raise Stop('T472_EVIDENCE_DIRECTORY_EXISTS_OR_UNAVAILABLE')
++        try:evidence_dir.mkdir(mode=0o700)
++        except OSError:raise Stop('T472_EVIDENCE_DIRECTORY_EXISTS_OR_UNAVAILABLE') from None
++        stop_raw=(json.dumps(stop_union,sort_keys=True,indent=2)+'\n').encode()
++        _write(evidence_dir/'stop-union-observation.json',stop_raw)
++        _write(evidence_dir/'original-failure-report.md',failure_raw)
+         spec=[('eth_chainId',[], 'chainId'),('eth_getTransactionCount',[nw.EOA,'latest'],'nonce-latest'),
+               ('eth_getTransactionCount',[nw.EOA,'pending'],'nonce-pending'),('eth_getBalance',[nw.EOA,'latest'],'balance')]
+         expected={'chainId':'0x1237','nonce-latest':'0x13f','nonce-pending':'0x13f','balance':'0x6635a73c47c9b'}
+--- T483/tests/test_t472_cost_terminal.py
++++ T488/tests/test_t472_cost_terminal.py
+@@ -220,7 +220,7 @@
+                 with self.assertRaisesRegex(app.Stop,'T472_STOP_UNION_NOT_CLEAR'):
+                     run_appender(ledger,d/'found-evidence',live,rpc,stop_paths=(stop,))
+             self.assertEqual(rpc.calls,[]);self.assertEqual(len(ledger.read_bytes().splitlines()),8)
+-            self.assertEqual(json.loads((d/'found-evidence'/'stop-union-observation.json').read_text())['state'],'STOP')
++            self.assertFalse((d/'found-evidence').exists())
+         with retained_tempdir(prefix='t479-stop-unknown-') as td:
+             d=Path(td);ledger=self.ledger_copy(d);live=self.live_out(d);rpc=FakeRpc()
+             with patch.object(app.nw,'inspect_stop_union',return_value={'state':'UNKNOWN','found':[],'clear':[],'unknown':[{'path':'mock','error':'PermissionError'}]}):
+@@ -228,6 +228,33 @@
+                     with self.assertRaisesRegex(app.Stop,'T472_STOP_UNION_NOT_CLEAR'):
+                         run_appender(ledger,d/'unknown-evidence',live,rpc,stop_paths=())
+             self.assertEqual(rpc.calls,[]);self.assertEqual(len(ledger.read_bytes().splitlines()),8)
++            self.assertFalse((d/'unknown-evidence').exists())
++
++    def test_preflight_failures_leave_no_evidence_files(self):
++        for failed_gate in ('ledger_sha','final_sign_gate','submit_audit'):
++            with self.subTest(gate=failed_gate),retained_tempdir(prefix='t485-preflight-') as td:
++                d=Path(td);ledger=self.ledger_copy(d);live=self.live_out(d);evidence=d/'evidence';rpc=FakeRpc()
++                if failed_gate=='ledger_sha':ledger.write_bytes(ledger.read_bytes()+b' ')
++                elif failed_gate=='final_sign_gate':(live/'final-sign-gate.json').write_text('{}')
++                else:(live/'submit-audit.jsonl').write_text('{}\n')
++                with patch.object(Path,'read_bytes',map_seq5_paths(Path.read_bytes)),patch.object(Path,'read_text',map_seq5_text(Path.read_text)):
++                    with self.assertRaises(app.Stop):run_appender(ledger,evidence,live,rpc)
++                self.assertFalse(evidence.exists());self.assertEqual(rpc.calls,[])
++
++    def test_production_mode_rejects_injected_rpc_and_nondefault_stop_paths(self):
++        class ProductionLock:
++            held=True;test_only=False;path=app.LOCK
++            def __enter__(self):return self
++            def __exit__(self,*args):return False
++        fake=FakeRpc()
++        with self.assertRaisesRegex(app.Stop,'T472_PRODUCTION_RPC_CALLER_INVALID'):
++            app.append_once(ledger=app.LEDGER,lock_factory=ProductionLock,evidence_dir=app.EVIDENCE_DIR,
++                            live_out_dir=app.LIVE_OUT,rpc_call=fake,failure_path=app.FAILURE,stop_paths=nw.STOP_SENTINELS)
++        self.assertEqual(fake.calls,[])
++        with self.assertRaisesRegex(app.Stop,'T472_PRODUCTION_STOP_PATHS_INVALID'):
++            app.append_once(ledger=app.LEDGER,lock_factory=ProductionLock,evidence_dir=app.EVIDENCE_DIR,
++                            live_out_dir=app.LIVE_OUT,rpc_call=app._rpc,failure_path=app.FAILURE,
++                            stop_paths=tuple(p for p in nw.STOP_SENTINELS))
+ 
+     def test_ledger_drift_during_rpc_does_not_append(self):
+         with retained_tempdir() as td:

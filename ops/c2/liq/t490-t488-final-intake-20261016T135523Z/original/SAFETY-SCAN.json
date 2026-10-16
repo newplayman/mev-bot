@@ -1,0 +1,8 @@
+{
+  "forbidden_deletion_or_autoclean_call_hits": [],
+  "manifest_entries": 410,
+  "python_source_files_scanned": 26,
+  "result": "PASS",
+  "schema": "t488-test-safety-scan/v1",
+  "test_tempdirs_use_retained_mkdtemp": "checked by source review; no TemporaryDirectory hit"
+}

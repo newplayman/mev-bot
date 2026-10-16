@@ -1,0 +1,105 @@
+{
+  "candidate_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+  "closure_sha256": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5",
+  "delta_vs_t483": {
+    "delta": [
+      {
+        "new": {
+          "path": "T473-SOURCE-SHA256.txt",
+          "sha256": "23c320c2298a117bc505333616180f7bff3071fc00caddbfb5908a64e95c712f",
+          "size_bytes": 941
+        },
+        "old": {
+          "path": "T473-SOURCE-SHA256.txt",
+          "sha256": "483204ed185eaeca7cee1546531442ce6529ca306bad4e75cae9b6b839dc461f",
+          "size_bytes": 941
+        },
+        "path": "T473-SOURCE-SHA256.txt",
+        "status": "modified"
+      },
+      {
+        "new": {
+          "path": "append_t472_final_sign_boundary_once.py",
+          "sha256": "d42acd0b3154da38c7f2c8a45a81cd56c49150f8a82afc9c69ac6ac063224021",
+          "size_bytes": 12527
+        },
+        "old": {
+          "path": "append_t472_final_sign_boundary_once.py",
+          "sha256": "ca5bad5649c5a6b013b946b7480e21228bef934b982394aa6276630fe3686d02",
+          "size_bytes": 12170
+        },
+        "path": "append_t472_final_sign_boundary_once.py",
+        "status": "modified"
+      },
+      {
+        "new": {
+          "path": "tests/test_t472_cost_terminal.py",
+          "sha256": "ffcb0c710ecff680654abc1e881e0cb0bd91f0725e9afc84a4ff48fd28bb4c6a",
+          "size_bytes": 25575
+        },
+        "old": {
+          "path": "tests/test_t472_cost_terminal.py",
+          "sha256": "67e7a0783ee5d4a381eeadfcca5c8a340e11b90caee63cf9b281a4817acee542",
+          "size_bytes": 23647
+        },
+        "path": "tests/test_t472_cost_terminal.py",
+        "status": "modified"
+      }
+    ],
+    "delta_count": 3,
+    "patch_path": "DIFF-T483-TO-T488.patch",
+    "patch_sha256": "89b4759b8316eaa6bfb10ffe3ce48e1110ec2dbd1bb41dad164573433eedf698",
+    "protected_pins": {
+      "ArbExecutorV3.sol": {
+        "t483": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "t488": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+      },
+      "create_entrypoint.py": {
+        "t483": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "t488": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+      },
+      "early_smoke.py": {
+        "t483": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+        "t488": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+      },
+      "native_ledger_rebuild.py": {
+        "t483": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "t488": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8"
+      },
+      "native_wei.py": {
+        "t483": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+        "t488": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+      },
+      "r2_sender.py": {
+        "t483": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "t488": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+      }
+    },
+    "schema": "t488-source-delta/v1",
+    "t483_entries": 410,
+    "t483_manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+    "t483_source_closure_sha256": "7797eee555019c28ad581865b13c028ca0425f8800a26eab7820106b8b579e71",
+    "t488_entries": 410,
+    "t488_manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+    "t488_source_closure_sha256": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5"
+  },
+  "diff_patch": {
+    "path": "DIFF-T483-TO-T488.patch",
+    "sha256": "89b4759b8316eaa6bfb10ffe3ce48e1110ec2dbd1bb41dad164573433eedf698"
+  },
+  "entry_count": 410,
+  "final_mismatch_count": 0,
+  "final_source_recheck_sha256": "0a3503039c2c7c090d735beedf14564b52a6ec0d0eaeba662be6fc21e4b2f252",
+  "initial_snapshot_verification_sha256": "d27fe3bc90faaf2f94104b414e5de5daf7771fb78f4394374c7270454efdac43",
+  "manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+  "pins": {
+    "ArbExecutorV3.sol": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "append_t472_final_sign_boundary_once.py": "d42acd0b3154da38c7f2c8a45a81cd56c49150f8a82afc9c69ac6ac063224021",
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+  },
+  "schema": "t488-source-pins/v1"
+}

@@ -1,0 +1,31 @@
+{
+  "all_caps_match": true,
+  "art_git_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+  "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+  "candidate_code_loaded_from": "t488-test-copy-v3-yidskfua/create_entrypoint.py",
+  "candidate_code_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "candidate_repository_for_git_provenance": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+  "environment_fields_passed_to_verified_git": "PATH only",
+  "expected_gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "gas_bound_review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+  "gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+  "gas_rules_canonical_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "schema": "t488-gas-review-provenance-socket-blocked/v1",
+  "socket_blocked": true,
+  "status": "PASS",
+  "verified_provenance": {
+    "art_git_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+    "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/gas-materials/gas-review/executor-dispatch.json",
+    "executor_dispatch_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/gas-materials/gas-review/executor-output.json",
+    "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+    "executor_pid": 21491,
+    "review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+    "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116"
+  }
+}

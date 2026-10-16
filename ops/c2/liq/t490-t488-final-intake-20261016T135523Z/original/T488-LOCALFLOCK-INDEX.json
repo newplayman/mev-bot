@@ -1,0 +1,23 @@
+{
+  "command": "python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/run_t488_suite_v2.py localflock",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b",
+  "exit_status": 1,
+  "group": "localflock",
+  "long_hex_redacted_before_persist": false,
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "network_guard": "socket/socketpair/create_connection/DNS/urllib/HTTP(S) patched to deny; Python socket audit denies network events",
+  "schema": "t488-test-run/v2",
+  "stderr_path": "T488-LOCALFLOCK-STDERR.txt",
+  "stderr_sha256": "4702f5e305165eaa33ba83cd7cb0dd26d87c53a53d25fb734291a4de0bffd21f",
+  "stdout_path": "T488-LOCALFLOCK-STDOUT.txt",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "successful": false,
+  "test_count": 4,
+  "test_ids": [
+    "test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc",
+    "test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects",
+    "test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc",
+    "test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_synthetic_terminal_append_with_real_local_test_lock_preserves_prefix_and_reload"
+  ]
+}

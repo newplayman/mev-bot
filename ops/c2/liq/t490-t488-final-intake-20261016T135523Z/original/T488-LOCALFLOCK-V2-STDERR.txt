@@ -1,0 +1,36 @@
+test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight_v2.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc) ... ok
+test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects (test_t488_local_flock_preflight_v2.T488PreflightLocalFlockTests.test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects) ... FAIL
+test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc (test_t488_local_flock_preflight_v2.T488PreflightLocalFlockTests.test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc) ... ok
+test_synthetic_terminal_append_with_real_local_test_lock_preserves_prefix_and_reload (test_t488_local_flock_preflight_v2.T488PreflightLocalFlockTests.test_synthetic_terminal_append_with_real_local_test_lock_preserves_prefix_and_reload) ... ok
+tearDownClass (test_t488_local_flock_preflight_v2.T488PreflightLocalFlockTests) ... ERROR
+
+======================================================================
+ERROR: tearDownClass (test_t488_local_flock_preflight_v2.T488PreflightLocalFlockTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/tests/test_t488_local_flock_preflight_v2.py", line 131, in tearDownClass
+    with p.open('x') as f:json.dump({'schema':'t488-local-flock-probes/v1','results':RESULTS},f,ensure_ascii=False,indent=2,sort_keys=True);f.write('\n')
+         ~~~~~~^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileExistsError: [Errno 17] File exists: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/test-artifacts/T488-LOCAL-FLOCK-PREFLIGHT-RESULT.json'
+
+======================================================================
+FAIL: test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects (test_t488_local_flock_preflight_v2.T488PreflightLocalFlockTests.test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/tests/test_t488_local_flock_preflight_v2.py", line 94, in test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects
+    self.assertEqual(rec2['outcome'],'Stop:T472_PRODUCTION_STOP_PATHS_INVALID');self.assertEqual(rec2['event_order'],[]);self.assertEqual(rec2['fake_rpc_method_count'],0);self.assertFalse(rec2['evidence_dir_exists'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Stop:T472_PRODUCTION_RPC_CALLER_INVALID' != 'Stop:T472_PRODUCTION_STOP_PATHS_INVALID'
+- Stop:T472_PRODUCTION_RPC_CALLER_INVALID
+?                      ^ - ^ ^^^^
++ Stop:T472_PRODUCTION_STOP_PATHS_INVALID
+?                      ^^^  ^ ^^^
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.009s
+
+FAILED (failures=1, errors=1)

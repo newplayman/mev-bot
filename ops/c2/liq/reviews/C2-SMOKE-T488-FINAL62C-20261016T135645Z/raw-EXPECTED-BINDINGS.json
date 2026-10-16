@@ -1,0 +1,102 @@
+{
+  "algorithm_source": "t488-test-copy-v3-yidskfua/early_smoke.py main():687-688; SmokeBundle.verify(), calldata_template_sha(), cross_sender_rules_sha() executed from retained snapshot copy",
+  "binding_canonical_sha256": "68faf421f546579f345288af34acbbe549b2329a4cd68580698ddd5c78a96460",
+  "binding_key_count": 18,
+  "bindings": {
+    "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+    "candidate_manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+    "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "create_native_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+    "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "runtime_config_sha256": "b8ddb6de2cfbac12286c4ca2d2206c8d76e3ee3817e3b0373e9be97fc1eef458",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "smoke_config_sha256": "d442c8c31b0d15d3a6b34219fc4804673edc5c75de569db04f467840ec50e4b7",
+    "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+    "smoke_module_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "stage": "smoke",
+    "stage_manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db"
+  },
+  "candidate_manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+  "candidate_source_manifest_entries": 410,
+  "field_sha_sources": {
+    "asset_plan_sha256": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v3-yidskfua/inputs/asset-plan.json",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+    },
+    "calldata_template_sha256": {
+      "path": "early_smoke.py calldata_template_sha()",
+      "sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a"
+    },
+    "candidate_manifest_sha256": {
+      "path": "SOURCE-MANIFEST-T045-FINAL.json",
+      "sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db"
+    },
+    "create_entry_sha256": {
+      "path": "create_entrypoint.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    "create_native_sha256": {
+      "path": "native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+    },
+    "create_sender_sha256": {
+      "path": "r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    "cross_sender_rules_sha256": {
+      "path": "early_smoke.py cross_sender_rules_sha()",
+      "sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a"
+    },
+    "deployment_evidence_sha256": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v3-yidskfua/inputs/deployment-evidence.json",
+      "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf"
+    },
+    "gas_plan_sha256": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/gas-materials/inputs/gas-plan.json",
+      "sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923"
+    },
+    "initcode_sha256": {
+      "path": "native_wei.py INITCODE_SHA",
+      "sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+    },
+    "runtime_config_sha256": {
+      "path": "runtime-config.json via SmokeBundle.verify",
+      "sha256": "b8ddb6de2cfbac12286c4ca2d2206c8d76e3ee3817e3b0373e9be97fc1eef458"
+    },
+    "runtime_sha256": {
+      "path": "native_wei.py RUNTIME_SHA",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    "smoke_config_sha256": {
+      "path": "early-smoke-config.json via SmokeBundle.verify",
+      "sha256": "d442c8c31b0d15d3a6b34219fc4804673edc5c75de569db04f467840ec50e4b7"
+    },
+    "smoke_entry_sha256": {
+      "path": "early_smoke_entry.py via SmokeBundle.verify",
+      "sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753"
+    },
+    "smoke_module_sha256": {
+      "path": "early_smoke.py bundled source hash via SmokeBundle.verify",
+      "sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+    },
+    "source_sha256": {
+      "path": "native_wei.py SOURCE_SHA",
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+    },
+    "stage_manifest_sha256": {
+      "path": "SOURCE-MANIFEST-T045-FINAL.json",
+      "sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db"
+    }
+  },
+  "schema": "t488-main-binding-recalculation/v1",
+  "source_closure_sha256": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5",
+  "status": "RECOMPUTED_STATIC_NOT_QUALIFICATION",
+  "trusted_root_file": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+  "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+}

@@ -1,0 +1,104 @@
+{
+  "all_local_copy_only": true,
+  "cases": [
+    {
+      "case": "STOP present",
+      "evidence_dir_created": false,
+      "outcome": "Stop:T472_STOP_UNION_NOT_CLEAR",
+      "rpc_count": 0,
+      "side_effects": [
+        "stop_inspect_under_local_flock=True"
+      ],
+      "test_index": "T488-LOCALFLOCK-V3-INDEX.json"
+    },
+    {
+      "case": "STOP UNKNOWN",
+      "evidence_dir_created": false,
+      "outcome": "Stop:T472_STOP_UNION_NOT_CLEAR",
+      "rpc_count": 0,
+      "side_effects": [
+        "stop_inspect_unknown_under_local_flock=True"
+      ],
+      "test_index": "T488-LOCALFLOCK-V3-INDEX.json"
+    },
+    {
+      "case": "Injected production RPC callback",
+      "evidence_dir_created": false,
+      "outcome": "Stop:T472_PRODUCTION_RPC_CALLER_INVALID",
+      "rpc_count": 0,
+      "test_index": "T488-LOCALFLOCK-V3-INDEX.json"
+    },
+    {
+      "case": "Non-default STOP tuple identity",
+      "evidence_dir_created": false,
+      "outcome": "Stop:T472_PRODUCTION_STOP_PATHS_INVALID",
+      "rpc_count": 0,
+      "test_index": "T488-LOCALFLOCK-V3-INDEX.json"
+    },
+    {
+      "case": "Production evidence path changed",
+      "counters": {
+        "ledger_read": 0,
+        "mkdir": 0,
+        "rpc": 0,
+        "stop_inspect": 0,
+        "write": 0
+      },
+      "outcome": "T472_PRODUCTION_PATH_BINDING_INVALID",
+      "test_index": "T488-PATH-MISMATCH-INDEX.json"
+    },
+    {
+      "case": "Ledger SHA tampered",
+      "evidence_dir_created": false,
+      "outcome": "Stop:T472_LEDGER_SHA_MISMATCH",
+      "rpc_count": 0,
+      "test_index": "T488-LOCALFLOCK-V3-INDEX.json"
+    },
+    {
+      "case": "submit-audit.jsonl appears",
+      "evidence_dir_created": false,
+      "outcome": "Stop:T472_LIVE_OUT_ARTIFACT_PRESENT:submit-audit.jsonl",
+      "rpc_count": 0,
+      "test_index": "T488-LOCALFLOCK-V3-INDEX.json"
+    },
+    {
+      "case": "Failure source SHA altered",
+      "evidence_dir_created": false,
+      "outcome": "Stop:T472_FAILURE_SHA_MISMATCH",
+      "rpc_count": 0,
+      "test_index": "T488-LOCALFLOCK-V3-INDEX.json"
+    },
+    {
+      "case": "Repeated non-test append",
+      "outcome": "T472_LEDGER_SHA_MISMATCH",
+      "second_rpc_count": 0,
+      "test_index": "T488-NONTEST-LOCAL-FLOCK-V2-INDEX.json"
+    },
+    {
+      "case": "Changed chain/latest/pending/balance and repeated appends across compatible suites",
+      "outcome": "REJECT_BEFORE_APPEND_OR_SECOND_RPC",
+      "test_index": "T488-COMPAT42-INDEX.json",
+      "tests": [
+        "test_nonce_balance_or_chain_mismatch_stops_without_ledger_append",
+        "test_second_run_fails_closed_after_single_append"
+      ]
+    },
+    {
+      "case": "Native tamper / nonce or balance drift / other UNKNOWN / synthetic key checksum",
+      "outcome": "REJECT_OR_CHECKSUM_EXPECTED",
+      "test_index": "T488-COMPAT42-INDEX.json",
+      "tests": [
+        "test_tampered_proof_and_changed_nonce_or_balance_are_rejected",
+        "test_terminal_does_not_clear_a_different_unknown",
+        "test_synthetic_key_rejects_lowercase_to_and_accepts_checksummed_copy"
+      ]
+    },
+    {
+      "case": "Fee upper/maxFee counterexamples",
+      "outcome": "REJECT_BOUNDARY_CASES; +0.6% validated against signer transaction",
+      "test_index": "T488-FEE2-INDEX.json"
+    }
+  ],
+  "no_network_or_production_state": true,
+  "schema": "t488-negative-examples/v1"
+}

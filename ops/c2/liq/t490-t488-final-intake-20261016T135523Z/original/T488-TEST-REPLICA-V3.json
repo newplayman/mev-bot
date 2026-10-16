@@ -1,0 +1,29 @@
+{
+  "candidate_entries": 410,
+  "extra_dependencies": [
+    {
+      "path": "inputs/asset-plan.json",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "size_bytes": 310
+    },
+    {
+      "path": "inputs/cross-sender-ledger.json",
+      "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+      "size_bytes": 538
+    },
+    {
+      "path": "RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+      "sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+      "size_bytes": 12178
+    }
+  ],
+  "manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+  "manifest_source_closure": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5",
+  "no_auto_cleanup": true,
+  "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v3-yidskfua",
+  "probe_path": "tests/test_t488_local_flock_preflight_v3.py",
+  "probe_sha256": "07dbe0af10cd2717f6c2ef1902129b0649a19b838723bd55b0f5f08c59dc8e8c",
+  "retained_mkdtemp": true,
+  "schema": "t488-test-replica/v3",
+  "source_snapshot": "t488-final-snapshot"
+}

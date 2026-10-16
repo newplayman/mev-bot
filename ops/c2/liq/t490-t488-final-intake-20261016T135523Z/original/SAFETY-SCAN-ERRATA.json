@@ -1,0 +1,9 @@
+{
+  "authoritative_addendum": "SAFETY-SCAN-FINAL-ADDENDUM.json",
+  "authoritative_result": "PASS",
+  "forbidden_hits": [],
+  "reason": "broad .remove() text pattern misclassified native_wei.py set.remove(rid) as filesystem deletion. V2 remains preserved. The AST scan distinguishes collection.remove from prohibited os.remove.",
+  "schema": "t488-safety-scan-errata/v1",
+  "superseded_scan": "SAFETY-SCAN-FINAL-V2.json",
+  "superseded_scan_sha256": "2450f12af293a818a997cf50c5c493e4f1b7d74f5ca688fb0c024ae6f3832836"
+}

@@ -1,0 +1,23 @@
+test_actual_walletlock_test_only_contract_drives_fake_rpc (test_t472_cost_terminal.T472LedgerTerminalTests.test_actual_walletlock_test_only_contract_drives_fake_rpc) ... ok
+test_authentic_eight_rows_and_legacy_terminal_read (test_t472_cost_terminal.T472LedgerTerminalTests.test_authentic_eight_rows_and_legacy_terminal_read) ... ok
+test_failure_record_is_fixed_t464_live_stdout_sha (test_t472_cost_terminal.T472LedgerTerminalTests.test_failure_record_is_fixed_t464_live_stdout_sha) ... ok
+test_hash_mismatch_nonce_balance_and_duplicate_are_rejected (test_t472_cost_terminal.T472LedgerTerminalTests.test_hash_mismatch_nonce_balance_and_duplicate_are_rejected) ... ok
+test_ledger_drift_during_rpc_does_not_append (test_t472_cost_terminal.T472LedgerTerminalTests.test_ledger_drift_during_rpc_does_not_append) ... ok
+test_live_out_final_gate_or_submit_audit_presence_rejects_append (test_t472_cost_terminal.T472LedgerTerminalTests.test_live_out_final_gate_or_submit_audit_presence_rejects_append) ... ok
+test_lock_internal_rpc_cli_rejects_evidence_and_records_acquisition_time (test_t472_cost_terminal.T472LedgerTerminalTests.test_lock_internal_rpc_cli_rejects_evidence_and_records_acquisition_time) ... usage: run_t488_suite_v2.py [-h]
+                            --i-have-current-t472-terminal-append-approval
+run_t488_suite_v2.py: error: the following arguments are required: --i-have-current-t472-terminal-append-approval
+ok
+test_no_lock_rpc_error_unknown_capture_and_existing_evidence_fail_without_append (test_t472_cost_terminal.T472LedgerTerminalTests.test_no_lock_rpc_error_unknown_capture_and_existing_evidence_fail_without_append) ... ok
+test_preflight_failures_leave_no_evidence_files (test_t472_cost_terminal.T472LedgerTerminalTests.test_preflight_failures_leave_no_evidence_files) ... ok
+test_production_mode_rejects_injected_rpc_and_nondefault_stop_paths (test_t472_cost_terminal.T472LedgerTerminalTests.test_production_mode_rejects_injected_rpc_and_nondefault_stop_paths) ... ok
+test_readonly_nonce_or_balance_change_is_rejected (test_t472_cost_terminal.T472LedgerTerminalTests.test_readonly_nonce_or_balance_change_is_rejected) ... ok
+test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative (test_t472_cost_terminal.T472LedgerTerminalTests.test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative) ... ok
+test_second_append_attempt_fails_before_rpc (test_t472_cost_terminal.T472LedgerTerminalTests.test_second_append_attempt_fails_before_rpc) ... ok
+test_signer_and_key_read_facts_and_live_out_observation_are_mandatory (test_t472_cost_terminal.T472LedgerTerminalTests.test_signer_and_key_read_facts_and_live_out_observation_are_mandatory) ... ok
+test_stop_union_found_or_unknown_fails_before_rpc_and_append (test_t472_cost_terminal.T472LedgerTerminalTests.test_stop_union_found_or_unknown_fails_before_rpc_and_append) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.031s
+
+OK

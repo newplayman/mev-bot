@@ -1,0 +1,36 @@
+{
+  "callable_boundary_note": "append_once accepts a caller-supplied lock_factory and validates held/path but not concrete WalletLock type. The ACCEPT is limited to main() as the only supported production CLI entry; direct imported callable use is outside this verdict and must not be treated as a supported production invocation.",
+  "delta_summary": [
+    "default STOP tuple is bound before lock body",
+    "non-test mode enforces fixed paths, exact _rpc identity, and STOP tuple identity",
+    "STOP/UNKNOWN is checked before ledger/files/failure evidence writes",
+    "ledger SHA, required live-out absence, fixed 8-row state, and fixed failure evidence all pass before mkdir",
+    "42-source-independent tests pass on local retained copies; callback-injection / STOP / path / artifact failure probes stop before side effects"
+  ],
+  "line_evidence": {
+    "cli_requires_only_approval_flag_no_evidence_argument_and_binds_walletlock": "append_t472_final_sign_boundary_once.py:153-160",
+    "defaults_and_lock_acquisition": "append_t472_final_sign_boundary_once.py:33-42",
+    "failure_fixture_sha_before_evidence_creation": "append_t472_final_sign_boundary_once.py:67-72",
+    "fixed_ledger_sha_then_liveout_absence_then_eight_row_pending_state": "append_t472_final_sign_boundary_once.py:55-66",
+    "lock_time_rpc_capture_and_freshness": "append_t472_final_sign_boundary_once.py:84-119",
+    "mkdir_and_first_evidence_writes_after_all_preflight": "append_t472_final_sign_boundary_once.py:73-81",
+    "post_rpc_recheck_and_single_native_append": "append_t472_final_sign_boundary_once.py:126-151",
+    "production_path_rpc_and_stop_object_identity": "append_t472_final_sign_boundary_once.py:43-49",
+    "stop_union_first_and_fail_closed": "append_t472_final_sign_boundary_once.py:50-54"
+  },
+  "local_flock_positive": "PASS via T488-NONTEST-LOCAL-FLOCK-V2-INDEX.json: local fcntl flock, test_only=false, original _rpc callable identity retained; urllib transport replaced only with process-local synthetic responses",
+  "network_attempt_count": 0,
+  "no_cli_evidence_argument_static_check": "main() parser declares only --i-have-current-t472-terminal-append-approval; append_once is called with fixed module paths and lambda:nw.WalletLock(LOCK)",
+  "no_production_cli_invocation": true,
+  "schema": "t488-entrypoint-component-review/v1",
+  "scope": "the shipped approval-gated CLI main() and the T488 entrypoint delta on its fixed one-RID path; this does not qualify a generic caller as a production invocation",
+  "source_sha256": "d42acd0b3154da38c7f2c8a45a81cd56c49150f8a82afc9c69ac6ac063224021",
+  "test_groups": [
+    "T488-TERMINAL15-INDEX.json",
+    "T488-FEE2-INDEX.json",
+    "T488-LOCALFLOCK-V3-INDEX.json",
+    "T488-NONTEST-LOCAL-FLOCK-V2-INDEX.json",
+    "T488-PATH-MISMATCH-INDEX.json"
+  ],
+  "verdict": "ACCEPT"
+}

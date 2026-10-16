@@ -1,0 +1,35 @@
+{
+  "candidate_source_files": 410,
+  "forbidden_delete_or_auto_cleanup_call_hits": [
+    {
+      "api": "Path.unlink",
+      "line": 291,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-final-snapshot/native_wei.py"
+    },
+    {
+      "api": "Path.unlink",
+      "line": 291,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/native_wei.py"
+    },
+    {
+      "api": "Path.unlink",
+      "line": 291,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v3-yidskfua/native_wei.py"
+    },
+    {
+      "api": "Path.unlink",
+      "line": 291,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-nontest-copy-js5ln7zs/native_wei.py"
+    },
+    {
+      "api": "Path.unlink",
+      "line": 291,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-nontest-copy-v2-dsnn2dsu/native_wei.py"
+    }
+  ],
+  "network": "test runners and ART verifier blocked sockets/HTTP; replay used local recorded frames; mocked HTTP transport was in-process",
+  "python_files_scanned": 144,
+  "result": "REJECT",
+  "schema": "t488-final-safety-scan/v2",
+  "wide_process_inspection": "no ps, cmdline, or broad environ inspection; verifier was given PATH only"
+}

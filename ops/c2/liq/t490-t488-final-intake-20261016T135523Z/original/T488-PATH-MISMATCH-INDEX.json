@@ -1,0 +1,17 @@
+{
+  "command": "python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/run_t488_path_mismatch_preflight.py",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-nontest-copy-v2-dsnn2dsu",
+  "exit_status": 0,
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "schema": "t488-test-run/v1",
+  "socket_blocked": true,
+  "stderr_path": "T488-PATH-MISMATCH-STDERR.txt",
+  "stderr_sha256": "b00f2ba4c1a5398541bf698ee1e92aac188089cf01eff56fff09e20126b972eb",
+  "stdout_path": "T488-PATH-MISMATCH-STDOUT.txt",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "test_count": 1,
+  "test_ids": [
+    "test_t488_path_mismatch_preflight.T488WrongPathPreflight.test_wrong_evidence_path_rejects_before_stop_ledger_mkdir_rpc_or_write"
+  ]
+}

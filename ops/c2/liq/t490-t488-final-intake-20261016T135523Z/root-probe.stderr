@@ -1,0 +1,15 @@
+test_preflight_failures_leave_no_evidence_files (test_t472_cost_terminal.T472LedgerTerminalTests.test_preflight_failures_leave_no_evidence_files) ... ok
+test_production_mode_rejects_injected_rpc_and_nondefault_stop_paths (test_t472_cost_terminal.T472LedgerTerminalTests.test_production_mode_rejects_injected_rpc_and_nondefault_stop_paths) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t490-t488-final-intake-20261016T135523Z/root-two-tests-and-binding.py", line 21, in <module>
+    ctx=dict(es.__dict__);ctx.update(root=candidate,bundle=es.SmokeBundle(candidate).verify(),a=a)
+                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/early_smoke.py", line 230, in verify
+    if Path(__file__).resolve()!=(self.root/'early_smoke.py').resolve():raise SmokeBlocked('EARLY_SMOKE_IMPORTED_MODULE_PATH_MISMATCH')
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+early_smoke.SmokeBlocked: EARLY_SMOKE_IMPORTED_MODULE_PATH_MISMATCH

@@ -1,0 +1,6 @@
+test_non_test_default_rpc_with_local_real_flock_appends_once_and_reload (test_t488_nontest_local_append_v2.T488NonTestLocalAppend.test_non_test_default_rpc_with_local_real_flock_appends_once_and_reload) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.005s
+
+OK

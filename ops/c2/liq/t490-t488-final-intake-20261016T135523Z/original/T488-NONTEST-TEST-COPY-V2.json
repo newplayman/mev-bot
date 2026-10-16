@@ -1,0 +1,17 @@
+{
+  "candidate_entries": 410,
+  "correction": "repeat attempt uses the same fixed evidence_dir so it reaches the pinned ledger SHA rejection",
+  "extra_dependencies": [
+    "inputs/asset-plan.json",
+    "inputs/cross-sender-ledger.json",
+    "RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md"
+  ],
+  "manifest_closure": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5",
+  "manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+  "no_cleanup": true,
+  "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-nontest-copy-v2-dsnn2dsu",
+  "retained_mkdtemp": true,
+  "schema": "t488-nontest-test-copy/v2",
+  "test_module": "tests/test_t488_nontest_local_append_v2.py",
+  "test_module_sha256": "8c7d88fa89d4b3f7f3f132b95fdd19785ee7d9f9123f247c7d8bffcfd4b95e93"
+}

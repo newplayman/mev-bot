@@ -1,0 +1,15 @@
+{
+  "appended_attempts": [
+    {
+      "name": "path-mismatch-preflight",
+      "reason": "added after the base harness ledger; local real flock and no side effects",
+      "status": "PASS",
+      "test_index": "T488-PATH-MISMATCH-INDEX.json"
+    }
+  ],
+  "base_record_path": "TEST-HARNESS-ATTEMPTS.json",
+  "base_record_sha256": "e1536c86ef1f3e0c1bf7ecb4cee0750d9db764cb9ecf7cd3b106922310ce1407",
+  "base_record_unchanged": true,
+  "schema": "t488-test-harness-attempts-errata/v1",
+  "successful_test_index_total": 42
+}

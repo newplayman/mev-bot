@@ -1,0 +1,42 @@
+{
+  "gas_bound_review": {
+    "expected_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/gas-materials/gas-review/GAS-BOUND-REVIEW.json",
+    "sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12"
+  },
+  "gas_plan": {
+    "expected_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+    "matches": true,
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/gas-materials/inputs/gas-plan.json",
+    "sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923"
+  },
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "materials": {
+    "asset-plan.json": {
+      "expected_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/asset-plan.json",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "size_bytes": 310
+    },
+    "cross-sender-ledger.json": {
+      "expected_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/cross-sender-ledger.json",
+      "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+      "size_bytes": 538
+    },
+    "deployment-evidence.json": {
+      "expected_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/deployment-evidence.json",
+      "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+      "size_bytes": 544
+    }
+  },
+  "schema": "t488-material-source-pins/v1",
+  "trusted_root": {
+    "path": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+    "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "command": "python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/run_t488_suite_v2.py compat42",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b",
+  "exit_status": 0,
+  "group": "compat42",
+  "long_hex_redacted_before_persist": false,
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "network_guard": "socket/socketpair/create_connection/DNS/urllib/HTTP(S) patched to deny; Python socket audit denies network events",
+  "schema": "t488-test-run/v2",
+  "stderr_path": "T488-COMPAT42-STDERR.txt",
+  "stderr_sha256": "456f505a612d9d8f9e99617ba70754da33d55572b77127efc61e309a22b8b234",
+  "stdout_path": "T488-COMPAT42-STDOUT.txt",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "successful": true,
+  "test_count": 11,
+  "test_ids": [
+    "test_t273_non_submitted_terminal.ChecksumMaterialAndSyntheticKeyTests.test_only_contract_address_changes_and_numeric_value_is_identical",
+    "test_t273_non_submitted_terminal.ChecksumMaterialAndSyntheticKeyTests.test_synthetic_key_rejects_lowercase_to_and_accepts_checksummed_copy",
+    "test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_missing_or_changed_source_and_generic_append_are_rejected",
+    "test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_tampered_proof_and_changed_nonce_or_balance_are_rejected",
+    "test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_terminal_does_not_clear_a_different_unknown",
+    "test_t273_non_submitted_terminal.NotSubmittedTerminalTests.test_true_ledger_copy_appends_one_terminal_preserving_history_and_totals",
+    "test_t436_append_entrypoint.AppendEntrypointTests.test_nonce_balance_or_chain_mismatch_stops_without_ledger_append",
+    "test_t436_append_entrypoint.AppendEntrypointTests.test_second_run_fails_closed_after_single_append",
+    "test_t436_append_entrypoint.AppendEntrypointTests.test_submit_audit_and_ledger_drift_stop_before_rpc",
+    "test_t436_append_entrypoint.AppendEntrypointTests.test_success_records_raws_readonly_0400_and_appends_once",
+    "test_t464_live_rpc42_replay.T464LiveReplayTests.test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key"
+  ]
+}

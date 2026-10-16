@@ -1,0 +1,7 @@
+test_basefee_above_actual_maxfee_and_cost_cap_fail (test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_above_actual_maxfee_and_cost_cap_fail) ... ok
+test_basefee_plus_0_6_percent_uses_actual_signer_transaction (test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_plus_0_6_percent_uses_actual_signer_transaction) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+OK

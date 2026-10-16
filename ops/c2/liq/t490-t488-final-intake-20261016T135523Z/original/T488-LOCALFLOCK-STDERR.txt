@@ -1,0 +1,74 @@
+test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc) ... 
+  test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc) (name='ledger_sha') ... FAIL
+  test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc) (name='liveout') ... FAIL
+test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc) ... FAIL
+test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_non_test_mode_rejects_fake_rpc_and_nondefault_stop_before_side_effects) ... ok
+test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc) ... 
+  test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc) (kind='present') ... FAIL
+  test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc) (kind='unknown') ... FAIL
+test_synthetic_terminal_append_with_real_local_test_lock_preserves_prefix_and_reload (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_synthetic_terminal_append_with_real_local_test_lock_preserves_prefix_and_reload) ... ok
+
+======================================================================
+FAIL: test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc) (name='ledger_sha')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/tests/test_t488_local_flock_preflight.py", line 100, in test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc
+    self.assertEqual(rec['outcome'],'Stop:'+want);self.assertEqual(rec['fake_rpc_method_count'],0);self.assertFalse(rec['evidence_dir_exists'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Stop:T472_PRODUCTION_RPC_CALLER_INVALID' != 'Stop:T472_LEDGER_SHA_MISMATCH'
+- Stop:T472_PRODUCTION_RPC_CALLER_INVALID
++ Stop:T472_LEDGER_SHA_MISMATCH
+
+
+======================================================================
+FAIL: test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc) (name='liveout')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/tests/test_t488_local_flock_preflight.py", line 100, in test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc
+    self.assertEqual(rec['outcome'],'Stop:'+want);self.assertEqual(rec['fake_rpc_method_count'],0);self.assertFalse(rec['evidence_dir_exists'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Stop:T472_PRODUCTION_RPC_CALLER_INVALID' != 'Stop:T472_LIVE_OUT_ARTIFACT_PRESENT:submit-audit.jsonl'
+- Stop:T472_PRODUCTION_RPC_CALLER_INVALID
++ Stop:T472_LIVE_OUT_ARTIFACT_PRESENT:submit-audit.jsonl
+
+
+======================================================================
+FAIL: test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/tests/test_t488_local_flock_preflight.py", line 106, in test_ledger_drift_liveout_and_failure_mismatch_reject_before_evidence_rpc
+    self.assertEqual(rec['outcome'],'Stop:T472_FAILURE_SHA_MISMATCH');self.assertEqual(rec['fake_rpc_method_count'],0);self.assertFalse(rec['evidence_dir_exists'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Stop:T472_PRODUCTION_RPC_CALLER_INVALID' != 'Stop:T472_FAILURE_SHA_MISMATCH'
+- Stop:T472_PRODUCTION_RPC_CALLER_INVALID
++ Stop:T472_FAILURE_SHA_MISMATCH
+
+
+======================================================================
+FAIL: test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc) (kind='present')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/tests/test_t488_local_flock_preflight.py", line 80, in test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc
+    self.assertEqual(rec['outcome'],'Stop:T472_STOP_UNION_NOT_CLEAR');self.assertEqual(rec['event_order'][:2],['stop_inspect_'+('unknown_' if kind=='unknown' else '')+'under_local_flock=True'] if False else rec['event_order'][:2])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Stop:T472_PRODUCTION_RPC_CALLER_INVALID' != 'Stop:T472_STOP_UNION_NOT_CLEAR'
+- Stop:T472_PRODUCTION_RPC_CALLER_INVALID
++ Stop:T472_STOP_UNION_NOT_CLEAR
+
+
+======================================================================
+FAIL: test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc (test_t488_local_flock_preflight.T488PreflightLocalFlockTests.test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc) (kind='unknown')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b/tests/test_t488_local_flock_preflight.py", line 80, in test_stop_present_and_unknown_reject_before_any_ledger_evidence_rpc
+    self.assertEqual(rec['outcome'],'Stop:T472_STOP_UNION_NOT_CLEAR');self.assertEqual(rec['event_order'][:2],['stop_inspect_'+('unknown_' if kind=='unknown' else '')+'under_local_flock=True'] if False else rec['event_order'][:2])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Stop:T472_PRODUCTION_RPC_CALLER_INVALID' != 'Stop:T472_STOP_UNION_NOT_CLEAR'
+- Stop:T472_PRODUCTION_RPC_CALLER_INVALID
++ Stop:T472_STOP_UNION_NOT_CLEAR
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.008s
+
+FAILED (failures=5)

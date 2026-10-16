@@ -1,0 +1,11 @@
+{
+  "actual_pid": 56327,
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t488-smoke-final62c-same-reviewer-20261016T133705Z/dispatch.json",
+  "dispatch_sha256": "b45f8f2d76c5165a70d73ac7ad2cc447f2dab40bf8279ae83e94b1a94d57b815",
+  "effort": "xhigh",
+  "model": "gpt-6-luna",
+  "resume_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "role": "same non-author independent reviewer",
+  "schema": "t488-dispatch-identity/v1"
+}

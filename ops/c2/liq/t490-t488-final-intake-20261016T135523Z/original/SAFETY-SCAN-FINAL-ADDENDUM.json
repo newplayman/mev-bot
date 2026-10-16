@@ -1,0 +1,10 @@
+{
+  "environment_policy": "no process-environment enumeration; frozen verifier subprocess supplied PATH only",
+  "forbidden_delete_or_autocleanup_calls": [],
+  "network_policy": "socket/HTTP patched in test runs and ART provenance run; local in-memory transport; 0 live network attempts",
+  "python_files_scanned": 144,
+  "result": "PASS",
+  "scan_method": "AST call-target inspection; excludes non-filesystem collection.remove()",
+  "schema": "t488-safety-scan-addendum/v1",
+  "temp_directory_policy": "only retained mkdtemp in test probes; no TempDir/TemporaryDirectory calls"
+}

@@ -1,0 +1,79 @@
+{
+  "delivery_count": 3024,
+  "delivery_mismatches": 0,
+  "candidate_count": 410,
+  "candidate_mismatches": 0,
+  "claimed_tests": 42,
+  "verified_log_index": [
+    {
+      "path": "T488-TERMINAL15-STDOUT.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text_tail": ""
+    },
+    {
+      "path": "T488-TERMINAL15-STDERR.txt",
+      "sha256": "215b8bcb905fca8cc18e6e46f6f6f2c744517f6f1bdb28278899d83c6adcd117",
+      "text_tail": "_before_rpc_and_append (test_t472_cost_terminal.T472LedgerTerminalTests.test_stop_union_found_or_unknown_fails_before_rpc_and_append) ... ok\n\n----------------------------------------------------------------------\nRan 15 tests in 0.031s\n\nOK\n"
+    },
+    {
+      "path": "T488-FEE2-STDOUT.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text_tail": ""
+    },
+    {
+      "path": "T488-FEE2-STDERR.txt",
+      "sha256": "0ba14694a15193dd8703249c61156e5452a28dd733fea2b335c7c10e17187695",
+      "text_tail": "_actual_signer_transaction (test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_plus_0_6_percent_uses_actual_signer_transaction) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 0.002s\n\nOK\n"
+    },
+    {
+      "path": "T488-COMPAT42-STDOUT.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text_tail": ""
+    },
+    {
+      "path": "T488-COMPAT42-STDERR.txt",
+      "sha256": "456f505a612d9d8f9e99617ba70754da33d55572b77127efc61e309a22b8b234",
+      "text_tail": "st_t464_live_rpc42_replay.T464LiveReplayTests.test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key) ... ok\n\n----------------------------------------------------------------------\nRan 11 tests in 0.115s\n\nOK\n"
+    },
+    {
+      "path": "T488-GAS8-STDOUT.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text_tail": ""
+    },
+    {
+      "path": "T488-GAS8-STDERR.txt",
+      "sha256": "38a6883fb464e19f678a8155766a16223cce8e8a6507f77dbedc2c507e025cab",
+      "text_tail": "t_equal_observed_latest (test_t238_authorized_fixes.T238NativeWeiProofEqualityTests.test_daily_proof_nonce_must_equal_observed_latest) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 0.002s\n\nOK\n"
+    },
+    {
+      "path": "T488-LOCALFLOCK-V3-STDOUT.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text_tail": ""
+    },
+    {
+      "path": "T488-LOCALFLOCK-V3-STDERR.txt",
+      "sha256": "bd713bb85b7991da57b7edc14c4bf714b57f1fe145593df45e89fa2341b8a652",
+      "text_tail": "_flock_preflight_v3.T488PreflightLocalFlockTests.test_synthetic_terminal_append_with_real_local_test_lock_preserves_prefix_and_reload) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.008s\n\nOK\n"
+    },
+    {
+      "path": "T488-NONTEST-LOCAL-FLOCK-V2-STDOUT.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text_tail": ""
+    },
+    {
+      "path": "T488-NONTEST-LOCAL-FLOCK-V2-STDERR.txt",
+      "sha256": "d84a7c872554e4e1dcb02d1cf6199c87ce8c8debee3a9ef64d691ec20c6f60b0",
+      "text_tail": "load (test_t488_nontest_local_append_v2.T488NonTestLocalAppend.test_non_test_default_rpc_with_local_real_flock_appends_once_and_reload) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.005s\n\nOK\n"
+    },
+    {
+      "path": "T488-PATH-MISMATCH-STDOUT.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text_tail": ""
+    },
+    {
+      "path": "T488-PATH-MISMATCH-STDERR.txt",
+      "sha256": "b00f2ba4c1a5398541bf698ee1e92aac188089cf01eff56fff09e20126b972eb",
+      "text_tail": "write (test_t488_path_mismatch_preflight.T488WrongPathPreflight.test_wrong_evidence_path_rejects_before_stop_ledger_mkdir_rpc_or_write) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nOK\n"
+    }
+  ]
+}

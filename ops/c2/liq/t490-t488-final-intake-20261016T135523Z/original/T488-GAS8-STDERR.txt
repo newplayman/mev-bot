@@ -1,0 +1,13 @@
+test_actual_transaction_fee_allows_base_fee_rise_below_signed_max (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_allows_base_fee_rise_below_signed_max) ... ok
+test_actual_transaction_fee_rejects_base_fee_above_signed_max (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_rejects_base_fee_above_signed_max) ... ok
+test_actual_transaction_fee_rejects_stage_cap (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_rejects_stage_cap) ... ok
+test_final_gate_accepts_small_head_progress (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_accepts_small_head_progress) ... ok
+test_final_gate_rejects_head_31_blocks_ahead (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_head_31_blocks_ahead) ... ok
+test_final_gate_rejects_head_over_five_utc_seconds_old (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_head_over_five_utc_seconds_old) ... ok
+test_final_gate_rejects_nonce_and_balance_drift (test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_nonce_and_balance_drift) ... ok
+test_daily_proof_nonce_must_equal_observed_latest (test_t238_authorized_fixes.T238NativeWeiProofEqualityTests.test_daily_proof_nonce_must_equal_observed_latest) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.002s
+
+OK

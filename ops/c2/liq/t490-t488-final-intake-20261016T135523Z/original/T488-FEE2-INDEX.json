@@ -1,0 +1,21 @@
+{
+  "command": "python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/run_t488_suite_v2.py fee2",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b",
+  "exit_status": 0,
+  "group": "fee2",
+  "long_hex_redacted_before_persist": false,
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "network_guard": "socket/socketpair/create_connection/DNS/urllib/HTTP(S) patched to deny; Python socket audit denies network events",
+  "schema": "t488-test-run/v2",
+  "stderr_path": "T488-FEE2-STDERR.txt",
+  "stderr_sha256": "0ba14694a15193dd8703249c61156e5452a28dd733fea2b335c7c10e17187695",
+  "stdout_path": "T488-FEE2-STDOUT.txt",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "successful": true,
+  "test_count": 2,
+  "test_ids": [
+    "test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_above_actual_maxfee_and_cost_cap_fail",
+    "test_t472_cost_terminal.T472FeeBoundaryTests.test_basefee_plus_0_6_percent_uses_actual_signer_transaction"
+  ]
+}

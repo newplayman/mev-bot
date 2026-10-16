@@ -1,0 +1,13 @@
+{
+  "candidate_changed_by_reviewer": false,
+  "computed_closure_sha256": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5",
+  "entry_count": 410,
+  "expected_closure_sha256": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5",
+  "expected_source_manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+  "mismatch_count": 0,
+  "mismatches": [],
+  "schema": "t488-final-source-recheck/v1",
+  "snapshot_bytes_unchanged": true,
+  "source_manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/SOURCE-MANIFEST-T045-FINAL.json",
+  "source_manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db"
+}

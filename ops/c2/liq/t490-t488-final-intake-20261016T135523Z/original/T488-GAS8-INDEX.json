@@ -1,0 +1,27 @@
+{
+  "command": "python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/run_t488_suite_v2.py gas8",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z/t488-test-copy-v2-67k1db8b",
+  "exit_status": 0,
+  "group": "gas8",
+  "long_hex_redacted_before_persist": false,
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "network_guard": "socket/socketpair/create_connection/DNS/urllib/HTTP(S) patched to deny; Python socket audit denies network events",
+  "schema": "t488-test-run/v2",
+  "stderr_path": "T488-GAS8-STDERR.txt",
+  "stderr_sha256": "38a6883fb464e19f678a8155766a16223cce8e8a6507f77dbedc2c507e025cab",
+  "stdout_path": "T488-GAS8-STDOUT.txt",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "successful": true,
+  "test_count": 8,
+  "test_ids": [
+    "test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_allows_base_fee_rise_below_signed_max",
+    "test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_rejects_base_fee_above_signed_max",
+    "test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_actual_transaction_fee_rejects_stage_cap",
+    "test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_accepts_small_head_progress",
+    "test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_head_31_blocks_ahead",
+    "test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_head_over_five_utc_seconds_old",
+    "test_t238_authorized_fixes.T238FinalSignFreshnessTests.test_final_gate_rejects_nonce_and_balance_drift",
+    "test_t238_authorized_fixes.T238NativeWeiProofEqualityTests.test_daily_proof_nonce_must_equal_observed_latest"
+  ]
+}
