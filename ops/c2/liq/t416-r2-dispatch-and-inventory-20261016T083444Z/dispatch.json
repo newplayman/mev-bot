@@ -1,0 +1,19 @@
+{
+  "task": "T416",
+  "business_task": "T408\u771f\u5b9e\u540c\u6001\u4f59\u989d\u7a0e\u8bc1\u636eR2",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t416-tax-balance-r2-20261016T083444Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t416-tax-balance-r2-20261016T083444Z/evidence-20261016T083444Z",
+  "amd_root": "/data2/liq-t416-tax-balance-r2-20261016T083444Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t416-tax-balance-r2-20261016T083444Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T416-ALLTOKEN-ATOMIC-BALANCE-TAX-AGY-HIGH-R2-20261016T083444Z.md",
+  "spec_sha256": "c66e3e9da15c5937cbea6d3ad24a91afeec4ae2c53e16040257249ea16a681db",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t416-tax-balance-r2-20261016T083444Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 50487,
+  "start_utc": "2026-10-16T08:34:47.264304+00:00"
+}

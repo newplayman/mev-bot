@@ -1,0 +1,1113 @@
+{
+  "tokens_total": 138,
+  "zero_tax_observed": 0,
+  "historical_tax_observed": 1,
+  "unknown": 137,
+  "integrate_zero_tax_allowlist": false,
+  "tokens": [
+    {
+      "token": "0x00000000d61733e7a393a10a5b48c311abe8f1e5",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x0339f5459fc690ac85f1782e15782a151b4a9e1b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x05a3d1cd21d0c88145e82600e62e7e496e0f222b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x076277c3d6b57b4aad34c592cd2f138e9316a991",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x07ebb29a38fbcb41563817e5e19f2cec619c90d2",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x121f789700449711bc027e3a9b9efb79811598ed",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x12f190a9f9d7d37a250758b26824b97ce941bf54",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x15d36b6a28d8327abc7afabf0f106ae2c9af5c4d",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x15f3385625d7e364c5a6216fbbceadf10fa90e7d",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x16391c40e85fb2246a2c8c17bfa2594c5d3ef84b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1755c2910c126ee1b0cf1e08a307dc9e787285a0",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x18e674231a58c239dc7daedcffe15ec3a24cff5c",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1c252b71e231269d39f78765b3ad457204561e18",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1d11f0496982706c5e14a514d4e79f2e6bde4516",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1d5aad3c0d6066078ea60f384a2492a550db30b0",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1da81ca017949efbe07972776580d04592ba9b63",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1ec47e52aeef5530977961824e19dd341333cbb3",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x1eca20cfa4af2e2fa2f4ce2bf8d97bfa184fd4d7",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x20024e485c0b22b42855589700721b28320a7777",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x232cdfc415d10b673845d83dc02ba2eabe7e30d1",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x241f3caad03db31137f641bef005a32176530024",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x27c99fbde9d0d2aa4f4bfb4943f237843ddf6958",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x2d427692e928fa156ec22acfabafa0447c5805b7",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+      "status": "TAX_OBSERVED",
+      "reason": "T406 independently accepted 3 historical pool-to-executor 300bps traces; not current anchor assay",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "historical blocks89901027/89901083/89901213"
+    },
+    {
+      "token": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x411efb0e7f985935daec3d4c3ebaea0d0ad7d89f",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x416d0c4b431cfa33b4a4974e3dfc9f5089137148",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x4231743b8b3772b8c772a05b77a13a89bf726c98",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x43fc3c8440d85d7df99ecfbc6a267de8327f923b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x451b42a15100c340ca12f7c66de06fac5ea2d751",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x45242320dbb855eea8fd36804c6487e10e97fcf9",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x49bac47750f3dcdba49350b5d74fd399e90f97c6",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x4db7374e966097be94c6680d49156d580f097bbf",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x4e5195469a0360f5dfe811730c9ccacff0a0feee",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x4e62068525ab11fe768e29dfd00ef909b9803016",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x4ea005168d7f09a7a0ba9d1def21a479950e44c2",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x5173d45a1191ee33cbb7d8c7e65f21b04ed54802",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x532c5583671870723ceef573600208af49c87c54",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x57c0e45cb534413d1c20a4240955d6bb250bb4f1",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x58ffe4a942d3885baa22d7520691f611ef09e7aa",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x61a10e8556bed032ea176330e7f17d6a12a10000",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x6245e67affa44a23077f0ea7f981a8dc743a0c47",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x62c71cd34a52c30d894419cbcc55db2afa8032ea",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x6330d8c3178a418788df01a47479c0ce7ccf450b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x63ee32ac3077d1fbd8a77ebba2a6ed4b8e9c1e18",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x6572eade9fb17f4027baf92feac222b9aa746bd0",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x6a9dbd05fe3b0460b44c5939726f3878da45a500",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x6e7e0db14d23144ef3e78d3294aa408ac38427b8",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x71796aad4cdff942d3ee8bb1227f779255f89dbc",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x727701f88f09fed71eb217bcea88b3f314cf7079",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x791229e3ebd6cfdc3d8157f48722684173c29ad9",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x7d516c9a73a4be0f041554519d6fa1419a97ba7a",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x7fe995a80075df3dc8ae11a9b82c7fe4202cd87f",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x812486eaea648819853f8e372dc9f1516c7868bd",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x813d909bec3d16c10a6e1e5e0a6725c332f735ba",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x84cab63bc87912e71ad199ff14a0ba45de68fef8",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x862cdccb67c8a22fdb247d09a08b1dad09447777",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x86923f96303d656e4aa86d9d42d1e57ad2023fdc",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x883900b9d33bd8e365b44a1189811c9a036283cf",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x8cae1f1d7517331907c5d4d6bd74835c7b68c1a2",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x8ff92566f2e81bdd68edfaa8cde73942a723796b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x90ef379fd24127c8652cb75961271170f697a867",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x92fd66527192e3e61d4ddd13322aa222de86f9b5",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x941ae714ec6d8130c7b75d67160ca08f1e7d11dd",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x94641b97010608c3827fb058074889f19868ff33",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x96765066f6a040a21eb027167d2315b707c82633",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x9c44be55aac01286c705c37360ecfb6f142283fc",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0x9fa1c5e90a11294f83a9f135b81ad1b537a5ffdc",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xa30fa36db767ad9ed3f7a60fc79526fb4d56d344",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xa5be0eeb82a013dc7867b9e020c36a69da666666",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xa6308e0ba1cfa652023ec053445eca609eff23ce",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xa80eb66b3e0cf66ccb46f8b8c9e7ff5803eeb820",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xaa40e79e987517f7462bf79315b8a118799b04e3",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xab093def657f15df31b33922a95e047add645b29",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xac9ef66dc75e5340304d5cc48e185ff5262ae3ac",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xad25ac6c84d497db898fa1e8387bf6af3532a1c4",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xafa2547cfca52d385763f7ec87e9a96392bb4337",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xb03058b8a39f3967df08d833682c1c99b29821b1",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xb1bf26c1d20ff267a4f93550d1e0d06ac40a114b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xb90a19ff0af67f7779aff50a882a9cff42446400",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xb9972ca7188e511174947e3936a5315ac7073277",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xbc2283d12b1f2f46c1613ae672e95c55b69ca414",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xbed7c1660a01dbeee225bd893ac31727a91a5773",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xbf6b1ea876596b8b0f6c58f7d24971201cf76c51",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xc72b96e0e48ecd4dc75e1e45396e26300bc39681",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xc72c01aab5f5678dc1d6f5c6d2b417d91d402ba3",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xc9a981fee1f9dec688bb123ccdecc63d0debfc4e",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xca4571dd4fa166b66423b553bacba3d5c4e26666",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xcdfdf45f1ff346998a49e8113735081b923498df",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xce24439f2d9c6a2289f741120fe202248b666666",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xd293291060334d42e5dbea6fb854c231af527777",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xd5f1afea47b1a9eab414d2ee740cf1d6d039e725",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xd7321801caae694090694ff55a9323139f043b88",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xd9db30bb0d2b8d2eae3826a1372117e058791e18",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xdc453b1405cfe25e2afba8e7f4272b0a00437777",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xe33322da1380e61e5ae5dfb21e7f62924c73004c",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xe3fa12da7fa026b21817f16622e8ae48fa785166",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xe87cf18c26498f4d1d88d0d81d2c0433750b48bb",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xe8fb470e0685437d7739bd2aacba60b228800335",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xe934e36a439c94017b64a3fece66af12099abf50",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xeb24a2663af4ee979dcbfe39cb95b5f12d369c4b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xec262a75e413fafd0df80480274532c79d42da09",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xed44a1b434d59b8c4f162d67a43eb198d4c64cb6",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xedbf91223639800bcd5756815caf908df3b890be",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xee5576fa1bcaa380e591d01245f406f3f384eb01",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xefab538cf3c29237a47c6afb145d50ddf204a0a3",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xf0c4bf4c582cb3836e98394b1d4e7b7281101be8",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xf130c9630efa5fd5f660c90e71aaada344ff8d2b",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xfb5b5778d45ae47f15323fb59b666c655174a79c",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xfc5a5c521c80d8e1d6b5aee6454b8c9483c91bff",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xfe7e19cbce2f896c6c528bc355baf5a768291e18",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    },
+    {
+      "token": "0xff080c8ce2e5feadaca0da81314ae59d232d4afd",
+      "status": "UNKNOWN",
+      "reason": "T408 transfer bool only; post-balance never measured; zero claim rejected",
+      "zero_tax_evidence": false,
+      "production_eligible": false,
+      "evidence_scope": "NONE"
+    }
+  ]
+}
