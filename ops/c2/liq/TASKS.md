@@ -2635,3 +2635,11 @@ agy2 gemini-3.8-flash/high第1次；spec SHAe461d64fb623f1a1bbf4283a2e4a28885538
 源/人口/target/carry/旧replay等10pin根全同；原T5499+T55511tests日志rc0保全，根未重跑全套。固定20与旧逻辑3544/rawseq2921/1695425B无重置。根抽3对Ohio head req/resp，方法/id/SHA/UTC/HTTP200/SSH及curl rc0一致；同AMD全局预算逐行绑定交T562独审，不冒已核。
 18:11:34作者快照13BOUND/0eth_call。根18:16:29只读安全字段实核AMD1628681存活，唯一controller97870本地存活；全局逻辑4814/seq4191/payload2206735B，replay14行但尚未逐条重验第14条BOUND，cd0/results/milestone均无，真实成功0/20，不把14行冒14成功。
 证据：ops/c2/liq/t563-t555-live-intake-20261016T181629Z/ROOT-T563.json。唯一原作业继续，无重启/重复采/新RPC/生产动作。C2仅文件读取与已知PID安全ps；不改fixed20、不把未知从分母剔除。
+
+
+## T564 20261016T182228Z
+[ESCALATE] T564 T1K接手最新材料索引已交，真实终审与生产放行权限不变。
+
+ops/c2/liq/t564-t1k-current-material-index-20261016T182228Z/MATERIAL-INDEX.json：T558唯一源e379510e/51，作者candidate路径、全核心pin、T556独审c0cd37c3原件与ART677b4e188801335d04df5135c7a972386677b84f齐；A请求ART283fc3104。用户已贴可贴终版7d241507(ART366b57cdb/一级审a78956749)按T1K消息登记，不再索贴。旧REQUEST中draft_r7 SHA79e4仅历史草稿，不能当现live授权，本索引补明最终来源、不改旧原件。
+T55166402仍在封包，原作者R2/v31两回环现已各rc0 ALLDONE、ARM包已有但总manifest/报告未最终齐，未冒独审或准部署。源冻结即派非作者，0生产启停。T555源run清单28c6792e根副本/commitc07909290，独审T562实际3593在途，固定20/原carry不变/目标14of20不降低。
+T1K做完整A与最终逐SHA终审，本线只补证据，不自行出终审、不催t2签发。
