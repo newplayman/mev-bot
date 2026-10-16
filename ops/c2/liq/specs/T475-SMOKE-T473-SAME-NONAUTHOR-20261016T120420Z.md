@@ -1,0 +1,14 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止删除/rm/unlink/rmtree/os.remove/os.replace/TemporaryDirectory/TempDir Drop/覆盖重建，产物只新建；临时目录用mkdtemp保留。禁止宽ps/cmdline/environ，禁真实key/生产锁/账本/RPC/SSH/feed/socket外连。新OUT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z
+你是同一非作者审者01a14428-863f-78d0-ae17-d25a66eea116，gpt-6-luna xhigh；作者不是你。按T1J12:03审新增候选，不沿用旧ACCEPT：
+CANDIDATE=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z
+manifest355ad250d4ec03ea5c3f7ec9c5e3c2727d31056e61b526b537bc72f0ba914fe5，411项；early9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd；native5739d37bded53051ad11e6c3c07bbcc65877c19869558abcccae48d3d136ede4。
+BASE=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z，manifestaf881/93。
+AUTH=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t468-smoke-finalgate-newscope-draft-20261016T112420Z/USER-AUTH-DRAFT.txt SHA20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4，用户亲贴strip765ec6af由一级确认11:31，窗口10/21 19:38:20Z，bootstrap10/17 00Z。
+只审/测试，不修作者源码；发现硬阻断照实REJECT，勿以用户已贴替代范围核对；下游一级审/生产追加/readonly等属于conditions，不因尚未过而整体PARTIAL。
+5项交付：
+1. 全411源/closure与完整diff相对af881，三原语r2_sender98ab、createca5f、rebuild8a1a、合约/runtime/全部wei帽不变；核完整授权范围与gas六条，列key_read口径、final cost只取实签transaction gas/maxFee并latestbasefee≤实签maxFee、gate在signer_factory前。真实RPC042 basefee20150000、cost9374976000000；+0.6%/+1%和超实签maxFee/费用帽负例，recorded42在socket全阻断下到合成key signer边界，0submit。禁止真实签名数据/测试key落盘。
+2. 单列NEW_RID_TERMINAL_VERDICT：授权要求'无final-sign-gate.json'、无submit-audit；现native:63要求signer_constructed/key_read_state=false、:66/73要求存在final_sign_gate三件、:78要求BLOCKED gate。实际旧live签名器先构造故key已读且没有final-sign-gate.json。审查必须对照事实和授权，不能制造旧gate或伪称key未读。新入口不得凭未来修复后的事实释放过去rid；8行a479、seq0..7原字节和旧seq5永久证据保留，新rid一次性、nextnonce319、累计70145101650000、仅持锁后同轮对账一致才追加。基线genericsettle/held已由T1J10:20裁不属新增缺陷，保留known limitation不重复扩大范围。
+3. 先scan所有交付diff禁删除/宽ps/外连；tests/test_t464_live_rpc42_replay.py:66仍TemporaryDirectory，作者报告承认覆盖失败日志。不要运行会自动删除的冻结测试；必要重跑在审者新保留副本中仅机械换mkdtemp并记录原/副本SHA与diff(作者原件不改)，所有网络socket进程内拦截；或明确BLOCKED，不冒称全套跑。记录测试确切名/命令/原stdout stderr exit，不抄旧结果为本轮结果。
+4. 生成原件review.json(verdict ACCEPT/REJECT、new_entrypoint单列、gas_review单列、三必查项逐项源码行与反例、downstream conditions)、SOURCE-PINS、diff、安全scan、测试日志/退出。不得改旧PARTIAL/REJECT。身份如实沿本session，PID来源由C2实际dispatch补，不借测试PID。新out唯一。
+5. 同时按候选main真实binding字典+update算法算出完整18键EXPECTED-BINDINGS-PRELIMINARY.json(0RPC)，411条数/trusted_root_file/sha与四材料字节来源写明。新gas source/review绑定若未定则标NOT_FINAL，不能复用旧gas审/旧双角色资格。独审REJECT仍可给正确静态key草算，但不伪称资格ACCEPT。
