@@ -478,3 +478,7 @@
 
 - T299 [IN-PROGRESS-FIX4-NEW-B-FIRST-REVIEW] 2026-10-16T02:37:31.674127+00:00 实际15458/retained99895/1200s双wake；档1/model=gemini-3.8-flash/effort=high/新bridge首轮，独立WT0e2fcae2c，120固定/两真consumer/20+30拒/历史3raw；不是旧T293第三轮，不派作者。
 - T300 [DONE-PARTIAL-READONLY-WIRING] 同时T298实422s，12路径raw事实接受/原部署manifest假SHA与旧fix4状态和自造阈值拒；root新路径纠正，不复跑会覆写旧producer，不启动生产/0RPC。
+
+- T301 [DONE-OFFLINE-BRIDGE-B-ACCEPTED] 2026-10-16T02:48:37.289135+00:00 T299首非作者high15458实际455.82s，固定120/120+root选五5/5、20UNKNOWN/30拒、3raw齐；5白名单+574/-5/t2 SHA不变。限定synthetic传输实函数，三t2残余及物理source审计未知保留；0RPC/key/生产。下一0e2 portable工程封装。
+
+- T302 [IN-PROGRESS-OFFLINE-FIX4-PORTABLE] 2026-10-16T02:50:34.970078+00:00 v3档1/model=gemini-3.8-flash/effort=high/作者工程第1次；实际26395/retained23181/1200s双wake；WT0e2，20源287原证30manifest重封，checker只版本元数据改+AST同。不是业务第三审；0RPC/key/生产。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t302-fix4-portable-48dmqa5g。
