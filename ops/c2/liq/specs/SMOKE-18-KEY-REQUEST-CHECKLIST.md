@@ -12,3 +12,6 @@
 一级level1返回后，除了书面ACCEPT/验证器输出，生产Qualification还要该角色机器可读review.json（18键/独立UUID/真实进程身份）、dispatch/output及真实commit溯源；若缺则报一级补角色原件，不从测试PID或其他角色借身份、不伪造一级review。
 
 修正请求只写新文件，原已审请求保留。资格装配在冻结ProductionQualification上离线验证，未齐仍BLOCKED；生产追加/readonly/key仅stat/最终终审顺序依用户原文与一级专项条件，C2不向t2下执行指令。
+
+## T496 装配依赖补项（2026-10-16T14:40Z裁）
+readonly包必须携cross-sender source_files每份原件并逐项核存在/SHA；本轮create-closeout-archive.json=bc60e8e4为必备输入。只读校验器 `ops/c2/liq/bin/check-readonly-input-dependencies.py`；完整清单见SMOKE-READONLY-INPUTS-ASSEMBLY-CHECKLIST.md。不得把源清单有声明等同文件已部署。

@@ -1,0 +1,48 @@
+{
+  "schema": "rh-readonly-cross-source-required-inputs/v1",
+  "cross_sender_ledger_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+  "source_files": [
+    {
+      "path": "inputs/create-closeout-archive.json",
+      "sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+      "size_bytes": 1581,
+      "source_original": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/create-closeout-archive.json",
+      "deployment_target": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z/inputs/create-closeout-archive.json"
+    }
+  ],
+  "validation_helper": "ops/c2/liq/bin/check-readonly-input-dependencies.py",
+  "validation_helper_sha256": "6a84d453397cdb2046116b5d1e6fa6a91d4aa616d4305c40ec94d6fd7d8f473c",
+  "validation_tests": [
+    {
+      "name": "missing-source",
+      "expected_rc": 2,
+      "actual_rc": 2,
+      "stdout_sha256": "4b2c732b5c30b0e9a781b882f9efe7a0a9578d8dc05f856f9d8d2846690df8cf",
+      "result": {
+        "status": "BLOCKED",
+        "reason": "CROSS_SOURCE_MISSING_OR_UNSAFE:create-closeout-archive.json"
+      }
+    },
+    {
+      "name": "complete-source",
+      "expected_rc": 0,
+      "actual_rc": 0,
+      "stdout_sha256": "99df3b77f582bb62a80aba4738b0e051b437d28cffa716f2aad014af09315119",
+      "result": {
+        "source_count": 1,
+        "sources": [
+          {
+            "path": "create-closeout-archive.json",
+            "sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+            "size_bytes": 1581
+          }
+        ],
+        "status": "PASS"
+      }
+    }
+  ],
+  "frozen_candidate_code_modified": false,
+  "money_code_modified": false,
+  "live_argv_unchanged": true,
+  "production_copy_by_c2": false
+}
