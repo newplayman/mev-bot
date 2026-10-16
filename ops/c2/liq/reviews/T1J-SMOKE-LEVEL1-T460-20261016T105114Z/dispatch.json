@@ -1,0 +1,19 @@
+{
+ "schema": "rh-t1-level1-dispatch/v1",
+ "label": "RH-SMOKE-LEVEL1-REVIEW-T460",
+ "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+ "reviewer_uuid": "67dbd492-8304-42be-a0a9-613acd43382b",
+ "executor_pid": 81804,
+ "executor_output_path": "level1-verify.json",
+ "executor_output_sha256": "9db4a0fa3806ba475e6498ff3510b451a0f42ca76478546fd6a799839e5f7fb4",
+ "request_package": "ops/c2/liq/rh-smoke-t458-t1-terminal-review-request-20261016T104949Z",
+ "request_package_sha256": {
+  "EXPECTED-BINDINGS.json": "dd48155c277a916abd0f33e0561fe68295d9babe57261171fe2582551097b753",
+  "INDEPENDENT-COMMITTED.json": "485ec1b9a4033aa3301db388b7bbdb04f578f7ceeb9517ab6e1969dfeb204053",
+  "REQUEST.md": "a7d8b9d11290a2d3a83e5b50c4e01d0c7733b2ac8ac3208fff819a078cfd06a8",
+  "APPEND-RECONCILIATION-PLAN.md": "9613b8e1f042cb99d79034f51f9653fed5f9e98dc071910552bd54469b7f619e"
+ },
+ "request_copy_note": "request-copy/EXPECTED-BINDINGS.json adds only independent_review_sha256=072c6de9 taken from committed INDEPENDENT-COMMITTED.json (bytes of review_path verified equal)",
+ "requested_by": "c2-liq T460/T461",
+ "verifier": "ops/c2/bin/t1_level1_smoke_verify.py sha256=add6b25d5aec9b6241c05837dc0e93e2f4646b0a39a00cd312215758b630b586 (read-only, no network, no key; entries from request: 93)"
+}
