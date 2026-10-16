@@ -1297,3 +1297,15 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
 - 账本 11 行，SHA b1a09072…：seq9 reserve rh-smoke-0eb094be…（9587448000000），seq10 settle（actual_fee 665544816000，reverted true）；链上 nonce latest = pending = 320；余额 1798090000727195 → 1797424455911195，差 = 实费逐 wei 相等。
 - 意义：我方合约 + Python 发送路径 + 官方提交 + 回执收尾 + 账本结算全链路首次在主网走通。CLI rc=2 属已知语义（main 只对 READY_FOR_REVIEW 返回 0）。
 - 下一步（§5）：v3.1d 6 h 首报（约 16:00Z）→ POSTHOC 扩样本 ≥70% → 最小 sender R3（接 calldata 桥 + pin native 62241a8a 或之后）A 审 + 实盘 readonly → c2 起草小额批量授权 → T1J 逐 SHA 审 → 用户本人贴。
+
+## 2026-10-16T15:17Z T1J 裁 T504：最小 sender 的 N+8 vs N+1 冲突 → 方案 (c)「桥精确重建 + 仅替换 max_block_number」
+
+- 不放宽到 N+8：RH 约 110 ms/块，N+8 ≈ 0.9 s 后才上链的套利多已失效，minProfit 守护会让它回滚，白烧 gas。
+- 不改 v3.1d 影子：冻结清单内，重启会作废 6 h 统计。
+- **方案 (c)**：
+  1. frozen_bridge 先按影子原样重建 N+8 版 calldata，sha256 必须逐字 = journal calldata_sha256（BOUND 不变）；
+  2. sender 在签名前**只**把 max_block_number 替换为「当前观测 head N_obs + 1」；同一块内重复派发不得放宽。deadline 若与块号联动，同法收紧，只许变小、不许放大；
+  3. 断言 decode(新) 与 decode(BOUND) 除 max_block_number（和可能的 deadline）外逐字段相等：legs、pools、amounts、**minProfit 不得下调**、quote token、selector 全同；
+  4. 测试：对已 BOUND 的 2 条真实记录做替换后再 decode 比对；负例：替换 minProfit 或腿、或 max_block 放大，都拒绝；
+  5. 这一替换变换须进非作者独审，一级完整 A 审在含此变换的最终源上**只做一次**。
+- 已知 NOT_READY 照旧：当日 proof 须覆盖真实 nonce 320（T505 只读核兼容性）；真实 N+1 新候选；6 h 首报；POSTHOC ≥70%。用户批量原文草稿在前置齐之前不交。
