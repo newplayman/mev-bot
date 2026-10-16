@@ -2186,3 +2186,7 @@ UTC 2026-10-16T15:15:20.279069+00:00。agy2 gemini-3.8-flash/native effort high�
 
 ## T509 2026-10-16T15:27:25.455073+00:00
 [ESCALATE] 汇总验收：51产物同/12RPC id同/两根抽测0；T499三新缺minOut→T507，T503税即BOUND假coverage→T508，T505只计划无ROOT→T510；R4 T506合并两裁。原件ops/c2/liq/t509-t499-t503-intake-20261016T152700Z。当前4模型在途上限4，无生产动作，草稿NOT_READY。
+
+
+## T511 2026-10-16T15:33:12.678055+00:00
+[ESCALATE] T507 actual40459仅8873B计划/ROOT不存在/0真实重放tests，原件保全不收；连T499三新未重放为同任务两次不达标，按v3升gpt-6-luna/xhigh档2第1次actual48137。controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t511-posthoc-replay-luna-xhigh1-20261016T153241Z`；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t511-20261016T153241Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T511-POSTHOC-REAL-EXECUTION-LUNA1-20261016T153241Z.md` SHA44f1f3b25137be86a4a70e7da1bc4c873ca2bf1595a7199d6fab227f775e88e9。检查/退出守护齐；0生产动作，6h正式含UNKNOWN人口与>=70%口径不变。

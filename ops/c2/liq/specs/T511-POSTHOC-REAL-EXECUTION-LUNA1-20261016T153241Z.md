@@ -1,0 +1,15 @@
+禁止rm/unlink/shutil.rmtree/os.remove/os.replace/TemporaryDirectory/TempDir自动清理/覆盖重建。新唯一路径、xb/O_EXCL、mkdtemp保留。禁止宽ps/cmdline/environ/secret搜索；不读取真实key、不签名发送、不取生产锁、不写生产账本、不新feed、不改生产服务或节点~/rh。Mac仅外置盘，AMD仅/data2 nice10/≤4GiB；源产物全部保留，socket拦截外连。
+# T507 T499同任务唯一agy2 high R2：必须历史报价重放再精确BOUND
+ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t511-20261016T153241Z；controller=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t511-posthoc-replay-luna-xhigh1-20261016T153241Z。gemini-3.8-flash effort high档1第2次。T499有工具与12真实RPC但只验证2旧样本、3新样本MISSING_STATE，未交5真样本，不是0交付。不能仅计划或再次停在minOut缺口。修订工具准备+确定性前5真实验证，现在不等待6h；正式6h全人口批次后续由C2启动。0生产动作。
+1. T499原件=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t499-posthoc-expand-20261016T145619Z/evidence-t499-20261016T145619Z，全部保留。原bridge.py d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9不变。参考T459已走通同冻结x86历史报价重放工具与原源：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t455-frozen-history-calldata-replay-20261016T103325Z/evidence-t459-20261016T104428Z。其collector fs::write/重复seq违规不准复用，只取冻结算法/既有raw，重写仅新目录O_EXCL+全局单调账raw。x86包e0c3ac32来自AMD/data2/liq-g2-stagec-v31-universe-20261016T0324Z，不下载不编生产机，缺准确路径先rg已知交件。
+2. T1J10:30/11:28：每条在N末态(不是N-1)，从自家家庭归档节点按原冻结报价算法历史重放，产完整minOut/legs/final calldata；SHA与bytes逐字=journal才BOUND，否则保留UNKNOWN/HASH_MISMATCH并给明确诊断，不猜minOut。先89990566/89991226旧正对照+90004976/90007721/90013714三新真实，输出5实际attempt及逐项raw/方法/块/id/SHA。如算法重放无法确定则证明原因并交可执行缺项，别把任务宣完成。可在AMD/data2 nice10<=4GiB跑离线工具，禁止实盘机诊断重活。
+3. BOUND后cd0仅minProfit改1，变更范围严格证明，from=owner/value0/tag=N，对真实0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE eth_call+eth_simulateV1，runtime adc63869/14231B。success/revert/event/gas/实际basefee费/保守gasLimit*3basefee上界/margin/净额分别列。不把成功模拟当实盘收益，负/UNKNOWN不填0。N+8原BOUND不改，sender独立收紧不是本工具变造字节。
+4. 6h人口从T503严截止工具正式冻结后读取，不用当前99当正式数。当前源仅预跑快照，去重需block_hash+calldata_sha及事件身份，坏行/未知不能删分母，不满足完整字段必须UNKNOWN。去重和统计必须给输入source SHA/长度/时间窗；最终>=70%不能用2/2或5条自选分母。写出可运行全人口批次命令，新OUT/续采账只追加，不自动跑无限全量。
+5. 自家节点<=3rps，本单<=2000逻辑/256MiB/单16MiB，健康sync非false/落后>30s暂停60s，两次连续正常恢复，15min异常结束；所有尝试含失败记账，读取上限不可参数绕过，重启seq/字节/次数carry且新raw名不可覆盖。socket白名单只准自家RPC/必要已审SSH，0官方RPC/feed/send；密钥仅路径引用。原10安全测试+新增重放实际/同高异hash/坏行分母/预算carry/健康暂停/已有路径拒/源码或最终SHA篡改反例，保存真实stdout/rc/manifest。复杂计算和测试你执行，C2只抽查。
+
+
+# 本轮权威纠偏：T511 同任务升codex luna xhigh第1次
+T499交安全工具+仅2旧实证，3新未跑历史报价；T507仅8873B计划请审阅，ROOT不存在，未执行。两次不达标按v3升gpt-6-luna xhigh，新会话第1次。此前文字“agy2 high R2”是历史任务规范，模型以本段为准。当前已授权实现/测试/真实只读采样，不要再请求确认。请立即实际创建ROOT与脚本/执行日志。
+先读T459实际源码/已有成功N末态字节匹配的命令及输出，定位冻结x86 replay原路径；尽量调用现成二进制或已缓存源码，非必要不重新编译庞大工程。采N末态全量所需槽与原冻结布局/fee/tax/金额参数，逐字段同算法而非猜10bps；如果缺字段必须以实际运行输出证明，不能凭文档假设。桥本身维持d856，重放填出的原calldata必须精确匹配journal，不能随意对齐minOut。
+先两旧+三新做真attempt，随后准备全人口后台batch命令；正式6h窗口09:59:07.235804至15:59:07.235804，source将由T508冻结。禁止把T503税名单106/106假coverage作BOUND，真实覆盖依POSTHOC结果和冻结人口计算。不能等待模型到6h截止，工具交件后退出，让C2按实际截止人口续批。
+所有请求记录方法/params/id/SHA/尝试次数，原文件不覆写；已审源料只读。任何编译仅AMD/data2 nice10/-j2/<=4GiB，不在生产机或节点机编译/写工具。SSH只用既有非secret路径引用，禁宽ps/cmdline。0官方feed/RPC/key/生产锁/账本写/签发。若先拿到3新精确BOUND即出里程碑原件，不编造全量完成。

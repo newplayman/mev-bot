@@ -1,0 +1,111 @@
+# 实施方案与任务清单：T507 历史报价重放再精确 BOUND (R2)
+
+根据业务规范与第一性原理，我们在着手任何编码与执行前，完成前期调研并厘清所有技术细节。本方案严格恪守 KISS 原则、事实为本准则以及系统安全红线。
+
+---
+
+## 一、 前期调研与核心事实确认
+
+1. **环境与节点连通性**：
+   - 本机家庭归档只读节点 `http://127.0.0.1:8547` 连通正常，`eth_chainId` 为 `4663`（十六进制 `0x1237`），`eth_syncing` 为 `false`，Head 块高已到 `0x560197a`，Head Age 仅 1 秒，完全健康。
+   - AMD 离线节点 `d3-111-claude`（192.168.3.111）经 SSH 正常通信，`/data2/liq-g2-stagec-v31-universe-20261016T0324Z/deliver/g2-live-shadow-pkg-x86-replay-v31d-20261016T0945Z/SHA256SUMS` 的哈希确认严格为 `e0c3ac32366c35dc871096fe1bbe1816014b7ccb9ae34f4ce40fd3513fc33c09`，与规格完全吻合。
+   
+2. **5 个验证目标与池子状态**：
+   - 提取了 5 个样本（2 旧正对照：`89990566`, `89991226`；3 新真实：`90004976`, `90007721`, `90013714`）的完整元数据（包含 block_hash、legs、amount_in、calldata_sha256、calldata_bytes 等）。
+   - 经核对，5 个目标涉及的全部 13 个 DEX 池子（V2/V3）在已冻结的 `universe.json` 中的 `supported_pools` 列表中**100% 存在且完全受支持**。
+   - T499 此前由于未进行链上状态回放计算中间 `min_out_wei`，直接将 3 个新样本标记为 `MISSING_STATE`；本次 T507 将彻底解决该缺口。
+
+3. **T459 违规修正点**：
+   - T459 存在 `std::fs::write`（非独占创建）、batch 子请求 seq 重复（`"id": i + 1` 破坏全局单调审计）、重启无 carry 累加等违规。
+   - 本次重写的 Collector 与 Replay 包装器将严格采用 `O_EXCL`（创建新文件若存在直接报错）、全局单调自增 `seq`、支持从既有 `accounting.jsonl` 中读取断点状态做 carry 累加、并内置严格的健康守卫与限速。
+
+4. **6h 人口与交付口径**：
+   - T503 严截止工具目标时间为 `15:59:30 UTC`（当前距截止尚有约 25 分钟）。本次按指令明确执行“修订工具准备 + 确定性前 5 样本真实验证，不等待 6h”，全人口批次命令输出为幂等、追加式脚本，由 C2 在正式截止后启动。
+
+---
+
+## 二、 方案设计与技术路线
+
+```mermaid
+flowchart TD
+    A["5条真实样本元数据\n(2旧对照 + 3新真实)"] --> B["AMD /data2 隔离工作区\n(nice 10 / <=4GiB)"]
+    B --> C["Rust历史重放包装器\n(O_EXCL + 全局单调seq + 节点限速<=3rps)"]
+    C --> D["N末态(block_hash锚定)\nRpcStateSource批量读取slots"]
+    D --> E["调用冻结算法quote_multi_leg_with_mode\n逐腿产出minOut(扣10bps)"]
+    E --> F["g2_calldata::encode_exec_arb_n\n编码产出完整calldata"]
+    F --> G{"calldata与SHA256\n逐字逐字节比对"}
+    G -- "100% Match" --> H["判定为 BOUND\n输出逐腿minOut与Proof"]
+    G -- "Mismatch" --> I["判定为 HASH_MISMATCH/UNKNOWN\n保留诊断日志，绝不猜minOut"]
+    H --> J["Mac本地桥接与cd0验证\n(bridge.py保持d8566d32不变)"]
+    J --> K["cd0仅minProfit改1变更范围证明"]
+    K --> L["真实合约eth_call + eth_simulateV1\n列出gas/basefee/利润/上界"]
+    L --> M["输出交付物、全人口批次命令\n与17项安全及边界测试"]
+```
+
+### 1. AMD 离线历史报价重放工具 (`replay_wrapper`)
+- **工作区路径**：在 AMD `/data2` 创建独立唯一目录 `/data2/liq-history-replay-t507-20261016T152311Z/`。
+- **依赖与输入**：
+  - 依赖已冻结源码路径：`/data2/liq-g2-stagec-v31-universe-20261016T0324Z/src-copy/worktree/rh_...`。
+  - 配置文件：`universe.json`, `layouts.json`, `v2_fee_table.toml`, `evidence.jsonl`。
+- **审计与安全要求**：
+  - 采用独占模式 `create_new(true)`（即 `O_EXCL`）写 raw 请求与响应，绝不覆盖已有文件。
+  - 全局单调 `seq`：单次或 batch 请求均使用全局原子单调自增 ID；支持读取既有账本进行 carry 累加。
+  - 限速：请求间强制 sleep 350ms（<= 2.85 rps < 3 rps）；单响应限制 16MiB，总交互限制 256MiB，逻辑 RPC 限制 2000 次。
+  - 健康护栏：检查 ChainId=4663、Syncing=false、Head Age <= 30s。若落后 >30s 暂停 60s，连续两次正常恢复，15min 异常退出。
+- **重放算法核心**：
+  - 以样本对应的块 N `block_hash` 为锚（EIP-1898 规范），读取池子在 N 末状态的最新存储槽。
+  - 调用 `uv::refresh` 和 `us.apply` 刷新状态。
+  - 逐腿调用 `rh_discovery::quote_multi_leg_with_mode` 计算前序与终腿 `out_val`，并扣除 10bps 生成精确 `min_out`。
+  - 通过 `g2_calldata::encode_exec_arb_n` 编码生成 final calldata，逐字核对 bytes 与 SHA256。
+
+### 2. Mac 端结果聚合、桥接与 cd0 执行验证
+- **工作区路径**：在 Mac 外置盘创建全新唯一目录 `ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t507-posthoc-frozen-replay-r2-20261016T152311Z/evidence-t507-20261016T152311Z`。
+- **保留原桥接程序**：原 [bridge.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t499-posthoc-expand-20261016T145619Z/evidence-t499-20261016T145619Z/bridge.py)（SHA256: `d8566d32...`）保持完全不变。将重放产出的完整中间 `min_out_wei` 回填后调用 `bridge.build()`，验证其是否能 100% 匹配。
+- **cd0 构建与证明**：
+  - 仅将 calldata 中的 `minProfit` 字段修改为 `1`。
+  - 严格通过 diff 证明修改范围仅限 `minProfit` 对应的 32 字节。
+  - 对真实部署合约 `0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE`（runtime SHA256: `adc63869...`，14231 字节）执行 `eth_call` 与 `eth_simulateV1`。
+  - 参数：`from = 0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a`（owner），`value = 0`，`tag = block`（N 末态）。
+  - 分项列出：`success`、`revert`、`event`、`gas_used`、实际 basefee 费、保守 gasLimit*3basefee 上界、margin、净额。明确声明模拟非实盘，负/UNKNOWN 不填 0。
+
+### 3. 全人口批次命令与测试套件
+- 编写从 T503 正式冻结源读取的全人口批次脚本，规则包含：去重采用 `block_hash + calldata_sha + event_id`；坏行与缺失字段必须计入分母作为 `UNKNOWN`；输出和续采账只追加（append-only）。
+- 执行测试套件：覆盖原 10 项安全护栏测试 + 新增 7 项专项测试（重放实际比对、同高异 hash 隔离、坏行分母守恒、预算 carry、健康暂停、已有路径拒绝、源码/SHA 篡改反例），保存真实 stdout/rc/manifest。
+
+---
+
+## 三、 分步任务清单 (Task List)
+
+1. **任务一：AMD 重放工具准备与环境配置**
+   - 在 AMD `/data2` 下通过独占方式创建全新目录 `/data2/liq-history-replay-t507-20261016T152311Z/`。
+   - 配置 Cargo.toml，指向已冻结库路径；编写修正后的 `src/main.rs`，修复 T459 中的违规（实现 `O_EXCL` 独占写入、全局单调 ID、重启 carry、健康暂停）。
+   - 编译重放工具（nice 10 / ≤4GiB 限制）。
+
+2. **任务二：执行 5 样本历史报价重放**
+   - 运行 AMD 离线重放工具，针对 89990566、89991226、90004976、90007721、90013714 在 N 末状态执行历史重放。
+   - 检查逐腿 `min_out_wei` 产出，比对 calldata bytes 与 SHA256。
+   - 输出逐项 raw 日志、全局单调 `accounting.jsonl` 及 `replay_summary.json`。
+
+3. **任务三：Mac 结果同步与原 bridge.py 校验**
+   - 在 Mac 外置盘创建 ROOT 目录。
+   - 将 AMD 重放产物同步至 Mac 端。
+   - 使用原未经篡改的 `bridge.py`（SHA256: `d8566d32...`）注入重放生成的 `min_out_wei`，验证构建结果。
+
+4. **任务四：cd0 构建与链上模拟 (eth_call / eth_simulateV1)**
+   - 生成仅修改 `minProfit=1` 的 `cd0`，给出逐字节严格差异证明。
+   - 通过本地只读 RPC 对合约 `0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE` 执行 `eth_call` 与 `eth_simulateV1`。
+   - 记录执行成功/失败状态、gas、实际 basefee、保守上界、毛利及净额。
+
+5. **任务五：可运行全人口批次脚本编写**
+   - 编写对接 T503 严截止源的可执行批次脚本，实现严格去重、分母守恒、坏行判定及 append-only 续采。
+
+6. **任务六：安全与专项测试套件执行**
+   - 运行 10 项原有安全测试 + 7 项新增测试（含 O_EXCL、carry、健康暂停、同高异 hash、坏行保留、SHA 篡改反例）。
+   - 收集真实日志与退出码。
+
+7. **任务七：生成最终报告与交付清单**
+   - 汇总生成 REPORT.md、MANIFEST.json、SHA256SUMS.all 等全套交付物。
+
+---
+
+请审阅上述实施方案与任务清单。若确认无误，我将立即进入任务一，开始在 AMD 离线环境搭建并编译重放工具。

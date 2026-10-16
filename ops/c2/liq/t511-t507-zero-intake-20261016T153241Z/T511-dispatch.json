@@ -1,0 +1,17 @@
+{
+  "task": "T511",
+  "business_task": "T499 T507 two unsuccessful agy outputs frozen N-end POSTHOC replay real implementation",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t511-20261016T153241Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t511-posthoc-replay-luna-xhigh1-20261016T153241Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T511-POSTHOC-REAL-EXECUTION-LUNA1-20261016T153241Z.md",
+  "spec_sha256": "44f1f3b25137be86a4a70e7da1bc4c873ca2bf1595a7199d6fab227f775e88e9",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t511-posthoc-replay-luna-xhigh1-20261016T153241Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 48137,
+  "start_utc": "2026-10-16T15:32:44.018485+00:00"
+}

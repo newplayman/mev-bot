@@ -1,0 +1,18 @@
+{
+  "task": "T507",
+  "business_task": "T499 frozen N-end quote replay missing minOut unique same-tier R2",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t507-posthoc-frozen-replay-r2-20261016T152311Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t507-posthoc-frozen-replay-r2-20261016T152311Z/evidence-t507-20261016T152311Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t507-posthoc-frozen-replay-r2-20261016T152311Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T507-POSTHOC-FROZEN-NEND-REPLAY-R2-20261016T152311Z.md",
+  "spec_sha256": "31fd373d2c6276116daa483c56ebee65c713144cfc5d31fac5c3add124bb8b3a",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t507-posthoc-frozen-replay-r2-20261016T152311Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 40459,
+  "start_utc": "2026-10-16T15:23:14.918874+00:00"
+}

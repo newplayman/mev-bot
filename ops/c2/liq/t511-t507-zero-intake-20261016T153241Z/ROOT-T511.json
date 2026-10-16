@@ -1,0 +1,13 @@
+{
+  "observed_utc": "2026-10-16T15:33:12.678055+00:00",
+  "T507_actual_pid": 40459,
+  "T507_exit_code": "UNKNOWN",
+  "log_bytes": 8873,
+  "log_sha256": "34259a5d82a7d9ce45cb5856ce666f0b0ac67b8e8cb6531e3f9eed1044ebed71",
+  "requested_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t507-posthoc-frozen-replay-r2-20261016T152311Z/evidence-t507-20261016T152311Z",
+  "root_exists": false,
+  "verdict": "REJECT_NO_DELIVERABLES_PLAN_ONLY",
+  "prior_T499": "real tool/raw component accepted, three new historical quote replays missing; not zero-delivery",
+  "ladder": "two agy outputs below same-task requirements -> gpt-6-luna xhigh attempt1",
+  "next_actual_pid": 48137
+}
