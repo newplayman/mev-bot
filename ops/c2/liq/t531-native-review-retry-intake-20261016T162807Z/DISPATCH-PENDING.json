@@ -1,0 +1,15 @@
+{
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t531-t524-native-review-retry-20261016T162807Z",
+  "supervisor_pid": 7265,
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T531-T524-NATIVE-REVIEW-RETRY-20261016T162807Z.md",
+  "spec_sha256": "a68e049bab43939906010de05e308236e0b8557161a3a5831482b20c532e930d",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t531-20261016T162807Z",
+  "original_execution": {
+    "pid": 94311,
+    "returncode": "UNKNOWN",
+    "end_utc": "2026-10-16T16:22:06.274147+00:00",
+    "log_bytes": 56,
+    "exit_observed": true
+  },
+  "original_log_sha256": "5b84e465bbe2b368fb44238a39c4a99f6df0d45e9c4d29b9c65bc8450ec98766"
+}

@@ -1,0 +1,11 @@
+禁止rm/unlink/rmtree/os.remove/os.replace/TemporaryDirectory/TempDir自动清理/覆盖重建。新唯一ROOT/x/O_EXCL/mkdtemp保留；旧raw/账/游标只读或追加。禁止宽ps/cmdline/environ/pgrep/secret搜索；禁止三级再次委派任何模型/修改agy入口/跳权限。0真实key/签发/生产钱包锁/生产账本写/新feed/生产服务启停/节点~/rh；不在实盘机或节点机编译。Mac仅外置盘，AMD仅/data2 nice10/-j2/≤4GiB，凭据只引用路径，不读内容。
+# T518 frozen native loader delta nonauthor high review
+ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t531-20261016T162807Z；controller=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t531-t524-native-review-retry-20261016T162807Z
+agy2 gemini-3.8-flash effort high，新非作者，只审不改码，0网络(127假服务除外)。已获独审授权，必须实际review/tests而非计划请确认。一级完整A审在最终源一次做，本单不越权放行。
+基线T514真实独审review463c850c/12项全SHA同/48回归+10独立反例真实0，仅旧T506 c1f1变换与回滚组件收，schemafinding已由T518修。原件=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t514-real-execution-20261016T155342Z/evidence-t514-20261016T155342Z。
+新候选=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z/candidate-r4-native-authority-t518-20261016T155753Z-v3；source0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e/48；外OUT072a4b436a5c29ebf0b38f0e5e5a826f2515eacfd43ca24561401fe79056449e/214。根214/48全同、真账本映射/永久证据缺失拒两根tests0，原56回归0。
+1. 核全部T506→T518 diff与调用顺序，native62241/bridge d856/r2等冻结不变。资金状态必须唯一nw.NativeWeiLedger._load，不得平行重算native事件；nonce/日费/累计/pending/unknown/stop/revert映射与冻结结果严格同。仅事件身份/去重可以读native原行，extension只arb不漏算或双算。
+2. 用真实11行b1a与6永久artifact副本，离线映射明确只测试，状态next320/累计70810646466000/10-16日费与回滚665544816000/连续1/unknownfalse/pending0；缺证据与篡改仍拒。生产路径不在Mac不能用映射冒实盘READY。attempt-history来源/先后核绑定不偷默认0。stopped=False是否因冻结_load必先拒STOP/熔断，真实负例核到；并发账本变化/缺proof继续拒。
+3. 在审者新OUT复制候选原字节独立跑56+新增STOP/UNKNOWN/并发/缺字段/扩展不重算反例，旧ROOT不写。原bridge两真实maxBlock变换与回滚10/daycap语义继承不倒退。
+4. 最终review.json真实PID/派单SHA/源SHA/作者UUID01a14430-dcf5-75a1-83bc-ce2dc26a0623/逐项结论、原stdout/rc/egress/禁删扫描与manifest。只在组件范围内ACCEPT/REJECT，proof17/POSTHOC最近20>=14/实时通道/一级A审/readonly/用户授权列conditions，不把条件未过当组件错误，也不越权通过它们。
+本单是同一审查唯一同档第2次：T524 actual94311自然退出，worker.log仅56B warning无输出、OUT不存在；未完成，不是审批拒绝。请直接实际完成审查与测试并写review.json/原stdout/manifest；不得以计划或请确认代交付。不得启动额外模型。
