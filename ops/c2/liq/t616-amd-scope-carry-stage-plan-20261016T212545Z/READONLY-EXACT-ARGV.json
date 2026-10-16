@@ -1,0 +1,28 @@
+{
+  "schema": "T616-readonly-request/v1",
+  "state": "PLAN_ONLY_AWAIT_T1K",
+  "host": "d3-111-claude",
+  "argv": [
+    "ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "d3-111-claude",
+    "/usr/bin/python3 -B -"
+  ],
+  "stdin_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t616-amd-scope-carry-stage-plan-20261016T212545Z/scripts/read_existing_scope_only.py",
+  "stdin_sha256": "4d771f7d8880e18ebd328b32327c0ed461088e2743b9a58b9d522929a34cbfa2",
+  "stdin_is_exact_script": true,
+  "rpc_count": 0,
+  "executed": false,
+  "no_bootstrap_stage_run_authority": true,
+  "reads": "known historical pid1985455; only four literal research paths; existing research LOCK_SH/NB/O_RDONLY; no O_CREAT/no writes",
+  "limitations": [
+    "known PID absence does not prove unknown writers absent",
+    "missing lock/carry/proof must not be treated as empty or initialized",
+    "snapshot is not complete hash-chain verification or execution approval",
+    "do not execute invalid stage draft or any previous stage argv"
+  ]
+}

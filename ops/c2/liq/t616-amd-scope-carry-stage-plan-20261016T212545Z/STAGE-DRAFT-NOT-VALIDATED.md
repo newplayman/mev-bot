@@ -1,0 +1,1 @@
+[BLOCKED] 本地AST检查发现stage草案占位符替换误伤诊断字符串，语法不通过；从未执行SSH/stage。原草案与失败定位保留。T1K现裁仅交0RPC文件/进程只读核验命令，stage/bootstrap/run均未获准；此draft与旧EXACT-ARGV-PROPOSAL不得用于执行。当前唯一交审命令为READONLY-EXACT-ARGV.json/相应已过AST的只读脚本，仍只准备。

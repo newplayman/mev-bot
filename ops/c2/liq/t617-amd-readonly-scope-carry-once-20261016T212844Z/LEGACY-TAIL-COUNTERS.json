@@ -1,0 +1,17 @@
+{
+  "legacy_accounting_sha256": "531942dcb1663a501eb3b742da52712892a658a7bb856382ea07ae932f71af57",
+  "last_row_counter_fields_from_matching_local_frozen_file": {
+    "cumulative_bytes": 3571161,
+    "cumulative_rpc": 6282,
+    "method": "eth_call",
+    "seq": 5659
+  },
+  "remote_tail_only_last2048_incomplete_row_not_standalone_JSON": true,
+  "legacy_expected": {
+    "logical": 6282,
+    "raw_seq": 5659,
+    "payload_bytes": 3571161
+  },
+  "shared_current_carry": "MISSING_NOT_INITIALIZED",
+  "latest_global_scope_proven": false
+}

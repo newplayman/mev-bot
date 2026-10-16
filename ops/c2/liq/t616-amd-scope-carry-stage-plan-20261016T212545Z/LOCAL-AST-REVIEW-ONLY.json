@@ -1,0 +1,19 @@
+{
+  "checks": [
+    {
+      "path": "ops/c2/liq/t616-amd-scope-carry-stage-plan-20261016T212545Z/scripts/read_existing_scope_only.py",
+      "sha256": "4d771f7d8880e18ebd328b32327c0ed461088e2743b9a58b9d522929a34cbfa2",
+      "ast": "PASS",
+      "executed": false
+    },
+    {
+      "path": "ops/c2/liq/t616-amd-scope-carry-stage-plan-20261016T212545Z/scripts/stage_exclusive_only.py",
+      "sha256": "81c81510c2c4b77ba7f1ec6c2e624e5df5e5781ae9deb57ef60208961d4ba367",
+      "ast": "FAIL",
+      "error": "invalid syntax. Perhaps you forgot a comma? (<unknown>, line 6)",
+      "executed": false
+    }
+  ],
+  "remote_commands_executed": false,
+  "draft_stage_not_ready": true
+}

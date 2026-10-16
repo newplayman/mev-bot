@@ -2933,3 +2933,15 @@ T611 actual27803已核21:09:58.971843Z，27802仅supervisor。T1K21:08旧影子/
 | T612 | 运行事实登记/首审收物，非放行 | root取证；T607同nonauthor luna/xhigh actual28371 | 20261016T211209Z | ops/c2/liq/t612-shadow-running-and-first-audit-intake-20261016T211209Z；新3520299由T2原批准切换；C1与10min待；T598原REJECT保留+补核在途，0本级启停/RPC |
 
 | T613 | 角色分级排队+同审者串行兜底，未冒已消费 | luna/xhigh同UUID，guard30472非模型 | 20261016T211355Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t613-same-reviewer-classification-guard-20261016T211355Z；不自动genesis、不假称物理擦除，T601/真实税仍阻断，0源码/RPC |
+
+| T615 | C1实际原件收齐，非资金放行 | root按T1K归档指令小件核SHA | 20261016T212158Z | ops/c2/liq/t615-g31e-c1-real-event-first10-intake-20261016T212158Z；C1字节PASS原件两行SHA同；首10minOLS0.7437/800锁存/监护继续；0本级生产动作 |
+
+| T614 | 最终采集器独审实际派发，未获执行 | 新nonauthor codex luna/high，supervisor35866非模型 | 20261016T212249Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t614-t611-collector-final-nonauthor-20261016T212249Z；最终bdd6316c/manifest3e65c66b；chain4663+两真硬帽必核，0RPC |
+
+| T616 | 文件只读/精确stage方案备齐，未执行 | root按T1K明确准备任务拟argv | 20261016T212545Z | ops/c2/liq/t616-amd-scope-carry-stage-plan-20261016T212545Z；29件/71680B/tara962eaf3；0SSH/RPC/远程暂存，缺carry不空置不初始化 |
+
+T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过，原会话部分原件保留。T615 C1通道+首10min本级PASS；T616仅只读核验argv交审，stage草案AST失败保留/不交执行，未SSH/RPC。
+
+| T618 | 同作者EOF唯一修复派发，仅离线 | gpt-6-luna/high同UUID，supervisor40460非模型 | 20261016T213020Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t618-t611-declared-eof-same-author-20261016T213020Z；declared62/实际45不得假完整，attempt仍记，不派新独审/不采集 |
+
+| T617 | 一次只读完成，shared三件缺失/不准run | root按T1K逐SHA明确批准仅一次SSH | 2026-10-16T21:28:44Z | ops/c2/liq/t617-amd-readonly-scope-carry-once-20261016T212844Z；legacy531942dc/carry6282同，无sharedlock/carry/proof，0RPC/写 |

@@ -1,0 +1,11 @@
+{
+  "observed_utc": "2026-10-16T21:27:39.718719+00:00",
+  "pid": 35867,
+  "ps_rc": 1,
+  "stdout": "",
+  "status": "INTERRUPTED_DUPLICATE",
+  "accepted": false,
+  "only_model_sigint": 35867,
+  "signal_sent_in_prior_record": true,
+  "no_other_process_signalled": true
+}

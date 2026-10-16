@@ -1,0 +1,37 @@
+{
+  "path": "ops/c2/liq/t617-amd-readonly-scope-carry-once-20261016T212844Z",
+  "rc": 0,
+  "timeout": false,
+  "stdout_bytes": 3251,
+  "stderr_bytes": 0,
+  "stdout_sha256": "ba418366ddfeb2d6ea2feff21c62bd42ecb955548e9f68ebb74984d7b85dafc5",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "ssh_attempts": 1,
+  "rpc_count": 0,
+  "writes": 0,
+  "shared_read_lock": "MISSING_NOT_CREATED",
+  "known_old_writer_ps": "",
+  "files": [
+    {
+      "path": "/data2/liq-t578-final-call-fixed20-20261016T190438Z/accounting.jsonl",
+      "regular": true,
+      "symlink": false,
+      "bytes": 3695897,
+      "sha256": "531942dcb1663a501eb3b742da52712892a658a7bb856382ea07ae932f71af57",
+      "stable_metadata": true,
+      "complete_lf": true
+    },
+    {
+      "path": "/data2/liq-research-scope/carry.lock",
+      "status": "MISSING_NOT_EMPTY_NOT_INITIALIZED"
+    },
+    {
+      "path": "/data2/liq-research-scope/carry.jsonl",
+      "status": "MISSING_NOT_EMPTY_NOT_INITIALIZED"
+    },
+    {
+      "path": "/data2/liq-research-scope/proofs/t578-scope-inactive.json",
+      "status": "MISSING_NOT_EMPTY_NOT_INITIALIZED"
+    }
+  ]
+}

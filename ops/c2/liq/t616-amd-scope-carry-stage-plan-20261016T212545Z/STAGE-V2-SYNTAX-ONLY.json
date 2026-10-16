@@ -1,0 +1,8 @@
+{
+  "old_draft_sha256": "81c81510c2c4b77ba7f1ec6c2e624e5df5e5781ae9deb57ef60208961d4ba367",
+  "new_draft_sha256": "1e444ce6067a12224eea62fc0be94b56564215a5edd3d5c433fa4219eabbfd09",
+  "AST_parse": true,
+  "executed": false,
+  "stage_approved": false,
+  "old_payload_collector_bdd6316c_now_REJECTED": "do not stage; require T618 replacement and Tier1 new argv review"
+}

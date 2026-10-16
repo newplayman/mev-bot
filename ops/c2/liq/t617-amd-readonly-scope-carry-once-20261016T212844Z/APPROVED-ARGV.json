@@ -1,0 +1,18 @@
+{
+  "source": "T1K本会话明确批准一次，非stage/genesis/run",
+  "argv": [
+    "ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "d3-111-claude",
+    "/usr/bin/python3 -B -"
+  ],
+  "stdin_source": "ops/c2/liq/t616-amd-scope-carry-stage-plan-20261016T212545Z/scripts/read_existing_scope_only.py",
+  "stdin_sha256": "4d771f7d8880e18ebd328b32327c0ed461088e2743b9a58b9d522929a34cbfa2",
+  "start_utc": "2026-10-16T21:28:44.532566+00:00",
+  "rpc_authorized": false,
+  "remote_write_authorized": false
+}

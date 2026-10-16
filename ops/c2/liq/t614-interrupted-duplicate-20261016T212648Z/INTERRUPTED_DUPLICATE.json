@@ -1,0 +1,13 @@
+{
+  "task": "T614",
+  "status": "INTERRUPTED_DUPLICATE",
+  "tier1_direction": "本会话明确撤重；仅中断自有模型35867",
+  "target_pid": 35867,
+  "signal": "SIGINT",
+  "captured_utc": "2026-10-16T21:26:48.406983+00:00",
+  "before": "35867 35866 Ss   codex 03:59",
+  "supervisor_pid_not_signalled": 35866,
+  "passed": false,
+  "production_actions": 0,
+  "signal_sent": true
+}

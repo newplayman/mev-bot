@@ -1,0 +1,16 @@
+{
+  "task": "T614",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t614-t611-collector-final-nonauthor-20261016T212249Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T614-T611-FINAL-COLLECTOR-NONAUTHOR-LUNA-HIGH-20261016T212249Z.md",
+  "spec_sha256": "4be73211aeb4b60bde41ec2b309488638aa07e7919aa520cf29f515565701594",
+  "candidate_script": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t611-20261017T000000Z/x/scripts/collector_t611_v2.py",
+  "candidate_sha256": "bdd6316cb687a5dad051548d8f77edb6cf08f15908403ee1c61f2ebcb1b0b969",
+  "candidate_manifest_sha256": "3e65c66b7380ce2e2830564d510ed47710b91b7e6d858698cec14034174f2a42",
+  "author_uuid": "01a1467f-348e-7c33-8cc4-594068166833",
+  "rpc_authorized": false,
+  "actual_pid": 35867,
+  "start_utc": "2026-10-16T21:22:49.179293+00:00"
+}
