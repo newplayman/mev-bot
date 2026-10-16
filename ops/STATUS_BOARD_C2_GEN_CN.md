@@ -530,3 +530,5 @@ T344第二agy603s零交付，按v3升luna xhigh35309；真实CLI早拒/资格出
 - T351 [IN-PROGRESS] 2026-10-16T10:57:19.321415+00:00 T1J10:53 RH节点10/19只读小时证据包：snapshot60505611B/税SHAc6e已取，tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID87339 retained36010 900s双wake；本地分析/0RPC/不生产，待首版表与≥3raw。Base冻结不变。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t351-node-decision-hourly-s_mgo505
 
 - T352 [PARTIAL-RAW/REJECT-REUSABLE-1] 2026-10-16T11:12:37.097862+00:00 87339实738s有交付/root原快照exit0，6非税正估净合556864911358631wei/截断5358of8287/head−feed p50−221766ns已独立核；11Z真漏桶/缺gas真崩/报告预写，未收可续算。T353 tier1/agy2/gemini-3.8-flash/high/attempt2 PID3077 retained93314 900s双wake，仅本地脚本修，不生产。
+
+- T354 [PARTIAL-NUMBERS/REJECT-2] 2026-10-16T11:27:48.295438+00:00 3077实741.49s交v2/root全快照exit0数字保留；open(w)+allowflag违反保全、foreign-run真CLI误收/坏腿真函数误零税，拒续算。T355同任务tier2/codex/gpt-6-luna/effort xhigh/attempt1 PID20785 retained92147 900s双wake，只窄修三点+真实CLI回归；0生产/RPC，Base冻结。
