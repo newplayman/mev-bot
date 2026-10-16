@@ -1590,3 +1590,5 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - 作者须先把新测试自动清理机械换成保留式mkdtemp并重跑，交新的manifest终值；当前e184亦仅中间版。18键待最终SHA重算，不据现有T450准备绑定申请资格PASS。
 - 同一非作者session01a14428-863f-78d0-ae17-d25a66eea116可按codex exec resume续补审，输出新唯一ROOT：最终93清单/新增append入口与failure永久副本/新测试/122回归；作者终版未交不提前派，以免再审移动目标。不是新作者、不改原件。
 - C2未向t2下执行指令，未追加账本、未放行SMOKE。仍待独审新入口ACCEPT→新18键双角色→T1J专项审→t2一次追加→新readonly/stat→T1J最终审；bootstrap10/17 00Z边界保持。
+
+- 2026-10-16T10:23:24.789485+00:00 T1J10:22更正接收：manifest1ef84a3b/closure42a2931d仍非终值，test_t273尚有3处TemporaryDirectory由作者机械替换；未对此版派补审/重算18键。原非作者UUID01a14428-863f-78d0-ae17-d25a66eea116待新终值后resume，单列追加入口；终态追加/资格/发送仍未执行。
