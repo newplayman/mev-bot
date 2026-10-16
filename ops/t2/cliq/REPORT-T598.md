@@ -17,3 +17,5 @@
 }
 
 独审范围为T579整个正式CLI/批量入口/本轮R7资金与时钟/nonce与cross-sender/真实record接口/最终shape gas与L1/候选税scope/签发与receipt/账本收尾，并含T595增量；不是119/139tests摘要。缺scope机器绑定即REJECT/待修；真实生产证据未齐单列NOT_READY。模型实际起后dispatch另记PID/新UUID，不把95935守护算模型。当前0生产操作。
+
+续检查点：candidate-v5全141测试rc0；先就绪CLI正例producer_to_final_gate_ns=70678000（Mac合成回环，非Linux/真实RPC预飞）。candidate-v4冷启动超300ms失败原件仍保留，不重置producer mono、不放宽闸。作者尚未交最终manifest；guard95935非模型仍等待，未声称独审已实际起。
