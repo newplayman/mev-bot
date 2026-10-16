@@ -1,0 +1,11 @@
+{
+  "nonauthor_review_sha256": "de70e6ed915037fdc2cf04a7f0ab39fdc401d89847f3951db39928a3de7ec0a6",
+  "actual_dispatch_pid": 9133,
+  "actual_spec_sha256": "f78d80995a63ed484c0be626cc6e3907c5cfa62677a180bec5233d1b21b9830a",
+  "scope": "nonauthor source opinion accepted; command-summary reconstructed metadata not treated as original shell execution proof",
+  "excluded_command_claims": [
+    "cmd1 uses entries while MANIFEST stores files; displayed count cannot come from literal quoted command",
+    "cmd3 grep INTERP with no match would exit1, therefore reported0 is not trusted as raw exit"
+  ],
+  "root_receipts": "actual source diff/package7SHA/bash-n/t9raw/target-help-strace/self-node5logical-read raw checked and saved; no new review round"
+}

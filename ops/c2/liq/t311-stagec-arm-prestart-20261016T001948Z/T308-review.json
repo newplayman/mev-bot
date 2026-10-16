@@ -1,0 +1,309 @@
+{
+  "meta": {
+    "task": "T308 Stage C final ARM package and ABI narrow patch directional non-author high review",
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "round": "1",
+    "attempt": "1",
+    "local_timestamp": "2026-10-16T08:16:00+08:00",
+    "previous_review_ref": {
+      "task": "T303 Stage C WS client & shadow source review",
+      "review_json_sha256": "3a6583e566b466576989b8eae7bad2b765f5ead5d6f24b0e004197442f9847a2"
+    },
+    "spec_sha256": {
+      "01_DEVELOPMENT_SPEC_CN.md": "eb27bfc22300b76ea167d6cc1f1cadb4b4cef9810cc6a3a92e37c0329eca2162",
+      "02_ACCEPTANCE_SPEC_CN.md": "d982e932ce8b82aee837ce818020c5285de7225379599fe91c07ccd36d873ac2",
+      "03_AGENT_TASK_CN.md": "79bd02bca7edb2c855d828a5cf285bb7da21febf3ac67443b42e904de20f2ccb",
+      "RH_ATOMIC_TURNOVER_SHADOW_开发与验收规格_v1.1_CN.md": "64985ca9c62b30d4605a8b1da7932746125d936e5c4590f2ddb8d13d7ce60e2d"
+    }
+  },
+  "verdicts": {
+    "SOURCE_SHADOW_SAFETY": "PASS",
+    "LOOPBACK_EVIDENCE": "PASS_LOOPBACK_ONLY",
+    "ABI_NARROW_PATCH_AUDIT": "PASS",
+    "WRAPPER_SCRIPT_SECURITY": "PASS",
+    "PACKAGE_PRELAUNCH_READY": "READY_FOR_TIER1_PRECHECK",
+    "TARGET_EXECUTED": "UNKNOWN",
+    "PRODUCTION_CLEARED": "NOT_CLEARED"
+  },
+  "first_sentence_boundary": "仅一条已验证路线，不代表可营利/快线打通。",
+  "manifest_and_delivery_package": {
+    "root": "/data2/liq-g2-stagec-live-20261015T220500Z",
+    "manifest_sha256": "44d48ff5eac3ae8b3f44650bf0c016eab156f4e13af09945535766a0ceb1afa5",
+    "manifest_entries": 1560,
+    "delta_entries_over_t303": 95,
+    "delta_entries_over_initial_prep": 198,
+    "sole_deployable_package": "deliver/g2-live-shadow-pkg-aarch64-20261016T001000Z",
+    "superseded_packages_ignored": [
+      "deliver/g2-live-shadow-pkg-aarch64-20261015T235500Z",
+      "deliver/g2-live-shadow-pkg-20261015-x86-v1-superseded"
+    ],
+    "sha256sums_file_sha256": "6cd005f318f03a2cf9a35b261c1bc19bb37338400dd7149ac0fbdd4174eef4cd",
+    "artifacts_checksum_audit": [
+      {
+        "file": "bin/g2-live-shadow",
+        "expected_sha256": "b2916fcad7dfc1682adf6da9b9f496cd4a330b038596953728538ce43e87e74f",
+        "measured_sha256": "b2916fcad7dfc1682adf6da9b9f496cd4a330b038596953728538ce43e87e74f",
+        "delta": 0,
+        "status": "OK"
+      },
+      {
+        "file": "bin/start-live-shadow.sh",
+        "expected_sha256": "8f060ce1abe55598208ef28d8088570e5371d680dea253c58fda68427f9410d0",
+        "measured_sha256": "8f060ce1abe55598208ef28d8088570e5371d680dea253c58fda68427f9410d0",
+        "delta": 0,
+        "status": "OK"
+      },
+      {
+        "file": "bin/stop-live-shadow.sh",
+        "expected_sha256": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3",
+        "measured_sha256": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3",
+        "delta": 0,
+        "status": "OK"
+      },
+      {
+        "file": "config/live-shadow.conf.example",
+        "expected_sha256": "f9829f3917296540db92548e9fbf24fb65e48eddedaf21bb9065c6a7f5dd6f18",
+        "measured_sha256": "f9829f3917296540db92548e9fbf24fb65e48eddedaf21bb9065c6a7f5dd6f18",
+        "delta": 0,
+        "status": "OK"
+      },
+      {
+        "file": "config/v2_fee_table.toml",
+        "expected_sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+        "measured_sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+        "delta": 0,
+        "status": "OK"
+      },
+      {
+        "file": "DEPLOY-CHECKLIST.md",
+        "expected_sha256": "ed054b24d8fee0055b67c111bcaa9347826aa5738ac31bb10c3558b62849e036",
+        "measured_sha256": "ed054b24d8fee0055b67c111bcaa9347826aa5738ac31bb10c3558b62849e036",
+        "delta": 0,
+        "status": "OK"
+      },
+      {
+        "file": "AARCH64-BUILD-ONLY-primitive-c_char.patch",
+        "expected_sha256": "3091f5e32aba1ea4837acab8248377955e61c9bb901268478be00443e447fecc",
+        "measured_sha256": "3091f5e32aba1ea4837acab8248377955e61c9bb901268478be00443e447fecc",
+        "delta": 0,
+        "status": "OK"
+      }
+    ],
+    "elf_header_inspection": {
+      "target_file": "bin/g2-live-shadow",
+      "file_type": "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped",
+      "machine": "AArch64 (0xb7)",
+      "dynamic_interpreter_interp_present": false,
+      "is_x86": false
+    }
+  },
+  "primitive_c_char_narrow_patch": {
+    "target_file": "src/g2_stage_a_runtime.rs",
+    "line": 354,
+    "diff_content": "-#[cfg(target_os = \"linux\")] unsafe extern \"C\" { fn statfs(path: *const i8, buf: *mut LinuxStatfs) -> i32; }\n+#[cfg(target_os = \"linux\")] unsafe extern \"C\" { fn statfs(path: *const std::ffi::c_char, buf: *mut LinuxStatfs) -> i32; }",
+    "modified_lines_count": 1,
+    "added_lines_count": 0,
+    "deleted_lines_count": 0,
+    "pre_patch_sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+    "pre_patch_backup_file": "out/g2_stage_a_runtime.rs.PRE-c_char-4318178e",
+    "post_patch_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+    "tier1_approved": true,
+    "signing_intent_budget_other_logic_changes": 0,
+    "base3_and_pins_fixed": {
+      "src/g2_live.rs": "4def458b5d544669c5e4d26e6fc30ce22567352b89e2840676e1a85d46cddf3f",
+      "src/g2_live_ws.rs": "cd132ca4c5e13b6cb763ad4fe4c9c7c78d99c4832e4b11cd5301118c9785f599",
+      "src/lib.rs": "95c807e2a8d3780a9b552270d34aa1f5806198020314d2d0a53957f326cf1c1e",
+      "src/bin/g2_live_shadow.rs": "c10ed548630fdf4165f95334e199c7515771df66ad4caccb7ae9bf08d7ec90e3",
+      "Cargo.toml": "3518704dc0fe68b8698037dd666a8b4811045e8c5368bd02029a225a9089b3c5",
+      "Cargo.lock": "e8dd414c099499b9fb5d31c1394a4e4c4c0214515c94241391b239700adaf686"
+    },
+    "source_comparison_181_files": {
+      "amd_source_list_file": "out/SRC-SHA256-AMD-after-cchar.txt",
+      "mac_build_source_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/g2-live-aarch64-build-20261015T234700Z/worktree/rh_preexec",
+      "total_compared_files": 181,
+      "exact_matching_files": 181,
+      "differing_files": 0
+    },
+    "x86_rebuilt_binary": {
+      "file": "out/g2-live-shadow.after-cchar",
+      "sha256": "c8e1acecfa63c0404d7f58b80d3e6d1ee59934f323a9cfff1cb7c00ef96fa951",
+      "tested_locally_on_amd": true
+    },
+    "toolchain_difference_recorded": {
+      "aarch64_build_toolchain": "Mac Darwin, rustc 1.93.0, target aarch64-unknown-linux-musl, build-std, zig 0.17.0 linker, panic=abort, static musl",
+      "x86_amd_toolchain": "Linux Ubuntu, rustc 1.98.1, target x86_64-unknown-linux-gnu, panic=unwind, glibc dynamic",
+      "residual_risk": "跨工具链与编译器版本(1.93 vs 1.98)及panic策略差异，属于未在目标机执行的残余风险，明确记录不冒充跨架构已执行"
+    }
+  },
+  "wrapper_script_and_checklist_audit": {
+    "forbidden_apis_executed": 0,
+    "forbidden_api_findings_detail": [
+      {
+        "file": "bin/start-live-shadow.sh",
+        "line": 20,
+        "content": "# ---- a previous permanent stop (4xx / challenge) blocks every start until a human removes the flag after tier-1 approval",
+        "classification": "SAFE_COMMENT"
+      },
+      {
+        "file": "bin/stop-live-shadow.sh",
+        "line": 10,
+        "content": "echo \"still running after 30 s; run again with --term (SIGTERM). Never use kill -9 unless a human decides.\"; exit 1",
+        "classification": "SAFE_ECHO_STRING"
+      }
+    ],
+    "process_and_socket_scan_fixes": {
+      "broad_pgrep_removed": true,
+      "broad_ps_removed": true,
+      "proc_cmdline_removed": true,
+      "ss_command": "ss -Htn state established '( dport = :9642 )'",
+      "ss_includes_p_flag": false,
+      "known_pid_verification_commands": [
+        "start-live-shadow.sh:36: ps -o pid= -p \"$pid\"",
+        "start-live-shadow.sh:37: ps -o comm= -p \"$pid\"",
+        "stop-live-shadow.sh:7: ps -o comm= -p \"$PID\""
+      ],
+      "exposed_fields": [
+        "pid",
+        "comm"
+      ],
+      "exposed_fields_contain_cmdline_or_env": false
+    },
+    "start_script_control_logic": {
+      "preflight_0700_root_check": true,
+      "single_instance_flock": "exec 9>\"$BASE/run.lock\"; flock -n 9 (exit 3 on failure)",
+      "relay_preflight_active_socket_check": "ss checks port 9642, exits 4 on existing established socket, 0 sockets added",
+      "permanent_stop_flag_check": "if [ -e \"$BASE/PERMANENT_STOP.flag\" ]; then exit 6; fi",
+      "permanent_stop_exit_code_persistence": "if [ \"$RC\" = \"4\" ]; then writes $BASE/PERMANENT_STOP.flag; fi",
+      "clean_env_execution": "env -i HOME=\"$HOME\" PATH=/usr/bin:/bin LANG=C nice -n \"$G2_NICE\"",
+      "auto_restart_mechanisms_present": false,
+      "flag_auto_delete_present": false
+    },
+    "stop_script_control_logic": {
+      "target_pid_source": "known pid file $BASE/run.pid only",
+      "process_comm_check": "[ \"$(ps -o comm= -p \"$PID\" 2>/dev/null | tr -d ' ')\" = \"g2-live-shadow\" ]",
+      "graceful_stop_mechanism": "touch \"$WD/STOP\"",
+      "forced_term_mechanism": "kill -TERM \"$PID\" with --term",
+      "poll_interval_s": 1,
+      "timeout_s": 30
+    },
+    "bash_syntax_check": {
+      "start_live_shadow_exit_code": 0,
+      "stop_live_shadow_exit_code": 0
+    },
+    "deploy_checklist_corrections": {
+      "target_hardware": "2 vCPU / 3.8GB RAM (aarch64)",
+      "memory_watchdog_cap_mb": 1200,
+      "nice_level": 10,
+      "available_ram_suggestion_gib": 2.0,
+      "available_disk_suggestion_gib": 5.0,
+      "suggestion_nature": "human preflight recommendation, NOT added as arbitrary hard gate",
+      "r4_process_coexistence": "PID 1665321 checked via ps -o pid=,etime=,comm= -p 1665321 without killing; confirmed R4 does not occupy 9642 socket"
+    }
+  },
+  "amd_sync_retest_evidence": {
+    "stage_a_runtime_unit_tests": {
+      "file": "out/TEST-STAGEA-after-cchar.txt",
+      "passed": 14,
+      "failed": 0,
+      "ignored": 0,
+      "exit_code": 0
+    },
+    "live_module_unit_tests": {
+      "file": "out/TEST-LIVE-after-cchar.txt",
+      "passed": 13,
+      "failed": 0,
+      "ignored": 0,
+      "exit_code": 0
+    },
+    "unit_suite_overall": {
+      "file": "out/TEST-LIVE-unit.txt",
+      "passed": 62,
+      "failed": 0,
+      "ignored": 0,
+      "exit_code": 0
+    },
+    "smoke_cchar_60s_replay": {
+      "dir": "w/smoke-cchar",
+      "analysis_file": "out/ANALYSIS-smoke-cchar.json",
+      "binary_sha256": "c8e1acecfa63c0404d7f58b80d3e6d1ee59934f323a9cfff1cb7c00ef96fa951",
+      "duration_s": 60.33,
+      "events_total": 460,
+      "would_send_dirty_hit_only": 2,
+      "control_would_send_cold_resync_expansion": 0,
+      "submit_attempts": 0,
+      "broadcast_count": 0,
+      "strace_non_loopback_calls": 0,
+      "strace_targets": [
+        "127.0.0.1:19707",
+        "127.0.0.1:19802",
+        "AF_UNIX"
+      ],
+      "engine_exit_code": 0
+    },
+    "script_harness_test_runs": {
+      "t8_startscript": {
+        "dir": "w/t8-startscript",
+        "missing_dir_rc": 2,
+        "wrong_permission_rc": 2,
+        "flock_duplicate_rc": 3,
+        "graceful_stop_rc": 0,
+        "summary_file_generated": true
+      },
+      "t9_permstop": {
+        "dir": "w/t9-permstop",
+        "tested_trigger": "HTTP 403 on RPC poll",
+        "binary_exit_code": 4,
+        "flag_file_written": "base/PERMANENT_STOP.flag",
+        "flag_content": "20261016T000140Z 2026-10-16T000140Z rc=4 PERMANENT_STOP",
+        "second_start_exit_code": 6,
+        "second_start_relay_connections_added": 0
+      },
+      "t10_pidguard": {
+        "dir": "w/t10-pidguard",
+        "known_pid_simulated_process": "sleep",
+        "start_script_exit_code": 4,
+        "reported_output": "comm=sleep",
+        "unauthorized_kills": 0
+      }
+    }
+  },
+  "cli_abi_execution_preflight": {
+    "binary_invoked": "g2-live-shadow.after-cchar",
+    "execution_mode": "env -i /path/to/binary --help",
+    "exit_code": 0,
+    "stdout_contains_usage": true,
+    "sockets_opened": 0,
+    "rpc_calls_initiated": 0,
+    "keys_or_mnemonic_read": 0,
+    "target_machine_preflight_utility": "在实盘机首次启动影子前，操作人员可在 env -i 下执行 aarch64 包中的 bin/g2-live-shadow --help，以验证目标机器 Linux 内核与 ARM 静态 ELF 的 ABI 兼容性，期间不发生任何网络与状态调用"
+  },
+  "degenerate_and_unconvertible_metrics": {
+    "degenerate_metrics": [
+      {
+        "metric": "empty_blocks",
+        "count": 3673,
+        "classification": "DEGENERATE",
+        "reason": "合成空块无交易负载，apply 耗时 ~0，排除出交易链条裁决"
+      },
+      {
+        "metric": "arbos_account_refresh",
+        "count": 0,
+        "classification": "DEGENERATE",
+        "reason": "回环样本中无用户交易触及系统交易槽，e2e 样本数 n=0，仅依赖单元测试覆盖"
+      },
+      {
+        "metric": "smoke_would_send_latencies",
+        "count": 2,
+        "classification": "DEGENERATE",
+        "reason": "60s 冒烟测试仅产生 2 笔候选，样本数 n=2 过小，其分位数不作为性能裁决依据"
+      }
+    ],
+    "unconvertible_metrics": {
+      "target_machine_execution_and_latency": "无法折算，原因是 aarch64 静态包未在实盘机启动，性能全部 UNKNOWN",
+      "upstream_relay_latency": "无法折算，原因是 缺乏来自真实中继发送端的单调高精度时间戳",
+      "live_node_batch_rpc_rtt": "无法折算，原因是 仅有本地 mock 回环数据，未连实盘节点",
+      "daily_would_send_and_net_profit": "无法折算，原因是 46 个固定 fixture 块且 gas 采用 100,000 固定假设，未精确模拟真实链上动态状态"
+    }
+  }
+}

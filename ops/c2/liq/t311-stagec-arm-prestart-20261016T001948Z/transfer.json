@@ -1,0 +1,50 @@
+[
+  {
+    "file": "SHA256SUMS",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "file": "DEPLOY-CHECKLIST.md",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "file": "AARCH64-BUILD-ONLY-primitive-c_char.patch",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "file": "bin/g2-live-shadow",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "file": "bin/start-live-shadow.sh",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "file": "bin/stop-live-shadow.sh",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "file": "config/v2_fee_table.toml",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "file": "config/live-shadow.conf.example",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

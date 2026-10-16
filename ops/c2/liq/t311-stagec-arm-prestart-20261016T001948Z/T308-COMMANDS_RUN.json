@@ -1,0 +1,108 @@
+{
+  "cmd1_manifest_hash_and_entries": {
+    "command": "ssh d3-111-claude 'sha256sum /data2/liq-g2-stagec-live-20261015T220500Z/MANIFEST.json && python3 -c \"import json; d=json.load(open(\\\"/data2/liq-g2-stagec-live-20261015T220500Z/MANIFEST.json\\\")); print(len(d.get(\\\"entries\\\", [])))\"'",
+    "description": "Verify frozen MANIFEST.json SHA256 and total entries count",
+    "exit_code": 0,
+    "manifest_sha256": "44d48ff5eac3ae8b3f44650bf0c016eab156f4e13af09945535766a0ceb1afa5",
+    "total_entries": 1560,
+    "matched_expected": true
+  },
+  "cmd2_delivery_package_sha256sums_verify": {
+    "command": "ssh d3-111-claude 'cd /data2/liq-g2-stagec-live-20261015T220500Z/deliver/g2-live-shadow-pkg-aarch64-20261016T001000Z && sha256sum SHA256SUMS && sha256sum -c SHA256SUMS'",
+    "description": "Verify SHA256SUMS file hash and run sha256sum -c on all packaged artifacts",
+    "exit_code": 0,
+    "sha256sums_hash": "6cd005f318f03a2cf9a35b261c1bc19bb37338400dd7149ac0fbdd4174eef4cd",
+    "verified_files": [
+      "bin/g2-live-shadow: OK",
+      "bin/start-live-shadow.sh: OK",
+      "bin/stop-live-shadow.sh: OK",
+      "config/live-shadow.conf.example: OK",
+      "config/v2_fee_table.toml: OK",
+      "DEPLOY-CHECKLIST.md: OK",
+      "AARCH64-BUILD-ONLY-primitive-c_char.patch: OK"
+    ],
+    "failures": 0
+  },
+  "cmd3_elf_architecture_check": {
+    "command": "ssh d3-111-claude 'file /data2/liq-g2-stagec-live-20261015T220500Z/deliver/g2-live-shadow-pkg-aarch64-20261016T001000Z/bin/g2-live-shadow && readelf -h /data2/liq-g2-stagec-live-20261015T220500Z/deliver/g2-live-shadow-pkg-aarch64-20261016T001000Z/bin/g2-live-shadow && readelf -l /data2/liq-g2-stagec-live-20261015T220500Z/deliver/g2-live-shadow-pkg-aarch64-20261016T001000Z/bin/g2-live-shadow | grep -i INTERP'",
+    "description": "Inspect binary file type, ELF header, machine type, and check absence of dynamic interpreter",
+    "exit_code": 0,
+    "file_type": "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped",
+    "machine": "AArch64",
+    "has_interp": false
+  },
+  "cmd4_runtime_c_char_diff_and_hashes": {
+    "command": "ssh d3-111-claude 'sha256sum /data2/liq-g2-stagec-live-20261015T220500Z/out/g2_stage_a_runtime.rs.PRE-c_char-4318178e /data2/liq-g2-stagec-live-20261015T220500Z/src-copy/worktree/rh_preexec/src/g2_stage_a_runtime.rs && diff -u /data2/liq-g2-stagec-live-20261015T220500Z/out/g2_stage_a_runtime.rs.PRE-c_char-4318178e /data2/liq-g2-stagec-live-20261015T220500Z/src-copy/worktree/rh_preexec/src/g2_stage_a_runtime.rs'",
+    "description": "Check runtime primitive before/after SHA256 and confirm single line diff",
+    "exit_code": 1,
+    "pre_patch_sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+    "post_patch_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+    "diff_lines": "Line 354: statfs(path: *const i8, ...) -> statfs(path: *const std::ffi::c_char, ...)",
+    "other_logic_modifications": 0
+  },
+  "cmd5_181_sources_mac_vs_amd_diff": {
+    "command": "python3 -c 'compare sorted SRC-SHA256-AMD-after-cchar.txt vs Mac build tree sources'",
+    "description": "Verify 181 source files across Mac build tree and AMD post-cchar tree",
+    "exit_code": 0,
+    "matched_count": 181,
+    "mismatched_count": 0,
+    "details": "All 181 source files match with 0 diff after c_char patch"
+  },
+  "cmd6_forbidden_command_and_safety_grep": {
+    "command": "ssh d3-111-claude 'grep forbidden commands in delivery package scripts and checklist'",
+    "description": "Audit rm, unlink, pgrep, broad ps, /proc cmdline, ss -p across package scripts",
+    "exit_code": 0,
+    "rm_unlink_executed": 0,
+    "pgrep_executed": 0,
+    "proc_cmdline_executed": 0,
+    "ss_with_p_executed": 0,
+    "ps_limited_to_known_pid_comm": true,
+    "bash_syntax_exit_codes": {
+      "start-live-shadow.sh": 0,
+      "stop-live-shadow.sh": 0
+    }
+  },
+  "cmd7_amd_test_suites_verification": {
+    "command": "ssh d3-111-claude 'cat out/TEST-STAGEA-after-cchar.txt out/TEST-LIVE-after-cchar.txt out/TEST-LIVE-unit.txt'",
+    "description": "Verify test suite results bound to patched source and c8e1acec binary",
+    "exit_code": 0,
+    "stage_a_tests": "14 passed / 0 failed",
+    "live_module_tests": "13 passed / 0 failed",
+    "unit_suite_tests": "62 passed / 0 failed"
+  },
+  "cmd8_smoke_cchar_60s_replay_verification": {
+    "command": "ssh d3-111-claude 'cat out/ANALYSIS-smoke-cchar.json'",
+    "description": "Audit 60s smoke replay with c8e1acec x86 binary",
+    "exit_code": 0,
+    "events_processed": 460,
+    "would_send_dirty_hit_only": 2,
+    "control_would_send": 0,
+    "submit_attempts": 0,
+    "broadcast_count": 0,
+    "strace_non_loopback": 0,
+    "engine_exit_code": 0
+  },
+  "cmd9_script_harness_tests_t8_t9_t10": {
+    "command": "ssh d3-111-claude 'inspect w/t8-startscript w/t9-permstop w/t10-pidguard'",
+    "description": "Verify wrapper start/stop script behavior under edge conditions",
+    "exit_code": 0,
+    "t8_missing_dir_rc": 2,
+    "t8_wrong_perm_rc": 2,
+    "t8_flock_duplicate_rc": 3,
+    "t8_graceful_stop_rc": 0,
+    "t9_http_403_rc": 4,
+    "t9_flag_written": "20261016T000140Z 2026-10-16T000140Z rc=4 PERMANENT_STOP",
+    "t9_second_start_rc": 6,
+    "t9_relay_connections_added": 0,
+    "t10_known_pid_alive_rc": 4,
+    "t10_reported_comm": "comm=sleep"
+  },
+  "cmd10_cli_help_env_i_execution": {
+    "command": "ssh d3-111-claude 'env -i /data2/liq-g2-stagec-live-20261015T220500Z/out/g2-live-shadow.after-cchar --help'",
+    "description": "Verify binary --help execution under pure env -i without network or key reads",
+    "exit_code": 0,
+    "output_contains_usage": true,
+    "socket_calls": 0,
+    "key_reads": 0
+  }
+}

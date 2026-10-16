@@ -1180,3 +1180,5 @@
 - 2026-10-16T00:07:48.727626+00:00 T308：T303后作者交最终001000Z包/ABI同步重测，定向非作者agy2 gemini-3.8-flash high实际9133，specSHAf78d80995a63ed484c0be626cc6e3907c5cfa62677a180bec5233d1b21b9830a，ROOT/data2/liq-stagec-final-package-review-20261016T000457Z；仅新增范围补审、不另起生产作者。审过才部署预检，起跑前报一级；0真实连接/提交。
 
 - 2026-10-16T00:09:11.060436+00:00 T310：一级已收T307全部50raw并交现S sonnet于新/data2/liq-g2-m3-recall-<ts>做窗口/fee/布局/PoolKey推导及M3复跑90min；本线登记所有权，不另派/重采。最终ARM包独审T308 actual9133在途，结果到后报一级，过审即部署预检，起跑前交只读原件。
+
+- 2026-10-16T00:24:21.174275+00:00 T311：T308 de70e6ed定向源码审+根包7SHA/ABI单行/原14/13/62tests及T9原件收；命令摘要2假rc/键口径不采原证另纠。ARM已部署唯一0700根，目标help0/strace网0/key0、自家batch5PASS/headage.559、9642=0、R4CPU1.7/load.154。起跑cmd准备但未执行，报一级核预检原件。

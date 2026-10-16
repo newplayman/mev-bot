@@ -1,0 +1,107 @@
+[
+  {
+    "path": "PREPARED-START-COMMAND.json",
+    "bytes": 802,
+    "sha256": "422515a5608f75e1b262593e89b7b597ceea494122fb60ffcff068e44cbe5299"
+  },
+  {
+    "path": "REVIEW-METADATA-CORRECTION.json",
+    "bytes": 751,
+    "sha256": "113d58adb9766f975f20d2fff71a38957db0c0bae5ae6a2f7e049336d947adf2"
+  },
+  {
+    "path": "T308-COMMANDS_RUN.json",
+    "bytes": 5749,
+    "sha256": "edf387c82b487b4707091499a5012370642d3a2c44b95b6ff923363782edaede"
+  },
+  {
+    "path": "T308-REPORT-CN.md",
+    "bytes": 4544,
+    "sha256": "7b694f65dae7be36c4c4d3c4c47cbf877a87ce80bce4d1b48ae3611af5756426"
+  },
+  {
+    "path": "T308-review.json",
+    "bytes": 13709,
+    "sha256": "de70e6ed915037fdc2cf04a7f0ab39fdc401d89847f3951db39928a3de7ec0a6"
+  },
+  {
+    "path": "amd-root-receipt.json",
+    "bytes": 5141,
+    "sha256": "919b428e75b62e9cbd2e60ac2d445170ffec68a0f0d6bd7bc8b7515e5daf1a7f"
+  },
+  {
+    "path": "amd-root-receipt.py",
+    "bytes": 1511,
+    "sha256": "d76264b37cb1d4a1a653cce58185e9b474310b93ccb3248761199c52e7952fbc"
+  },
+  {
+    "path": "amd-root-receipt.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "create-directories.py",
+    "bytes": 914,
+    "sha256": "89770b08988bcd0a61fc371b944781b1e2000c56a49648d211b35aac1cf9792c"
+  },
+  {
+    "path": "create-directories.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "create-directories.stdout.json",
+    "bytes": 206,
+    "sha256": "c31940b4d9c1db13d4989f1d36fadb24ffeb8287d825d1271fa4e2627e5df3a9"
+  },
+  {
+    "path": "initial-readonly.stderr.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "initial-readonly.stdout.json",
+    "bytes": 770,
+    "sha256": "1c217a8a05904f5a2a6120f686ad7cc427f588ca7cfe043f573b106fd40394f7"
+  },
+  {
+    "path": "postinstall-readonly.stderr.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "postinstall-readonly.stdout.json",
+    "bytes": 5173,
+    "sha256": "c08514bb2ce050f788b73f624197234c0aadec2e4c8fa7f037049486b05bbdf7"
+  },
+  {
+    "path": "t9-raw-check.json",
+    "bytes": 3346,
+    "sha256": "19886f273dad157c9ec27556812920548e6690f04e94c9eb4f45163ea3e5ea7e"
+  },
+  {
+    "path": "t9-raw-check.py",
+    "bytes": 461,
+    "sha256": "51bc76efd39434ffab00a1e7401dac91488d1874e2f4f5f8d05eac1b085e2f40"
+  },
+  {
+    "path": "t9-raw-check.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "target-initial-readonly.py",
+    "bytes": 1487,
+    "sha256": "342f39230712ca930a3404926a9c14d5418d5df7515f23947d3cb199a68d07c2"
+  },
+  {
+    "path": "target-postinstall-readonly.py",
+    "bytes": 4876,
+    "sha256": "e9fe84d648af5fab8734ac2adfcf1915aade447c6343267ffe935dd7a5e029c0"
+  },
+  {
+    "path": "transfer.json",
+    "bytes": 777,
+    "sha256": "5f10631e4bd1658491b620b086b2a5faa4ad81739756a2cbeb9708bdf0fe3367"
+  }
+]
