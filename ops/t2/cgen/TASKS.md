@@ -549,3 +549,6 @@
 - T327 [PARTIAL-RAW-ACCEPTED-SOURCE-REJECT] 2026-10-16T06:03:15.765778+00:00 80850实901.63s超时无REVIEW，6raw接受；3组真反例拒033完整资格，详T331。
 - T331 [ESCALATE] 2026-10-16T06:03:15.765778+00:00 GraphQL验证弱化/启动吞错/坏pause清空/两实例模拟120>60；不热换，不把fakeHTTP当外部请求。
 - T332 [IN-PROGRESS] 2026-10-16T06:03:15.765778+00:00 原作者T317/T324两次不达，tier2/codex/gpt-6-luna/effort xhigh/attempt1，PID93705 retained31097 1200s；仅原GraphQL2文件，0RPC/生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t332-graphql-tier2-b9we8j4z
+
+- T330 [PARTIAL-SOURCE-RAW-ACCEPTED] 2026-10-16T06:20:14.007965+00:00 89657实际901.52s超时但commit586e587e6/5raw齐；gen e2b04930 +3/-1/19源不变；报告diff0错/重复覆盖产物不采，后独审不覆盖原证。
+- T333 [IN-PROGRESS] 2026-10-16T06:20:14.007965+00:00 shared-read非作者tier1/agy2/gemini-3.8-flash/effort high/attempt1，PID10629 retained99233 900s；≥3raw/20SHA/正确diff/新OUT固定5项/0RPC，不生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t333-shared-read-independent-pxs78o78

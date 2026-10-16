@@ -492,3 +492,6 @@ Observer首启2.51s后共享canonical/journal契约冲突退出，WATCH v2 d356�
 
 ### 2026-10-16T06:03:15.765778+00:00 T331/T332
 GraphQL033候选6隔离绿但三组真反例失败，拒合生产；T332按v3升luna xhigh93705修。T330共享读修high89657仍独立在途，observer保持停，旧guard/journal/ban与S03696337不动。
+
+### 2026-10-16T06:20:14.007965+00:00 T333
+T330交586e587e6，gen e2b04930，实际+3/-1在许可内且19源不变；5指定原raw齐/9交错，报告diff0与覆盖原件偏差单列。非作者high10629复核中，后target0RPC与新起跑包仍未过；observer停，不混GraphQL候选。
