@@ -1,0 +1,32 @@
+{
+  "n": 90,
+  "ols_mib_per_min": 0.4692799523268525,
+  "first": {
+    "elapsed_s": 1804.5377078056335,
+    "utc": "2026-10-16T10:29:11.773507+00:00",
+    "rss_mib": 108.796875,
+    "kernel_hwm_mib": 289.15625,
+    "load1": 0.0185546875,
+    "source": "scheduled20s_v2"
+  },
+  "last": {
+    "elapsed_s": 3584.5028257369995,
+    "utc": "2026-10-16T10:58:51.738625+00:00",
+    "rss_mib": 133.96875,
+    "kernel_hwm_mib": 289.15625,
+    "load1": 0.3232421875,
+    "source": "scheduled20s_v2"
+  },
+  "sampled_max_mib": 166.484375,
+  "reported_current": {
+    "elapsed_s": 3604.550411462784,
+    "utc": "2026-10-16T10:59:11.786211+00:00",
+    "rss_mib": 109.71875,
+    "kernel_hwm_mib": 289.15625,
+    "load1": 0.23046875,
+    "source": "scheduled20s_v2"
+  },
+  "eight_hundred_condition_activated": false,
+  "ordinary_stop_rules_unchanged": true,
+  "source_sha256": "fc1143afcbbfa77528525bf098eb46aec583678dacd70499423ce035ffdd78a9"
+}

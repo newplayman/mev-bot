@@ -1,0 +1,70 @@
+{
+  "observed": {
+    "elapsed_s": 3604.550411462784,
+    "utc": "2026-10-16T10:59:11.786211+00:00",
+    "rss_mib": 109.71875,
+    "kernel_hwm_mib": 289.15625,
+    "load1": 0.23046875,
+    "source": "scheduled20s_v2"
+  },
+  "minute": 60,
+  "whole_window": {
+    "n": 174,
+    "first": {
+      "elapsed_s": 5.209868431091309,
+      "utc": "2026-10-16T09:59:11.835818+00:00",
+      "rss_mib": 62.97265625,
+      "load1": 0.0908203125
+    },
+    "last": {
+      "elapsed_s": 3584.5028257369995,
+      "utc": "2026-10-16T10:58:51.738625+00:00",
+      "rss_mib": 133.96875,
+      "kernel_hwm_mib": 289.15625,
+      "load1": 0.3232421875,
+      "source": "scheduled20s_v2"
+    },
+    "ols_mib_per_min": 0.32112144764523765
+  },
+  "post_warmup_window": {
+    "n": 148,
+    "first": {
+      "elapsed_s": 621.7970094680786,
+      "utc": "2026-10-16T10:09:29.916128+00:00",
+      "rss_mib": 101.19140625,
+      "load1": 0.0771484375
+    },
+    "last": {
+      "elapsed_s": 3584.5028257369995,
+      "utc": "2026-10-16T10:58:51.738625+00:00",
+      "rss_mib": 133.96875,
+      "kernel_hwm_mib": 289.15625,
+      "load1": 0.3232421875,
+      "source": "scheduled20s_v2"
+    },
+    "ols_mib_per_min": 0.2809116566057694
+  },
+  "specified_30_60_window": {
+    "n": 90,
+    "first": {
+      "elapsed_s": 1804.5377078056335,
+      "utc": "2026-10-16T10:29:11.773507+00:00",
+      "rss_mib": 108.796875,
+      "kernel_hwm_mib": 289.15625,
+      "load1": 0.0185546875,
+      "source": "scheduled20s_v2"
+    },
+    "last": {
+      "elapsed_s": 3584.5028257369995,
+      "utc": "2026-10-16T10:58:51.738625+00:00",
+      "rss_mib": 133.96875,
+      "kernel_hwm_mib": 289.15625,
+      "load1": 0.3232421875,
+      "source": "scheduled20s_v2"
+    },
+    "ols_mib_per_min": 0.46927995232685255
+  },
+  "no_restart": true,
+  "source_note": "startup samples actual cadence~24s retained; v2 schedules requests at absolute20s boundaries; actual timestamps used",
+  "rss800_stop_latched": false
+}
