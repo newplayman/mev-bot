@@ -1,0 +1,83 @@
+{
+  "actual_runs": [
+    {
+      "candidate_code_executed": false,
+      "classification": "formula_only_not_candidate_integration_test",
+      "command": "python3 -I GAS-ARITHMETIC-PROBE.py",
+      "exit": 0,
+      "exit_path": "gas_arithmetic_probe.exit.txt",
+      "path": "GAS-ARITHMETIC-PROBE.py",
+      "sha256": "2bc16cc69a366b1a020ea09833db51a85f00ad82f4c26be6c22c2874e3d387e2",
+      "stderr_path": "gas_arithmetic_probe.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_path": "gas_arithmetic_probe.stdout.txt",
+      "stdout_sha256": "029e78a70e88daec90bbcf013f2431efdf82662147d0d9cd7b1160f867b9c4e1"
+    }
+  ],
+  "candidate_integration_tests_executed": 0,
+  "gate": {
+    "copied_members_matching": 407,
+    "copied_members_mismatching": 3,
+    "decision": "STOP candidate test execution; no tests against unpinned source bytes",
+    "expected_manifest_members": 410
+  },
+  "prior_T475_T477_results_reused": false,
+  "required_runs_not_executed": [
+    {
+      "command_executed": false,
+      "exit": null,
+      "reason": "file SHA mismatch against final 410 manifest",
+      "status": "BLOCKED",
+      "stderr": null,
+      "stdout": null,
+      "test": "tests/test_t472_cost_terminal.py"
+    },
+    {
+      "command_executed": false,
+      "exit": null,
+      "reason": "imports native_wei.py whose copied bytes do not match final manifest",
+      "status": "BLOCKED",
+      "stderr": null,
+      "stdout": null,
+      "test": "tests/test_t273_non_submitted_terminal.py"
+    },
+    {
+      "command_executed": false,
+      "exit": null,
+      "reason": "append_t472_final_sign_boundary_once.py copied bytes do not match final manifest",
+      "status": "BLOCKED",
+      "stderr": null,
+      "stdout": null,
+      "test": "tests/test_t436_append_entrypoint.py"
+    },
+    {
+      "command_executed": false,
+      "exit": null,
+      "reason": "append/native copied bytes do not match final manifest; synthetic signer replay not executed this turn",
+      "status": "BLOCKED",
+      "stderr": null,
+      "stdout": null,
+      "test": "tests/test_t464_live_rpc42_replay.py"
+    },
+    {
+      "command_executed": false,
+      "exit": null,
+      "reason": "append/native copied bytes do not match final manifest; no candidate replay",
+      "status": "BLOCKED",
+      "stderr": null,
+      "stdout": null,
+      "test": "tests/test_t466_recorded_replay_to_synthetic_signer.py"
+    },
+    {
+      "command_executed": false,
+      "exit": null,
+      "reason": "410/410 source-copy gate failed; no T475/T477 results reused",
+      "status": "BLOCKED",
+      "stderr": null,
+      "stdout": null,
+      "test": "full 14-module candidate suite"
+    }
+  ],
+  "schema": "t482-test-run-index/v1",
+  "test_conclusion": "No current-candidate regression suite PASS is claimed. The one passing run checks formulas only and does not invoke candidate code."
+}

@@ -1,0 +1,99 @@
+{
+  "GAS_CODE_VERDICT": "REJECT",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "blocking_finding": "The declared final native_wei.py SHA 2c8113a5e91e0aa889dea92bf65e77c2480716a8409aeaf1c816b6d6c104efcc is not present in the retained copy (observed SHA 62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59); no integrated cap/ledger review or required candidate tests can pass.",
+  "candidate_code_lines": {
+    "L1_and_fee_formula": "early_smoke.py:316-334",
+    "final_signed_transaction_cost": "early_smoke.py:438-499",
+    "latest_base_fee_and_nonce_balance": "early_smoke.py:390-437",
+    "signer_after_final_gate": "early_smoke.py:589-609",
+    "static_plan_review": "early_smoke.py:274-315"
+  },
+  "checks": [
+    {
+      "note": "recorded evidence is manifest-declared; no T482 candidate gas replay was run",
+      "requirement": "T266 raw request/response and T269 discriminator originals",
+      "verdict": "NOT_REPLAYED"
+    },
+    {
+      "evidence": "early_smoke.py:319-327",
+      "requirement": "zero L1 accepted only with ABI-verified exact zero tuple and positive fees",
+      "verdict": "ACCEPT_STATIC"
+    },
+    {
+      "evidence": "early_smoke.py:323-327",
+      "requirement": "positive L1 requires NI baseFee equal latest header baseFee",
+      "verdict": "ACCEPT_STATIC"
+    },
+    {
+      "evidence": "early_smoke.py:328-334, 403-415, 467-492; cap constants come through native_wei.py, whose copied bytes fail its declared SHA",
+      "requirement": "latest header prices fee; transaction gas/maxFee and all caps checked",
+      "verdict": "ACCEPT_STATIC_PARTIAL"
+    },
+    {
+      "evidence": "early_smoke.py:293, 328-330",
+      "requirement": "simulated gas includes intrinsic, do not double-count; recompute actual calldata intrinsic",
+      "verdict": "ACCEPT_STATIC"
+    },
+    {
+      "evidence": "early_smoke.py:390-437, 438-499, 589-609; native_wei.py copied member is unpinned",
+      "requirement": "nonce, balance, canonical, STOP, source and signer boundary unchanged",
+      "verdict": "REJECT_INTEGRATED_PIN"
+    },
+    {
+      "evidence": "original gas-plan byte copy and T281 rule object hash 45e5024d...",
+      "requirement": "all_in_upper=120000; ceil x1.3; maxFee=3x base; six caps/floor keep original rules SHA",
+      "verdict": "ACCEPT_RULES_ONLY"
+    }
+  ],
+  "formula_probe": {
+    "candidate_source_executed": false,
+    "classification": "formula_only_not_candidate_integration_test",
+    "command": "python3 -I GAS-ARITHMETIC-PROBE.py",
+    "exit": 0,
+    "socket_guarded": true,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_sha256": "029e78a70e88daec90bbcf013f2431efdf82662147d0d9cd7b1160f867b9c4e1"
+  },
+  "gas_plan_material": "NOT_FINAL",
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "production_actions": {
+    "key_reads": 0,
+    "network": 0,
+    "rpc": 0,
+    "signatures": 0,
+    "ssh": 0,
+    "submissions": 0
+  },
+  "provenance_limitation": "Dispatch is the actual C2 dispatch and supplies actual_pid=14025. It does not contain executor_pid/author_uuid/reviewer_uuid/executor_output_path/executor_output_sha256 fields required by candidate verify_review_provenance; no wrapper or commit was fabricated. ART commit remains pending.",
+  "reviewer": {
+    "dispatch_sha256": "725d9844f851287801bd575fa5404ab71685f9449e72c66e505ba469779c59c4",
+    "effort": "xhigh",
+    "model": "gpt-6-luna",
+    "pid": 14025,
+    "pid_source_dispatch": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t482-smoke-inlock-final-delta-20261016T125011Z/dispatch.json",
+    "role": "independent_review",
+    "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116"
+  },
+  "rules": {
+    "all_in_upper_gas_units": 120000,
+    "create_cap_wei": 300000000000000,
+    "day_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+    "max_fee_formula": "3*base_fee_wei",
+    "native_floor_wei": 400000000000000,
+    "relation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+    "smoke_cap_wei": 30000000000000,
+    "trace_gas_relation_to_intrinsic": "includes_intrinsic"
+  },
+  "schema": "t482-independent-gas-review-opinion/v1",
+  "source_bindings": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "native_wei.py_copied": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "native_wei.py_expected": "2c8113a5e91e0aa889dea92bf65e77c2480716a8409aeaf1c816b6d6c104efcc"
+  },
+  "static_evaluator_logic": "ACCEPT",
+  "verdict": "REJECT"
+}

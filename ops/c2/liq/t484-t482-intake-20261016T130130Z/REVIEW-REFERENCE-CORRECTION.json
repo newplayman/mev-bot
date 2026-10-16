@@ -1,0 +1,12 @@
+{
+  "T475_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+  "T477_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/review.json",
+  "T477_sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75",
+  "action": "Additive correction only; review.json and T475/T477 original files were not rewritten.",
+  "applies_to": "review.json",
+  "cause": "manual hash transcription error in newly generated T482 review.json",
+  "correct_T475_sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+  "field": "prior_review_preserved.T475_sha256",
+  "incorrect_value_in_review_json": "2d872af7691a1ab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+  "schema": "t482-review-reference-correction/v1"
+}

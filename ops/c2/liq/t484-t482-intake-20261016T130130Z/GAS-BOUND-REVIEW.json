@@ -1,0 +1,29 @@
+{
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "candidate_source_sha256": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+  },
+  "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t482-smoke-inlock-final-delta-20261016T125011Z/dispatch.json",
+  "executor_dispatch_sha256": "725d9844f851287801bd575fa5404ab71685f9449e72c66e505ba469779c59c4",
+  "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t482-20261016T125011Z/GAS-REVIEW-OPINION.json",
+  "executor_output_sha256": "e1408e54b7a8ab1ce346127908dabf0c3704a92dd679d4287f0b4368107f71dc",
+  "executor_pid": 14025,
+  "gas_rules": {
+    "all_in_upper_gas_units": 120000,
+    "create_cap_wei": 300000000000000,
+    "day_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+    "max_fee_formula": "3*base_fee_wei",
+    "native_floor_wei": 400000000000000,
+    "relation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+    "smoke_cap_wei": 30000000000000,
+    "trace_gas_relation_to_intrinsic": "includes_intrinsic"
+  },
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "verdict": "REJECT"
+}

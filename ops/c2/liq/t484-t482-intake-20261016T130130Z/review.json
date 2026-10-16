@@ -1,0 +1,143 @@
+{
+  "GAS_CODE_VERDICT": "REJECT",
+  "NEW_ENTRYPOINT_VERDICT": "REJECT",
+  "TERMINAL_EVIDENCE_VERDICT": "REJECT",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "authorization": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t468-smoke-finalgate-newscope-draft-20261016T112420Z/USER-AUTH-DRAFT.txt",
+    "sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4"
+  },
+  "candidate_closure_sha256": "c6ea60b6785f3797a6267982de27de104029dbf79320279347bb23fdb45b9a46",
+  "candidate_manifest_entries": 410,
+  "candidate_manifest_sha256": "1ffa90285bce8e9c1f2968d193d1418de70b7d61e3485ee5af805a1efc4c40df",
+  "candidate_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+  "conditions": [
+    "C2/author must publish a new unique fully matching 410-entry freeze; this review does not follow the moved source.",
+    "Only after a full matching freeze rerun new delta, T472, T273, T436, and synthetic RPC42-to-signer tests with every socket blocked.",
+    "After code review, C2 supplies an actual ART commit/path and a provenance dispatch/output compatible with the candidate verifier; then rebind the gas plan and recalculate all 18 binding keys.",
+    "T1J/level1 and production readonly/stat/append remain separate later gates; this review does not authorize any production action."
+  ],
+  "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t482-smoke-inlock-final-delta-20261016T125011Z/dispatch.json",
+  "dispatch_sha256": "725d9844f851287801bd575fa5404ab71685f9449e72c66e505ba469779c59c4",
+  "expected_bindings": {
+    "key_count": 18,
+    "path": "EXPECTED-BINDINGS.json",
+    "status": "PRELIMINARY_NOT_FINAL",
+    "trusted_root_file": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+    "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  },
+  "findings": [
+    {
+      "assessment": "Three mismatching file bodies were not read further; no claim about their new semantics.",
+      "evidence": "MANIFEST-CHECK.json",
+      "id": "T482-F1",
+      "member_mismatches": [
+        {
+          "copied_sha256": "ca5bad5649c5a6b013b946b7480e21228bef934b982394aa6276630fe3686d02",
+          "copied_size_bytes": 12170,
+          "expected_sha256": "89e18f84b40e50e2de606cbbacc609dcdc202489a52c7c8eff3ce4d184a1d86e",
+          "expected_size_bytes": 11527,
+          "path": "append_t472_final_sign_boundary_once.py"
+        },
+        {
+          "copied_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+          "copied_size_bytes": 39928,
+          "expected_sha256": "2c8113a5e91e0aa889dea92bf65e77c2480716a8409aeaf1c816b6d6c104efcc",
+          "expected_size_bytes": 39111,
+          "path": "native_wei.py"
+        },
+        {
+          "copied_sha256": "67e7a0783ee5d4a381eeadfcca5c8a340e11b90caee63cf9b281a4817acee542",
+          "copied_size_bytes": 23647,
+          "expected_sha256": "0cf6df79b319d8c58a0be75b701c3120eae9a94bbfb4904664514e6045370bde",
+          "expected_size_bytes": 21820,
+          "path": "tests/test_t472_cost_terminal.py"
+        }
+      ],
+      "severity": "BLOCKING",
+      "title": "410项源副本与声明manifest有三项不匹配"
+    },
+    {
+      "assessment": "This is a reviewability rejection caused by F1, not an assertion that unobserved source contains the T477 defect.",
+      "id": "T482-F2",
+      "required_checks_status": {
+        "CLI_has_no_evidence_override": "UNKNOWN",
+        "append_exact_RID_only_once_and_preserve_seq0_to7": "UNKNOWN",
+        "flock_before_fixed_evidence_and_ledger_read": "UNKNOWN",
+        "old_seq5_reload": "UNKNOWN",
+        "rejected_failure_matrix_and_permanent_artifact": "UNKNOWN",
+        "same-round_chain_latest_pending_balance_after_lock": "UNKNOWN",
+        "snapshot_time_strictly_after_lock": "UNKNOWN"
+      },
+      "severity": "BLOCKING",
+      "title": "终态锁内delta无法在匹配字节上复核"
+    },
+    {
+      "assessment": "Static GasPlan evaluator checks pass, but its imported cap constants and integrated runtime cannot be certified against the declared final native source.",
+      "id": "T482-F3",
+      "severity": "BLOCKING",
+      "source_lines": "early_smoke.py:287-288,331-334,480-492",
+      "title": "Gas integration depends on mismatched native_wei.py"
+    }
+  ],
+  "gas_review": {
+    "bound_review_path": "GAS-BOUND-REVIEW.json",
+    "final_art_commit": "PENDING_ART_COMMIT",
+    "gas_plan_material": "NOT_FINAL",
+    "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+    "opinion_path": "GAS-REVIEW-OPINION.json",
+    "proposed_plan_path": "gas-plan.json",
+    "static_evaluator_logic": "ACCEPT",
+    "verdict": "REJECT"
+  },
+  "known_nonblocking_baseline_limitation": "T1J10:20 generic settle/held limitation is not reopened.",
+  "observed_utc": "2026-10-16T12:55:16Z",
+  "prior_review_preserved": {
+    "T475_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+    "T475_sha256": "2d872af7691a1ab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+    "T477_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/review.json",
+    "T477_sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75",
+    "old_tests_reused": false,
+    "rewritten": false
+  },
+  "production_actions": {
+    "HTTP": 0,
+    "RPC": 0,
+    "SSH": 0,
+    "feed": 0,
+    "key_read": 0,
+    "production_ledger_read": 0,
+    "production_ledger_write": 0,
+    "production_lock": 0,
+    "service_lifecycle": 0,
+    "signature": 0,
+    "socket_external": 0,
+    "submit": 0
+  },
+  "reviewed_snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t482-20261016T125011Z/t482-final-snapshot",
+  "reviewer_effort": "xhigh",
+  "reviewer_model": "gpt-6-luna",
+  "reviewer_os_pid": 14025,
+  "reviewer_pid_source": "C2 dispatch actual_pid",
+  "reviewer_session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "role": "independent_review",
+  "schema": "t482-independent-review/v1",
+  "scope_verdicts": {
+    "copied_member_integrity": "REJECT_407_OF_410",
+    "gas_code_integrated": "REJECT_UNPINNED_NATIVE_DEPENDENCY",
+    "gas_evaluator_logic": "ACCEPT_STATIC_SUBCOMPONENT",
+    "gas_material": "NOT_FINAL",
+    "manifest_declaration_and_closure": "ACCEPT",
+    "new_entrypoint": "REJECT_UNVERIFIABLE_PINNED_BYTES",
+    "production_readiness": "DOWNSTREAM_NOT_REVIEWED",
+    "terminal_evidence": "REJECT_UNVERIFIABLE_PINNED_BYTES"
+  },
+  "tests": {
+    "candidate_tests_executed": 0,
+    "formula_probe_exit": 0,
+    "old_T475_T477_reused": false,
+    "path": "TEST-RUN-INDEX.json"
+  },
+  "verdict": "REJECT"
+}

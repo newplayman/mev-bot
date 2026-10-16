@@ -1,0 +1,34 @@
+{
+  "fields_C2_must_supply_after_review": [
+    "gas-plan.json.art_git_commit",
+    "gas-plan.json.art_review_path",
+    "gas-plan.json.gas_bound_review_sha256 if GAS-BOUND-REVIEW changes",
+    "GAS-BOUND-REVIEW executor dispatch/output fields only from a real compatible dispatch record",
+    "final gas-plan SHA and all 18 recalculated binding values"
+  ],
+  "immutable_gas_rules": {
+    "all_in_upper_gas_units": 120000,
+    "create_cap_wei": 300000000000000,
+    "day_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+    "max_fee_formula": "3*base_fee_wei",
+    "native_floor_wei": 400000000000000,
+    "relation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+    "smoke_cap_wei": 30000000000000,
+    "trace_gas_relation_to_intrinsic": "includes_intrinsic"
+  },
+  "immutable_gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "note": "Because this review is REJECT, C2 cannot obtain acceptance by changing metadata alone.",
+  "required_before_finalize": [
+    "new unique freeze with all 410 source members exactly matching its manifest",
+    "complete candidate tests after freeze passes",
+    "independent gas review of the frozen native_wei.py and appended delta",
+    "actual C2 ART git commit id and repo-relative ART review path",
+    "actual review dispatch/output provenance matching verify_review_provenance schema",
+    "rebuild GAS-BOUND-REVIEW and gas-plan hashes if review bytes change",
+    "recompute all 18 main.binding keys and preserve final outputs"
+  ],
+  "schema": "t482-c2-finalize-only/v1",
+  "status": "NOT_ELIGIBLE_FOR_METADATA_ONLY_FINALIZATION"
+}

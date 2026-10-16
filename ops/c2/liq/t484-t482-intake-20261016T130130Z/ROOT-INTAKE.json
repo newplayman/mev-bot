@@ -1,0 +1,88 @@
+{
+  "captured_utc": "2026-10-16T13:01:30.858624+00:00",
+  "review_sha256": "72f8757e2abc7cc5eb75beb4127515a2482aff08e626346620aeee98bf983307",
+  "verdict_preserved": "REJECT",
+  "old_manifest": "1ffa9028",
+  "mismatch_count": 3,
+  "gas_arithmetic_probe": {
+    "actual_exit": 0,
+    "declared_exit": 0,
+    "stdout_sha_match": true,
+    "stderr_sha_match": true,
+    "candidate_code_executed": false,
+    "candidate_integration_tests_executed": 0
+  },
+  "artifacts": [
+    {
+      "file": "review.json",
+      "sha256": "72f8757e2abc7cc5eb75beb4127515a2482aff08e626346620aeee98bf983307"
+    },
+    {
+      "file": "REPORT.md",
+      "sha256": "693fe5b7fddbb257c79e05b775542d66808f4743317056727702f3df581168bf"
+    },
+    {
+      "file": "GAS-BOUND-REVIEW.json",
+      "sha256": "3d82267c14e3f07f8bbb30d76b7d4c360c47e28ffb14743fb412b4b0e339073e"
+    },
+    {
+      "file": "GAS-REVIEW-OPINION.json",
+      "sha256": "e1408e54b7a8ab1ce346127908dabf0c3704a92dd679d4287f0b4368107f71dc"
+    },
+    {
+      "file": "gas-plan.json",
+      "sha256": "8b263e5c29ae96b9069ac6ce1f0d662f07cc65f0917a2c3c136638529fa5712d"
+    },
+    {
+      "file": "EXPECTED-BINDINGS.json",
+      "sha256": "ff4856afd6bf6a170e0c0d85e80ed412b34c0584b14314f0cb4eb023ab76c045"
+    },
+    {
+      "file": "SOURCE-MATERIAL-CHECK.json",
+      "sha256": "f5b04d6e7e2d1befd965ca049fb37c57d1f37d00043966d62ae83b320a95e0a0"
+    },
+    {
+      "file": "TEST-RUN-INDEX.json",
+      "sha256": "d70796d116f7ba82b63055379ebf38b4d5c6586620449e54065034a6304a6a64"
+    },
+    {
+      "file": "REVIEW-FINALIZE-ONLY.json",
+      "sha256": "cb5c9b7ed6204fea4d777261ca568b044fc488469d49746599e610fa8b5bd2f9"
+    },
+    {
+      "file": "REVIEW-REFERENCE-CORRECTION.json",
+      "sha256": "003848523ad0f58192faf9f8c0420502bdefe07cf07aa46cc0573475fde377e6"
+    },
+    {
+      "file": "gas_arithmetic_probe.stdout.txt",
+      "sha256": "029e78a70e88daec90bbcf013f2431efdf82662147d0d9cd7b1160f867b9c4e1"
+    },
+    {
+      "file": "gas_arithmetic_probe.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "gas_arithmetic_probe.exit.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  ],
+  "latest_review_dispatch": {
+    "task": "T483",
+    "business_task": "T479 authoritative732 final same nonauthor STOP and locked reconciliation supplement",
+    "kind": "codex",
+    "tier": 2,
+    "attempt_in_tier": "same reviewer final author STOP delta per T1J12:54",
+    "resume_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z",
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T483-SMOKE-FINAL-STOP-DELTA-20261016T125612Z.md",
+    "spec_sha256": "4fb1ec5114c7f7d1d2290522577bac41bf746be7dd505437287aef0e8f73282d",
+    "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z/luna-high.log",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "actual_pid": 21491,
+    "start_utc": "2026-10-16T12:59:12.698202+00:00"
+  },
+  "t2_author_acceptance_not_substituted": true
+}
