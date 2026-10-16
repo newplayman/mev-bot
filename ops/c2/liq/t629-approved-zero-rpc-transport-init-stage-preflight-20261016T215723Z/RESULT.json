@@ -1,0 +1,47 @@
+{
+  "steps": [
+    {
+      "step": "01-transport",
+      "rc": 0,
+      "timeout": false,
+      "stdout_bytes": 105,
+      "stdout_sha256": "638a3ecbb466197e94b265c24025a9066776e90dde5bbd97ddc4b3092c34b9f8",
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "02-bootstrap",
+      "rc": 0,
+      "timeout": false,
+      "stdout_bytes": 411,
+      "stdout_sha256": "d999b640c391b7fea3c8303821e576f9dcb691eec66127032facb325b1403227",
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "03-stage",
+      "rc": 0,
+      "timeout": false,
+      "stdout_bytes": 83,
+      "stdout_sha256": "8221c35cd6c127e690f719a8d2315f6a1f4dcc15594ec6f457c367b81fda039d",
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "04-collector-preflight",
+      "rc": 0,
+      "timeout": false,
+      "stdout_bytes": 937,
+      "stdout_sha256": "30e46cb0e1ab406a039f2dced2af2c3d611ce399950f6b7243ed204fb8e04f57",
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "all_four_rc0": true,
+  "stopped_on_failure": false,
+  "RPC": 0,
+  "collector_run": false,
+  "approved_true_created": false,
+  "retry": false,
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t629-approved-zero-rpc-transport-init-stage-preflight-20261016T215723Z"
+}

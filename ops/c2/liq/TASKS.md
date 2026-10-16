@@ -2959,3 +2959,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T626 | 并行三文件组件授权已派，非最终sender | codex gpt-6-luna/high新会话；supervisor52328非模型 | 20261016T215004Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z；新ROOT隔离F001+正式decoder pureV3；游标/bootstrap仅方案，0生产动作 |
 
 | T628 | 同作者落实manager纠错，新ROOT准备 | luna/high同UUID01a146a6；supervisor53407非模型 | 20261016T215128Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t628-t624-user-manager-only-final-20261016T215128Z；T624终稿7e478仍无--user不收，独立错manager反例/SSH三参数/同步hash，0远程动作 |
+
+| T629 | 已批0RPC组一次完成，27RPC未批 | root按T1K逐SHA执行四步+指定原件只读取证 | 2026-10-16T21:57:23Z | ops/c2/liq/t629-approved-zero-rpc-transport-init-stage-preflight-20261016T215723Z；allrc0，实际proof78926496/genaf9c53b4，carry6282不增，0RPC/生产动作 |

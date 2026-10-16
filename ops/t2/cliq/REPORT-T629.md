@@ -1,0 +1,12 @@
+[DONE] T629 已批准0RPC四步一次完成，待另批27读
+
+原件：ops/c2/liq/t629-approved-zero-rpc-transport-init-stage-preflight-20261016T215723Z
+作者53408已退/ps rc1，批准FUTURE a6dcfca0与5pin逐字核同后按序transport→bootstrap→stage→preflight，各rc0/0stderr；未重试。
+实际proofSHA 78926496025887c4691c61f5e1a8c9126889d8b1cfab9b3f3511b39788cfd654
+实际genesis文件SHA af9c53b4ebed9c52f49d3cd3a6386edbe7447d6c223c8a474651a94aa0a6a5cd
+rowSHA 3fc62aca011b9e31618f297f412acc8798969fc067f4d8f9abe438ffc5cb4e0c
+继承6282/5659/3571161，diagnostic_attempts0；冻结a319 read_carry对本地实际genesis离线验证ACCEPT。
+只读取证remote helper cd7c71c8/stagee6211c9a/researchtarba10/collectora319/indexae2810ae全同；legacy531942dc仍同。
+已建新研究目录/研究锁/一次genesis/proof及29文件stage；未写生产账本/锁/key/STOP，未启停服务。
+4动作+1次实际proof/genesis/SHA只读取证SSH；所有完整stdout/stderr/rc保留，RPC0，未生成approved=true，未执行--run。
+后续27RPC须本级另绑此proofSHA批准，当前不执行。

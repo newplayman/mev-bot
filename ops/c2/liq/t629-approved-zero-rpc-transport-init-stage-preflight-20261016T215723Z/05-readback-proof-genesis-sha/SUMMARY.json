@@ -1,0 +1,68 @@
+{
+  "path": "ops/c2/liq/t629-approved-zero-rpc-transport-init-stage-preflight-20261016T215723Z/05-readback-proof-genesis-sha",
+  "rc": 0,
+  "timeout": false,
+  "stdout_bytes": 3689,
+  "stdout_sha256": "1802724e0ffaf23b0a2465371a0231f9cc69f4e31507d72d791474fbdfa4ac0f",
+  "stderr_bytes": 0,
+  "RPC": 0,
+  "writes": 0,
+  "remote_files": [
+    {
+      "bytes": 6703,
+      "mode": "0o600",
+      "path": "/data2/liq-t622-prepared-20261016T213730Z/bootstrap_first_init.py",
+      "sha256": "cd7c71c869a0a9b11d7c282baa984e472a27d25c8f4d8fc1eca4e23c68ff9472",
+      "stable_metadata": true
+    },
+    {
+      "bytes": 7170,
+      "mode": "0o600",
+      "path": "/data2/liq-t622-prepared-20261016T213730Z/stage_payload.py",
+      "sha256": "e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3",
+      "stable_metadata": true
+    },
+    {
+      "bytes": 102400,
+      "mode": "0o600",
+      "path": "/data2/liq-t622-prepared-20261016T213730Z/research-payload.tar",
+      "sha256": "ba10bf7ee3be188ceadae293400ee5c5594ff5c85411ca95188a1bb90a58c10b",
+      "stable_metadata": true
+    },
+    {
+      "bytes": 23346,
+      "mode": "0o600",
+      "path": "/data2/liq-t600-source143-trace-20261016T204000Z/collector_t618.py",
+      "sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+      "stable_metadata": true
+    },
+    {
+      "bytes": 10348,
+      "mode": "0o600",
+      "path": "/data2/liq-t600-source143-trace-20261016T204000Z/request-package/REQUEST-INDEX.json",
+      "sha256": "ae2810ae581161032f6fa99f3b4af4c4964cf55db1db2e1688b19cf81f293d50",
+      "stable_metadata": true
+    },
+    {
+      "bytes": 3695897,
+      "mode": "0o664",
+      "path": "/data2/liq-t578-final-call-fixed20-20261016T190438Z/accounting.jsonl",
+      "sha256": "531942dcb1663a501eb3b742da52712892a658a7bb856382ea07ae932f71af57",
+      "stable_metadata": true
+    },
+    {
+      "bytes": 1082,
+      "mode": "0o600",
+      "path": "/data2/liq-research-scope/proofs/t578-scope-inactive.json",
+      "sha256": "78926496025887c4691c61f5e1a8c9126889d8b1cfab9b3f3511b39788cfd654",
+      "stable_metadata": true
+    },
+    {
+      "bytes": 279,
+      "mode": "0o600",
+      "path": "/data2/liq-research-scope/carry.jsonl",
+      "sha256": "af9c53b4ebed9c52f49d3cd3a6386edbe7447d6c223c8a474651a94aa0a6a5cd",
+      "stable_metadata": true
+    }
+  ]
+}

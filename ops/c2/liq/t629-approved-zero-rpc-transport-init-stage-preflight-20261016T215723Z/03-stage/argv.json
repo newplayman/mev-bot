@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/python3 -B /data2/liq-t622-prepared-20261016T213730Z/stage_payload.py --stage-reviewed-tar /data2/liq-t622-prepared-20261016T213730Z/research-payload.tar"
+  ],
+  "stdin_sha256": null,
+  "start_utc": "2026-10-16T21:57:23.686412+00:00"
+}

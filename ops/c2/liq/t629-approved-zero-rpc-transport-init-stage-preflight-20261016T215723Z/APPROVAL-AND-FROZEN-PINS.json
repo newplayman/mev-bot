@@ -1,0 +1,36 @@
+{
+  "source": "T1K本会话批准一次0RPC组：transport→bootstrap→stage→collector_preflight；非零停，不重试/删除/覆盖",
+  "pins": {
+    "FUTURE-ARGV.json": "a6dcfca0cc49b8bcda9eed94289a6c8981391cee09a1d3e5bbe554725e6578ee",
+    "transport-package.tar": "878786725564985ffff0b10ce98f1a944e975d51c6e27b0235aabc9cc781f01a",
+    "bootstrap_first_init.py": "cd7c71c869a0a9b11d7c282baa984e472a27d25c8f4d8fc1eca4e23c68ff9472",
+    "stage_payload.py": "e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3",
+    "research-payload.tar": "ba10bf7ee3be188ceadae293400ee5c5594ff5c85411ca95188a1bb90a58c10b"
+  },
+  "author_actual_pid": 53408,
+  "author_execution": {
+    "actual_pid": 53408,
+    "rc": 0,
+    "log_bytes": 158172,
+    "end_utc": "2026-10-16T21:55:04.497241+00:00"
+  },
+  "author_ps_rc": 1,
+  "approved_order": [
+    "transport",
+    "bootstrap",
+    "stage",
+    "collector_preflight"
+  ],
+  "RPC_or_run_or_approved_true_authorized": false,
+  "ssh_prefix": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude"
+  ]
+}

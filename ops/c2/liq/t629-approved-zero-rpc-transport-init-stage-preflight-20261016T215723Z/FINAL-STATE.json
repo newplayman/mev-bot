@@ -1,0 +1,24 @@
+{
+  "all_four_steps_rc0": true,
+  "proof_sha256": "78926496025887c4691c61f5e1a8c9126889d8b1cfab9b3f3511b39788cfd654",
+  "genesis_file_sha256": "af9c53b4ebed9c52f49d3cd3a6386edbe7447d6c223c8a474651a94aa0a6a5cd",
+  "genesis_row_sha256": "3fc62aca011b9e31618f297f412acc8798969fc067f4d8f9abe438ffc5cb4e0c",
+  "counter_state": {
+    "counters": {
+      "logical": 6282,
+      "raw_seq": 5659,
+      "payload_bytes": 3571161
+    },
+    "last_sha256": "3fc62aca011b9e31618f297f412acc8798969fc067f4d8f9abe438ffc5cb4e0c",
+    "rows": 1,
+    "diagnostic_attempts": 0
+  },
+  "offline_frozen_read_carry_accept": true,
+  "legacy_remote_sha256": "531942dcb1663a501eb3b742da52712892a658a7bb856382ea07ae932f71af57",
+  "RPC": 0,
+  "collector_run": false,
+  "approved_true_file_created": false,
+  "new_remote_writes": "approved new research directories/helper/staged29/proof/genesis only",
+  "readback_only_additional_SSH": 1,
+  "no_retry_delete_or_overwrite": true
+}

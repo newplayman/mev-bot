@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/python3 -B -"
+  ],
+  "stdin_sha256": "a0caa6df385c193cd6c79f3b714b4245a191e3558b11d5107f7958f1e587cc20",
+  "scope": "user要求的实际proof/genesis/remoteSHA只读取证，非新增RPC或重执行四步"
+}
