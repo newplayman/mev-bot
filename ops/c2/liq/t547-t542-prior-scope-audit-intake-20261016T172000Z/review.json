@@ -1,0 +1,96 @@
+{
+  "task": "T542",
+  "business_task": "T538 user nonce equality narrow delta nonauthor review",
+  "verdict": "ACCEPT",
+  "verdict_note": "T538 narrow delta accepted: daily proof requirement safely removed in favor of strict pre-signing nonce equality gate (latest == pending == frozen_load.next_nonce == extension.next_nonce); all 65 candidate tests and 10 newly added counterexamples passed with 0 external egress; no loosening of caps, STOP, or safety sentinels.",
+  "timestamp_utc": "2026-10-16T17:14:00Z",
+  "process_info": {
+    "actual_pid": 42091,
+    "dispatch_sha256": "f938667d5997abf50807605f9a048ed0c2c91a3e2d75ee3c3e834fb3352ac635",
+    "spec_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T542-T538-NONCE-DELTA-INDEPENDENT-20261016T170417Z.md",
+    "spec_sha256": "2a9c58cda394b77deaf6886c65e7a0907d41ba5a01830222e5fc3d87f4036b3d"
+  },
+  "author_identity": {
+    "author_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+    "author_name": "luna",
+    "role": "sole author of money code"
+  },
+  "reviewer_identity": {
+    "reviewer_conversation_id": "602f29bf-98b8-4a3c-8da8-f7554b584d0b",
+    "reviewer_agent": "agy2",
+    "reviewer_model": "gemini-3.8-flash (High)",
+    "reviewer_role": "independent non-author reviewer",
+    "distinct_from_author": true
+  },
+  "target_candidate": {
+    "author_out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t538-20261016T165304Z",
+    "candidate_name": "candidate-r4-native-authority-t538-20261016T165304Z",
+    "source_manifest_sha256": "3bc01b6318cc2b11dac41726221645b146bae8df257eab99174372e4e6856d09",
+    "source_manifest_count": 50,
+    "out_manifest_sha256": "813878c5dcf99dc511a1572a9c86dbe386b638a7bb8547d3a791d692703e8dab",
+    "out_manifest_count": 119,
+    "diff_patch_sha256": "c8a88a21e0c495150853f80e6e005af43aee561bf91658097ab9b029b33f702a"
+  },
+  "review_checks": [
+    {
+      "id": "CHECK_1_MANIFEST_AND_BYTE_INTEGRITY",
+      "verdict": "ACCEPT",
+      "details": "All 50 files in SOURCE-MANIFEST-T538.json verified with 0 mismatches. Candidate copied byte-identically into ROOT under evidence-t542-20261016T170417Z."
+    },
+    {
+      "id": "CHECK_2_DIFF_SCOPE_NARROWNESS",
+      "verdict": "ACCEPT",
+      "details": "Diff against baseline T518 candidate touches strictly src/arb_runtime_adapter.py and 3 tests (test_t500_native_rebase.py, test_t518_native_loader_authority.py, test_t538_nonce_authority.py). No other source files altered."
+    },
+    {
+      "id": "CHECK_3_PROOF_RELAXATION_AND_STALE_PROOF",
+      "verdict": "ACCEPT",
+      "details": "Mandatory require_current_native_daily_proof removed from production paths. Stale proof day 2026-10-15 covering through 318 does not reject matching nonce 320, strictly conforming to user approval."
+    },
+    {
+      "id": "CHECK_4_PRE_SIGN_EXACT_NONCE_MATCH_GATE",
+      "verdict": "ACCEPT",
+      "details": "require_native_nonce_match enforces latest == pending == frozen_load.next_nonce == extension.next_nonce, and ensures latest nonce is in neither native nor extension used-nonces sets."
+    },
+    {
+      "id": "CHECK_5_ACCOUNTING_PINS_AND_LIMITS",
+      "verdict": "ACCEPT",
+      "details": "NativeWeiLedger.evaluate and all frozen pins (native62241, bridge d856, r2 98ab, early9769) are completely byte-identical. Real 11-row ledger fixture SHA b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a, cumulative 70810646466000 wei, daily/rollback 665544816000 wei, and consecutive reverts=1 are preserved. No relaxation of caps, floor, UNKNOWN, STOP, circuit breakers, or calldata N+1 protection."
+    },
+    {
+      "id": "CHECK_6_COUNTEREXAMPLES_AND_NEGATIVE_CASES",
+      "verdict": "ACCEPT",
+      "details": "Verified 10 comprehensive counterexamples: 321/321 rejected, latest!=pending rejected, bool/negative/None/type-unknown rejected, extension tampered nonce/used-nonces rejected, pending/UNKNOWN/STOP/ledger concurrent mutation rejected, empty ledger or fake proof substitution rejected."
+    },
+    {
+      "id": "CHECK_7_ORDER_AND_CALLSITE_SPECIAL_AUDIT",
+      "verdict": "ACCEPT",
+      "details": "send_once pre-lock executes only local frozen native safety gate require_native_accounting_ready(prelock_native_state) without chain nonce observation or new RPC; after acquiring WalletLock, reloads native and extension; calls read_snapshot before reservation and before signature; strictly enforces equality; readonly_preflight uses identical snapshot gate."
+    },
+    {
+      "id": "CHECK_8_INDEPENDENT_PATHS_AND_DOCS",
+      "verdict": "ACCEPT",
+      "details": "create_entrypoint is an independent bootstrap caller not invoked by R4 runtime; official submit_post(post=None) production fallback matches source and tests executed with 0 real connections."
+    },
+    {
+      "id": "CHECK_9_INDEPENDENT_TEST_RUN_AND_NETWORK_ISOLATION",
+      "verdict": "ACCEPT",
+      "details": "Independent run of 65 candidate tests + 10 counterexamples (75 total) passed with exit code 0; 0 external egress attempts; 2 loopback connections (both to 127.0.0.1); peak RSS 63,782,912 bytes (well below 4 GiB)."
+    }
+  ],
+  "raw_test_run": {
+    "run_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t542-20261016T170417Z/raw-tests/T542-run",
+    "exit_code": 0,
+    "tests_run": 75,
+    "candidate_tests_count": 65,
+    "counterexample_tests_count": 10,
+    "external_attempts_blocked": 0,
+    "loopback_connects": 2,
+    "peak_rss_bytes": 63782912,
+    "stdout_raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_raw_sha256": "081c4ee33d99a21c310bf55cca0d660ea5547bcfa093feb4ddef1e2433b9bd54",
+    "exit_json_sha256": "5fa7ffaa6a65209f9bd63d0fefed2cdbb443248b726f67151e090599022a14ad",
+    "egress_json_sha256": "1be8263bb44df2ee5b2690938199119542c2f5e4a492fb74ac7a91e64cadfde6"
+  },
+  "external_conditions_disclaimer": "Acceptance scope is strictly the T538 component delta. Upstream/downstream external conditions (including POSTHOC >= 14/20/v31e, live readonly on production host, Level-1 A-audit final signoff, and user explicit batch authorization) remain prerequisite external conditions and are not replaced by this component review."
+}

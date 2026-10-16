@@ -1,0 +1,29 @@
+{
+  "status": "RAW_REVIEW_ACCEPT_RETAINED_SUPERSEDED_FOR_BATCH",
+  "artifact_count": 111,
+  "mismatches": [],
+  "source_manifest_sha256": "3bc01b6318cc2b11dac41726221645b146bae8df257eab99174372e4e6856d09",
+  "raw_verdict": "ACCEPT",
+  "review_sha256": "d62d62a809eb96e5d3c64089c00233ab8264c791b385d97bbd4dbb36310df5b4",
+  "actual_pid": 42091,
+  "dispatch_sha256": "f938667d5997abf50807605f9a048ed0c2c91a3e2d75ee3c3e834fb3352ac635",
+  "original_tests": 75,
+  "original_failures": 0,
+  "original_external_attempts": 0,
+  "root_additional_tests": 0,
+  "root_additional_test_reason": "old rule superseded by T1J17:08; raw evidence/hash validated, do not rerun obsolete rule as readiness proof",
+  "must_supplement_after": "T545 new source freeze",
+  "agy2_resume_interface_exposed": false,
+  "reviewer_conversation_id_self_reported": "602f29bf-98b8-4a3c-8da8-f7554b584d0b",
+  "conversation_id_not_substituted_for_actual_pid_dispatch": true,
+  "source_modified": false,
+  "production_actions": false,
+  "pins": {
+    "review.json": "d62d62a809eb96e5d3c64089c00233ab8264c791b385d97bbd4dbb36310df5b4",
+    "OUT-MANIFEST-T542.json": "2295742492574cac30c511e331812da62558e8baed0fd197a62cc7ddd2d316dc",
+    "REPORT-T542.md": "0d1f8aec9bdafb998bf9cadff367e5ba948ade26d0d141e28304530590964bdd",
+    "raw-tests/T542-run/stderr.raw": "081c4ee33d99a21c310bf55cca0d660ea5547bcfa093feb4ddef1e2433b9bd54",
+    "raw-tests/T542-run/exit.json": "5fa7ffaa6a65209f9bd63d0fefed2cdbb443248b726f67151e090599022a14ad",
+    "raw-tests/T542-run/egress.json": "1be8263bb44df2ee5b2690938199119542c2f5e4a492fb74ac7a91e64cadfde6"
+  }
+}

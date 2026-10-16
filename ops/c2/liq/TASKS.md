@@ -2509,3 +2509,15 @@ DIFF-R4-R5.patch仅第4条，待最终源和全部前置齐填FINAL-BINDINGS再�
 42091     1 07:32 S    agy
 47356     1 02:54 R    agy
 47983 47982 02:11 Ss   codex
+
+
+## T547 2026-10-16T17:20:28.180738+00:00
+[ESCALATE] T547 T542实际审查原件收档，旧范围ACCEPT不作连续20笔放行。
+
+review SHAd62d62a809eb96e5d3c64089c00233ab8264c791b385d97bbd4dbb36310df5b4，OUT 2295742492574cac30c511e331812da62558e8baed0fd197a62cc7ddd2d316dc/111根逐SHA字节全同；spec2a9c58cd/actual42091/dispatchf938667d5997abf50807605f9a048ed0c2c91a3e2d75ee3c3e834fb3352ac635一致，作者UUID01a14430…不同执行器。原65+10=75tests0/0外连/2回环/RSS约60.8MiB；候选与审查脚本禁删扫描0命中。根未重复跑已被替换的native321拒用例。
+
+旧组件限定T538 source3bc01b63/50；其321与native320不符即拒，是16:52旧spec要求，但17:08已证明锁死第二笔。本轮不把raw verdict改REJECT/伪写，也不把它当T545新规则审过。原件与测试保留，待T545原作者新源冻结后，沿同非作者审查材料补delta，验证native SHA锚/严格extension已闭环next/第二笔321可达。此为范围新增，不记T542质量失败。
+
+identity：review自报conversation602f29bf…，真实PID42091/dispatch经根核；当前agy2接口仅wt/spec/log/effort，无resume透传，C2不擅改入口或绕过。后续可沿原WT/旧review链补delta，实际新PID与会话信息如实，不冒同UUID；该能力限制已报一级，不影响原作者继续修。
+
+T54547983、T53514888、T54447356原任务继续；0生产readonly/key/账本写/签发。最终源A审请求待新delta审后统一更新。

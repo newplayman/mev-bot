@@ -1,0 +1,18 @@
+{
+  "task": "T542",
+  "business_task": "T538 user nonce equality narrow delta nonauthor review",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": "1 newly authorized T538 delta independent review",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t542-20261016T170417Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t542-t538-nonce-delta-independent-20261016T170417Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T542-T538-NONCE-DELTA-INDEPENDENT-20261016T170417Z.md",
+  "spec_sha256": "2a9c58cda394b77deaf6886c65e7a0907d41ba5a01830222e5fc3d87f4036b3d",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t542-t538-nonce-delta-independent-20261016T170417Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 42091,
+  "start_utc": "2026-10-16T17:04:21.091432+00:00"
+}
