@@ -623,3 +623,6 @@
 - T364 [PARTIAL-MANIFEST/REJECT-TOOL-1] 2026-10-16T14:42:05.170452+00:00 88215截止1202s，root59/59缺extra0清单接受；真实collect分支空/仅合成replay/写死59判词，未运行。账32ddd6b6/1433528不变，详T367。
 - T368 [IN-PROGRESS] 2026-10-16T14:42:05.170452+00:00 同任务tier1/agy2/gemini-3.8-flash/high/attempt2 PID6519 retained45267/1200s双wake，真实59 REVM/cache路径，worker0RPC，后根原帽；OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t368-real-revm-cache-quality2-bcwe6ujw
 - T366 [DONE-C-MEASUREMENT-ONLY] 2026-10-16T14:42:05.170452+00:00 98712外层截止但实际review exit0/完整书面/3raw核齐；所有统计差0、账/源同。T369接受离线测量，净/gas/head全链仍UNKNOWN，不再派C轮。
+
+- T368 [FAILED-NO-DELIVERY-2] 2026-10-16T14:53:31.813015+00:00 6519实635.68s退出，log0B/Mac0交付/限定AMD根0/WT tracked无改；原账32ddd6b6/1433528不变。T370登记第一档2次失败。
+- T371 [IN-PROGRESS] 2026-10-16T14:53:31.813015+00:00 同任务tier2/codex/gpt-6-luna/effort xhigh/attempt1 PID16164 retained51356/1200s双wake；真实59费用cache工具，worker0RPC/后root原帽，不重开C测量。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t371-real-revm-cache-tier2-c6hb7i31
