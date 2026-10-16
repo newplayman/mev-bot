@@ -1,0 +1,12 @@
+禁止rm/unlink/shutil.rmtree/os.remove/TempDir自动清理/覆盖重建；所有新产物只追加到 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-20261016T101012Z，mkdtemp保留；禁宽ps/cmdline/environ。禁外连/SSH/生产RPC/feed/真实key/生产锁/资金账本写入/签发；仅合成key+127假服务。禁止改AGENTS/候选SMOKE/v31d源码/冻结r2_sender原语。
+
+用户T1J10:08明确新R3窄单(新范围首轮)，非重复R2质量第3轮：codex exec gpt-6-luna effort xhigh，档2第1次，20min检查点。你写候选和离线测试，不实际生产应用。
+基线T434已交并根验24SHA/30tests组件ACCEPT，源码 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t434-minimal-sender-r2-20261016T092930Z/evidence-20261016T092930Z/candidate-20261016T093200Z，digest6625f3bcf09326db5d1b27b58efae7bd778cd8c8462a43b6f7068cf6e111da54。
+只增量三项，禁止扩D2-D4/尾延迟优化：
+1 rebase冻结native到SMOKE新候选 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z/native_wei.py SHA25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302(尚待T443/T1J审，不等于生产授权)。仅复制该模块、相关原样依赖并刷新pin/兼容new not_submitted测试；不改它，生产归零/ledger UNKNOWN不碰。证明旧失败5行副本仍拒，新授权终态6行副本可读且nonce319/cumulative70145101650000不变；生产artifact永久依赖路径语义不能抹掉。同锁/伴生schema仍是提案待批，不能以新代码消除其审查。
+2 接T446离线unsigned calldata桥作为唯一来源：并行作者OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t446-calldata-bridge-20261016T100900Z/evidence-20261016T100900Z。先做桥接口适配/缺桥fail-closed测试；不自己写第二份ABI编码器。等其BRIDGE-INTERFACE.json/冻结代码/manifest交后复制原字节+SHA钉，测试真实2条SHA100%才能认可绑定，不修改amount/legs/minOut/minProfit/deadline/maxBlock来碰hash。若该桥因原输入缺字段不能真绑定，保留准确PENDING，仍可交可证rebase与接口组件，不伪称R3生产完成，不去网上补字段。桥输出供POSTHOC-lite和本sender同一冻结码，任意上游标量/boolean都不能替代hash核。
+3 按一级关注项核实际生产提交调用图：sender_primitive.py official_submit_post在post=None时是否死码？ArbCoordinator.send_once实进何入口？说明精确line+导入关系，用注入127假服务覆盖与生产相同分支(post=None通过mock冻结transport)；固定route rh_official/UA/8000ms/仅1次、不回退不重试，不扩路由不新hostledger。若真死码删不得，保留标注，不无关改钱路径。
+
+沿用R2预算拒例：已花3e14+新2e14>4e14拒/未知预留计1次/跨日累计不清0；EIP55/value0/只签一次/错误敏感值不回显/15确认/缺证拒绝；新R3回归30tests与新增原始stdout/stderr/exit。所有测试产物签名原字节/key不进stdout/report，合成key临时文件可600留存，禁删除。真实资金schema/正式USD-wei帽/价格来源/真实smoke/6h/POSTHOC70%/完整A类独审及实际发送机readonly/用户批次原文都尚未齐，默认readonly/live disabled，不能把JSON自称authorized当用户本人授权。
+
+交付完整manifest、相对R2窄diff、REPORT、LIMITATIONS、真实native兼容tests原件与SHA、bridge绑定覆盖率/缺项、CALL-GRAPH.md。总是说明当前生产NOT_READY；一级完整A审只在R3整合后一次做。不得擅改原始任务/其它作者ROOT，不指令t2发钱。无外连/无生产写/无真实签发。

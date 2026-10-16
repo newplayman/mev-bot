@@ -1,0 +1,23 @@
+{
+  "window": "strict 0..600s from start; original timer included sample621.8s, retained separately",
+  "n": 26,
+  "first": {
+    "elapsed_s": 5.209868431091309,
+    "utc": "2026-10-16T09:59:11.835818+00:00",
+    "rss_mib": 62.97265625,
+    "load1": 0.0908203125
+  },
+  "last": {
+    "elapsed_s": 597.8226056098938,
+    "utc": "2026-10-16T10:09:06.011226+00:00",
+    "rss_mib": 111.80078125,
+    "load1": 0.03076171875
+  },
+  "ols_mib_per_min": 2.417940877441886,
+  "sampled_min_mib": 62.97265625,
+  "sampled_max_mib": 137.71875,
+  "median_interval_s": 23.77139401435852,
+  "sampling_limitation": "20s sleep plus SSH/parse overhead; actual cadence about24s, not exact20s. OLS uses observed timestamps. Peak is sampled maximum, not kernel VmHWM.",
+  "stop_triggered": false,
+  "continues_shadow": true
+}

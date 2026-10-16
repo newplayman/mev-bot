@@ -1,0 +1,11 @@
+# T450 终态追加专项审准备（不是执行指令）
+
+最终作者SOURCE manifest=e184cc5aa1af280c0ca564aa0beb473ad2268cb464b7de7b06c7449def0e37c8，93项；native=25c5a577；append入口=aee69098。T443非作者actual35300已观察新增两路径与最终SHA，尚待其完整结论；此目录目前不含独审/level1 ACCEPT，不构成任何生产追加或发送许可。
+
+新18键EXPECTED-BINDINGS从early_smoke.main冻结AST实跑计算，材料只A地址变更。旧91/e051中间版及旧18角色不复用。待非作者对e184完整审核ACCEPT后，C2把真实dispatch/UUID/原报告/测试/commit blob证据打包新independent_review并提交ART，再请T1J出新18键level1与终态追加专项审。
+
+追加前同轮只读对账计划：只能t2在专项审ACCEPT后持原生产wallet flock，立即检查生产ledger SHA仍为原5行caece7c1…，核chain0x1237、latest=pending319、余额1798090000727195、T273 submit-audit缺席且无上链痕迹。snapshot_utc须晚于本次取锁时间，不能用09:09夹具或C2早前快照。任一不符停止且不追加，报T1J。
+
+冻结append入口把原失败报告复制到生产ledger旁专用EVIDENCE_DIR，failure与reconcile永久绝对路径，文件0400/目录0500；proof钉两artifact SHA。追加一次仅释放rid rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb，不推进nonce319/不清累计70145101650000。之后_load验证可重读，重复入口在RPC前拒绝。C2不持锁、不运行此入口，不写账。
+
+追加完成后以同93源及新双角色资格跑实盘同CLI readonly全路径，证明永久artifact能重载；key只stat；T1J逐SHA最终终审后才1笔≤3e13烟雾。到10/17 00Z proof到期则新日重建+重做readonly/终审，不沿用旧T420或旧gate5。

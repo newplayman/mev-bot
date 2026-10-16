@@ -1,0 +1,14 @@
+禁止rm/unlink/shutil.rmtree/os.remove/TempDir自动清理/覆盖重建；新路径只建不删，mkdtemp保留；禁止宽ps/cmdline/environ，仅已知PID安全字段。禁止任何socket联网(写sitecustomize/audit hook拦外连)，禁止SSH/HTTP/RPC/feed/key/签名/提交/生产锁/生产写账；禁止改AGENTS和影子v31d源码ROOT。
+
+你是三级，gemini-3.8-flash effort high，第一档第2次。任务已授权须实际写码+离线测试，不能只出计划。时间20min检查点，所有产物只写 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t449-calldata-bridge-agy-r2-20261016T101323Z/evidence-20261016T101323Z。
+一级T1J10:06裁定最小离线calldata桥：使用冻结影子编码规则、真实nodestate would-send记录重建executeArbN。桥一份冻结源码将同时喂POSTHOC-lite和最小sender，不维护两套。不是签名代码，0交易0部署。
+真实输入 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t446-calldata-bridge-inputs-20261016T100723Z/nodestate-would-send-journal.jsonl 和 nodestate-events-would-send-selected.jsonl；原运行实盘已批准保持跑，不能改不重启。
+冻结Rust规则同 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t446-calldata-bridge-inputs-20261016T100723Z/frozen-source/g2_calldata.rs、g2_universe.rs、bin/g2_live_shadow.rs。用SOURCE SHA逐项校验并写新manifest。真实2条N89990566/89991226，sha分别a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5 和 f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269，字节1572/932。
+重要实核：journal只有event_id/nonce/sequence/摘要/fee/gross/epoch，不含legs。完整事件discovery里有legs/fee/zfo/amount_in/amount_out，exec_sim里有gas_cost/safety_margin/maxBlock，head_ts_s可供deadline。某些每腿minOut/poolKey可能未保存：要先建立逐字段来源表，从同冻结编码/数学推导已记录可唯一还原的量；绝不能猜中间腿out/滑点/费率/截止，也不能为碰SHA暴力试数。需要历史池状态/报价才能恢复却原件未存，则输出准确MISSING字段清单与待采最小值，不伪PASS、不联网，先交一级裁。不要因journal缺legs直接停，应联合完整event做最大可证桥。
+
+实现独立只读CLI/库，输出final unsigned calldata(不是签名交易)+sha/bytes/来源；必须对每条真实行sha/bytes100%相等才输出BOUND，任一不符UNKNOWN不喂。cd0(minProfit1)与最终cd分开，只有最终hash对齐后允许POSTHOC在新副本把minProfit改1，其他word不改。与ArbExecutorV3 executeArbN ABI一致，selector/legs中V2 poolKey feeBps等按冻结模块，不混fee_pips单位。
+输出schemas建议calldata_bridge.v1，字段event_id/block/hash/owner/target/value0/route/amount/final_calldata_hex/final_calldata_sha256/bytes/minProfit/maxBlock/deadline、bound_status。提供main/build(record)稳定接口方便T447最小sender导入；missing/错hash/错bytes/错legs/amount与时间字段/坏ABI均fail-closed。至少对真实2行各复现绑定或准确解释缺项，合成正负例要明确synthetic，不当真实覆盖率。输出BRIDGE-INTERFACE.json供另一个作者读取(只接口/文件SHA，不改对方源码)。
+POSTHOC已收源码 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/posthoc_lite_t432.py 仅作输出schema对照，不改POSTHOC。最小sender另作者正在接同一桥，不在本单改钱代码。
+交付 bridge.py(或小型独立Rust CLI但不编译大工程)、tests真实2+合成拒例、报告/逐字段来源表/CLI原输出exit/manifest；0RPC/0key/0signature。无真实绑定就只收组件，不能报交易通过率或利润已证。所有临时文件留外置盘，禁自动清理。
+
+上一实际43469为上游INTERNAL500/grpc2/error_id2af826eb…退出，仅589B/OUT0，未完成非工具审批拒绝。本次是唯一同档重试，不改入口/不切模式。遇真实数据不足仍做代码与明确缺项交付，不只计划。T447 sender在等待同一接口，交付BRIDGE-INTERFACE.json给根，不写对方目录。

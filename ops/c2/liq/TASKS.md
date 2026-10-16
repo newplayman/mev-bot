@@ -1543,3 +1543,29 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - T1J09:59指出新not_submitted事件兼容约束已成T444新附录并写给作者worktree，T434在此前基线上完工，复制native仍旧；本次只收离线证据，进入任何生产准入之前必须rebase到SMOKE最终已审native25c5a577或其后新SHA，重新绑证，不绕LEDGER_EVENT_UNKNOWN、不空建替代账本。
 - 待一级只读A审：原候选/report/差异路径在本目录REPORT-T434.md与作者SHA清单；C2只核24SHA/30tests/定向预算反例与边界，未冒充完整资金代码独审。每个前置缺口按NOT_READY记录，小额批量草稿仍不交用户。
 - 原件ops/c2/liq/t445-minimal-sender-r2-intake-20261016T100510Z；本次0真实交易/0生产key内容/0生产锁/0资金账本写入。
+
+## T448 2026-10-16T10:10:45.647996+00:00 首10minRSS
+[ESCALATE] T448 v3.1d实际ARM首10min RSS实测已报，尚不能宣称平台。
+
+- 起跑09:59:07Z/PID2463797，10min窗口内n=26，首62.973MiB→末111.801MiB(最后采样t=597.82s)，OLS 2.4179MiB/min，采样min/max=62.973/137.719MiB。非单调、有回落，样本峰不是内核HWM；6h趋势继续监护。
+- 采样精度披露：设置20s sleep，但SSH/解析开销使实际中位间隔23.771s；未达到严格每20s，OLS用实际时间。原timer第27点t621.8越出10min给OLS2.1377，原件保留；本严格窗口只取≤600s，不混用。
+- 过程无停令触发，9642/8548各1、submit/broadcast0、load低于1.8/RSS低1200。首2would按T1J10:06可计影子判据，尚无POSTHOC收益证明；初期截断率仍偏高，6h才判。
+- 原件FIRST10MIN-RSS-STRICT-WINDOW.json、RSS-SAMPLES-20S.jsonl；不得以10min结果外推长期无泄漏。接下来补独立严格20s采样以去掉SSH采样间隔偏差，生产影子不重启不改。
+
+## T446/T447/T449 2026-10-16T10:16:26.094608+00:00 新窄单与重试
+[DONE] T446/T447/T449 并行窄单已实际派发，派发不当完成。
+
+- T446 gemini-3.8-flash/high 档1第1次 actual43469，spec SHAe0c7c5d07577a0a8ddae2f482b4e9f6957dfe358d37cd9104e050e915ac26481，ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t446-calldata-bridge-20261016T100900Z/evidence-20261016T100900Z；20min检查+退出守护齐。
+- T447 gpt-6-luna/xhigh 档2第1次 actual44990，spec SHA9e279538b5350c3228a72bee3e7526a3020ad4d1af919625ce0696a1368889af，ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-20261016T101012Z；20min检查+退出守护齐。
+- T449 gemini-3.8-flash/high 档1第2次 actual49143，spec SHAeb535140389d853067c49371fc099366c51911b1768802352bf72aba76d28a7c，ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t449-calldata-bridge-agy-r2-20261016T101323Z/evidence-20261016T101323Z；20min检查+退出守护齐。
+- T446第一档首轮43469上游INTERNAL500/grpc2/error_id2af826eb…退出，仅589B/OUT0，不是工具审批拒绝；唯一同档T449已实际起49143，再未达标按v3升luna xhigh，不第三次agy。
+- T447是T1J10:08新增范围：rebase SMOKE最终native+接同一离线桥+实际生产提交调用图；R2组件已收，不作未批第三轮重写。完整A审待三项齐后一次交；用户批量草稿仍NOT_READY。桥首轮失效导致输出路径改T449，已给R3工作树附透明控制通知，桥没交前仍fail-closed。
+- 原输入实核journal只有摘要/金额，不含legs；联合真实event与冻结Rust编码规则最大可证重建，禁止猜每腿minOut/状态；sha/bytes须100%才可喂POSTHOC/最小sender。原签名哈希是合成key影子摘要，不含签名原文/生产key。
+- 影子持续跑，不修改重启；2条research would可计T1J判据但收益未实证，0真实发送。
+
+## T450 2026-10-16T10:16:26.094608+00:00 终版18键准备
+[DONE] T450 冒烟终版93项18键已全重算，尚待T443原件与T1J新双角色资格/专项审。
+
+- manifest e184cc5a/append aee69098/native25c5a577按T1J10:14终版实核，AST全18键输出已成；91项准备版已标废，不复用旧角色。
+- 同轮持锁后reconcile/永久failure复制/nonce与累计/到期顺序见APPEND-RECONCILIATION-PLAN.md，只是计划，0生产追加。
+- 请求目录 ops/c2/liq/rh-smoke-t436-terminal-t1-review-request-20261016T101513Z；T443还在审，不以模型尚未完成的猜测填ACCEPT。

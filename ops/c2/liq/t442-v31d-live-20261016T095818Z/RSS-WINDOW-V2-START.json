@@ -1,0 +1,11 @@
+{
+  "pid": 47585,
+  "fixed_deadlines_20s": true,
+  "report_minutes": [
+    30,
+    60
+  ],
+  "conditional_stop_mib": 800,
+  "known_shadow_pid": 2463797,
+  "production_process_restarted": false
+}

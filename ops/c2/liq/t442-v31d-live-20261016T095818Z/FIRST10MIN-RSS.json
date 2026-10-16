@@ -1,0 +1,30 @@
+{
+  "run": {
+    "pid": 2463797,
+    "workdir": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/runs/20261016T095907Z",
+    "start_epoch": 1792144747.2357996,
+    "base": "/home/ubuntu/ohio_research/g31d-20261016T095343Z",
+    "utc": "2026-10-16T09:59:07.235804+00:00"
+  },
+  "observed_utc": "2026-10-16T10:09:29.916128+00:00",
+  "sample_n": 27,
+  "sampling": "20s target; actual elapsed seconds retained",
+  "first": {
+    "elapsed_s": 5.209868431091309,
+    "utc": "2026-10-16T09:59:11.835818+00:00",
+    "rss_mib": 62.97265625,
+    "load1": 0.0908203125
+  },
+  "last": {
+    "elapsed_s": 621.7970094680786,
+    "utc": "2026-10-16T10:09:29.916128+00:00",
+    "rss_mib": 101.19140625,
+    "load1": 0.0771484375
+  },
+  "min_mib": 62.97265625,
+  "max_mib": 137.71875,
+  "ols_mib_per_min": 2.137674785619096,
+  "architecture": "actual aarch64 static-musl mimalloc",
+  "alive": true,
+  "load1": 0.0771484375
+}

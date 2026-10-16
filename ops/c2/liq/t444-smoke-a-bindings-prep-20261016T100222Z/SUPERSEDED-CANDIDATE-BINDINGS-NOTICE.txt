@@ -1,0 +1,1 @@
+T1J10:05/10:11: initial91-file manifest48777478 bindings are historical preparation only, not current qualification. Author added append entry and is fixing permanent failure evidence path, so final93-file manifest will change again. Wait final author freeze, complete nonauthor supplementary review, then recompute all18 keys. No prior review or qualification reused.

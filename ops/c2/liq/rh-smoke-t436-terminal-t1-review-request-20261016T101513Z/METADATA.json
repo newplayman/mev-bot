@@ -1,0 +1,10 @@
+{
+  "task": "T450",
+  "candidate": "ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+  "final_source_manifest_sha256": "e184cc5aa1af280c0ca564aa0beb473ad2268cb464b7de7b06c7449def0e37c8",
+  "native_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+  "append_entry_sha256": "aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef",
+  "current_status": "PREPARE_ONLY_WAIT_T443_FINAL93_REVIEW",
+  "old_roles_reused": false,
+  "production_append_performed": false
+}

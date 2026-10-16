@@ -1,0 +1,22 @@
+[
+  {
+    "block": 89990566,
+    "legs": 4,
+    "estimated_net_wei": "19350540863866",
+    "calldata_sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+    "calldata_bytes": 1572,
+    "full_unsigned_calldata_present": false,
+    "local_vs_sim_abs_wei": "3449681276192",
+    "source": "research only; posthoc unverified"
+  },
+  {
+    "block": 89991226,
+    "legs": 2,
+    "estimated_net_wei": "5967717297039",
+    "calldata_sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+    "calldata_bytes": 932,
+    "full_unsigned_calldata_present": false,
+    "local_vs_sim_abs_wei": "0",
+    "source": "research only; posthoc unverified"
+  }
+]
