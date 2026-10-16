@@ -1312,3 +1312,5 @@
 - 2026-10-16T06:01:01.232286+00:00 T376：TAX158/159pin+27raw同/两全swap六余额同，贷款方/trace收款全账与安全尚缺；POST26pin同但根三变异仍旧302531，入口未绑。T377/378升luna。一级接T375转原作者v31c，旧PREPARED不执行。
 
 - 2026-10-16T06:24:10.927546+00:00 T379投递纠偏：T367 queue=入队非pane送达，一级直送后根t2-peek rc0实见T361消息/窄修已开工；不重复发送。以后时效信息一律t2-send --tmux并看pane确认，不能只凭Delivered。新候选交后新首轮独审luna xhigh/全套，当前无新SHA不空派。
+
+- 2026-10-16T06:29:33.532947+00:00 T380：用户指定新候选rh-smoke-t361-negative-ni…/early19a1deff，第二档codex gpt-6-luna xhigh第1次(新候选独审第1轮，旧发现不计档) actual24138，specSHAc724f114a2cf0be6ad3cc5a34a856a529cb423e827e3f278556b6db72d4df7e3，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z；新会话非作者，112/7/11全套，20min守护，0RPC/0key/0签发。四角色≤4；过后最终材料/18键，不提前资格。
