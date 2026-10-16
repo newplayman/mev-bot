@@ -1,0 +1,24 @@
+RH 普通池第一轮小额批量授权草稿（供一级审，NOT_READY，禁止现稿执行）
+
+我同意在原 RH 常设 R2 窗口内（截至2026-10-21T19:38:20Z，不延长、不重置累计）进行一次受控首轮：RH chainId=4663(0x1237)，发送EOA=0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a，目标已部署合约=0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE，runtime SHA256=adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4。仅rh_official单路由，显式已审UA，无重试、无替换、无回退；value=0、零本金闪电贷、2–4腿闭合WETH、仅经审可执行普通池与已证明满足生产税闸的代币，不自动纳入hook/未建模池。本轮探针为0笔。
+
+次数：本轮仅最多20笔真实套利尝试，探针0笔；提交开始即计次数，UNKNOWN也计，进程退出或跨UTC日不重置本轮次数。前置未过的只读拒绝不计已发送，但必须留原因，不自动循环消耗额度。成功定义=canonical回执status1、符合ArbExecutedN身份/金额/链上minProfit、净利润扣实费后为正；模拟成功、status0早退或广播ACK均不算套利成功。
+
+资金上限（固定原生wei，须在FINAL-BINDINGS与预算材料逐字填实并由一级审过，现稿不可启用）：单套利gas最坏成本≤100000000000000 wei(1e14)；UTC日gas帽固定500000000000000 wei(5e14)，执行上限取min(5e14, R2日帽1e15)，不依赖美元报价或FX折算，不自动抬帽。168h/R2窗口累计gas仍≤2000000000000000 wei(2e15)，包括CREATE、历次冒烟及所有已花实费，绝不清零。钱包余额底线仍400000000000000 wei(4e14)。任何单笔、日、累计或floor之一不满足就不签不发。
+
+扩展账本：我显式授权在持生产钱包锁下创建一次rh-arb-extension-ledger/v1 genesis，绑定经核验的native账本SHA与完整attempt history；并按最终审定sender的状态机记录reserve / signed / submit（submit_started与submitted）/ settled / unknown / stop事件。原native账本、历史事件与hash链保留，既有累计与本轮次数继承；不得另建空账本、替换旧账本或清除UNKNOWN，不得借新genesis重置费用、nonce、次数、熔断或限额。
+
+自动运行：全部前置通过且用户本人已在t2-liq贴本原文后，我授权t2启动最终审定sender，按影子实时候选自动逐笔尝试；至20次提交开始、任一资金帽、熔断、STOP、2026-10-18T00:00:00Z中的最先到达条件即结束。本轮时限同时受原R2窗口约束，期间不需逐笔重贴原文；进程退出不自动重启，不自动开启新批次。每条候选仍逐一走全部签前闸，不为自动运行略过或放宽闸门。
+
+费用/minProfit：maxFeePerGas≤3×签前最新baseFee，estimateGas含RH L1成本，按已审安全倍率与gasLimit边界；gas真实实费=gasUsed×effectiveGasPrice，gasUsedForL1包含在gasUsed内，不二次加费。链上minProfit不低于已审gas费用地板+原非零边际；禁止下调minProfit换通过。原始unsigned calldata须与同事件journal SHA/长度逐字BOUND；签前仅将max_block_number收紧为当前观测N_obs+1，deadline若联动仅可收紧，所有腿/池/token/金额/minOut/selector/minProfit其余字段逐项相同；原BOUND与变换后签名字节SHA分开入证，不以cd0=minProfit1签发。候选真实构造时刻至签前的300ms闸与已审canonical/head/nonce/费用闸保持，不用文件读取时刻冒新鲜。
+
+熔断：status0回滚只累计连续次数与UTC日真实回滚费；连续回滚达到10笔，或当日回滚实费达到批准帽390000000000000 wei(3.9e14，且不得高于日gas帽5e14)即停止本轮。status1但扣实费净利润≤0一次即停；UNKNOWN一次即停。正净利成交仅清连续回滚计数，不清当日回滚实费/累计费；跨UTC日不清连续失败数。STOP、权限/身份不符、预算/nonce不一致、余额或账本未能收尾即停，保全证据，不重发、不自动复位、不重新开批。
+
+自带前置（全部满足后才可启用）：
+1. 最小v3.1e只增加完整公开未签calldata_hex与真实maxBlock/deadline/minProfit，搜索/报价/税闸/上限不变；冻结包、同字节预检与一级批准起跑齐，实盘机实时最新完整记录通道通过，非Mac滞后监护副本。任何重启必须一级批准。
+2. 最近20条样本固定人口/源SHA，至少14/20精确BOUND且真实合约eth_call成功；UNKNOWN/回滚保留20分母，真实gas/模拟净额另报，不当已赚。截断率<50%不再是本轮放行前置。
+3. 最终sender源、依赖、配置、桥/decoder、source/binary/qualification清单完整SHA钉FINAL-BINDINGS；非作者独审ACCEPT、一级完整资金A审ACCEPT、实盘机同正式CLI readonly到签名前全路径PASS、key仅stat及既有安全引用、所有停令与跨sender钱包锁/账本依赖核齐。除经审路径外不读取key，不绕过审计或资金闸。
+4. 我显式授权自2026-10-17起每个UTC日按既有审定程序native_ledger_rebuild.py（SHA256=8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8）生成当日canonical proof（覆盖实际已对账nonce，当前基准320），经冻结NativeWeiLedger.apply_daily_proof在持生产钱包锁下仅追加一次当日daily_proof事件，经一级只读核原件后使用。旧10/16 proof过期不复用；不手补proof字段、不查旧前驱求放宽、不清UNKNOWN、不重置累计，不绕过冻结程序对前驱、日界、nonce与累计的校验；任一不符即停止不追加并报一级。
+5. 附件FINAL-BINDINGS与两条精确readonly/live命令全部填实、逐SHA一级审定，最终原文由用户本人在t2-liq贴；此草稿/一级裁决/其它会话转述均不替代用户在t2窗口的真钱授权。前置任何一项未齐=0发送，不催t2执行。
+
+收尾：每笔记录txhash、submit开始/响应/接受时刻、回执status/gasUsed/effectiveGasPrice/gasUsedForL1、block/hash/index和确认；至少15 canonical确认且owner/目标/nonce/value/calldata/ArbExecutedN逐项核，fee≤reserve；余额差严格=实费，利润留合约则用链上事件核同币净额。reserve→settle/UNKNOWN账本闭环，nonce恰好+1、跨sender不双发。停轮时恢复LIVE默认关闭及原停止配置，核0未决/0UNKNOWN/所有预留终态/已花费累计逐wei一致；若有不明交易或pending则只读对账上报，不通过重发/新账本清场。

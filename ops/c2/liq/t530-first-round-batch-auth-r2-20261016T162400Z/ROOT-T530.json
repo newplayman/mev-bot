@@ -1,0 +1,21 @@
+{
+  "utc": "2026-10-16T16:23:57.506471+00:00",
+  "status": "NOT_READY_T1_REVIEW_ONLY",
+  "source_r1_sha256": "26e2bb1f34815d2d8812b42d91a9e7843678416e8d2a5240dcfabddca05d65f7",
+  "review_path": "ops/c2/liq/reviews/T1J-BATCHAUTH-R1-REVIEW-20261016T1622Z/REVIEW.md",
+  "review_sha256": "851cc01097b763a149ea52c2cca83b964edab44a77dcf9e2426d3f20299afcd8",
+  "r2_sha256": "183a3b49c491663e9536cad3c66c959a1ed54edd84ab1a2da057091903c8f9cb",
+  "diff_sha256": "a26958cc8dfc199821bbde6bb637b86aac6fe6dc6529eb718ee81937392ef651",
+  "five_item_checks": {
+    "daily_proof_authorized": true,
+    "extension_genesis_authorized": true,
+    "automatic_until_deadline": true,
+    "probe_zero": true,
+    "fixed_day_wei": true,
+    "no_conversion_dependency": true,
+    "window_preserved": true,
+    "cumulative_floor_preserved": true,
+    "draft_only": true
+  },
+  "production_actions": false
+}
