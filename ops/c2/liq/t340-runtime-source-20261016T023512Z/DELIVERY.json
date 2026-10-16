@@ -1,0 +1,10 @@
+{
+  "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/deployed-runtime-adc63869-20261016T023512Z",
+  "remote": "/data2/liq-deployed-runtime-adc63869-20261016T023512Z",
+  "copy_evidence": {
+    "root": "/data2/liq-deployed-runtime-adc63869-20261016T023512Z",
+    "runtime_bytes": 14231,
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "manifest_sha256": "d6723550e36b9097f0584bf5648a118409f268f90f4304c1d394cab75c7448cf"
+  }
+}

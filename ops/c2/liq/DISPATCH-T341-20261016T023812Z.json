@@ -1,0 +1,21 @@
+{
+  "task": "T341",
+  "business_task": "G2影子v2首次非作者审calldata/gas/forensics/RPC/最终ARM包",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "review_round": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-v2-review-20261016T023812Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-v2-review-20261016T023812Z/evidence-20261016T023812Z",
+  "remote_root": "/data2/liq-stagec-v2-review-20261016T023812Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-v2-review-20261016T023812Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T341-stagec-v2-nonauthor-high-20261016T023812Z.md",
+  "spec_sha256": "318738301d27ee8a844f2bd2bd1b6b1a07cdc35a5904215dc51d1a50df39210d",
+  "candidate_manifest_sha256": "3d5dcfcd0319135aa5149c4a9f60613c6038e5aae7f8f7f09f1aae53209b76c8",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-v2-review-20261016T023812Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 18227,
+  "start_utc": "2026-10-16T02:38:14.699288+00:00"
+}
