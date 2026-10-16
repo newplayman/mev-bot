@@ -1,0 +1,28 @@
+{
+  "status": "SOURCE_INTAKE_PASS_NONAUTHOR_REVIEW_PENDING",
+  "source_manifest_sha256": "3bc01b6318cc2b11dac41726221645b146bae8df257eab99174372e4e6856d09",
+  "source_entries": 50,
+  "out_manifest_sha256": "813878c5dcf99dc511a1572a9c86dbe386b638a7bb8547d3a791d692703e8dab",
+  "out_entries": 119,
+  "mismatches": [],
+  "original_tests": 65,
+  "root_tests": 2,
+  "root_failures": 0,
+  "root_errors": 0,
+  "root_network_attempts": 0,
+  "frozen_pins": {
+    "src/base/early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "src/base/native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "src/base/r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "src/create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "src/frozen_bridge.py": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+    "src/native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "src/native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "src/r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "src/runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+  },
+  "root_fixture_scope": "actual11 ledger and6 artifact map; synthetic empty attempt history test only, not production readiness",
+  "model_header": "gpt-6-luna/xhigh, session01a14430-dcf5-75a1-83bc-ce2dc26a0623; author disclaimer unable switch contradicted by actual launch/header",
+  "prelock_observation": "no chain nonce query required by user16:52; local gate prelock, exact current chain equality under wallet lock before reserve/sign",
+  "production_actions": false
+}

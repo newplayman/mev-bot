@@ -2463,3 +2463,21 @@ agy2 gemini-3.8-flash/high档1第1次，新WT唯一ROOT；specSHAb79a6a16845ec57
 根16:55:30Z SSH只读安全字段实核AMD wrapper1170393/Rust1170396活，逻辑1775/rawseq1152/累计964620B；replay4行，cd0/results/14门milestone尚不存在。不把模型94303退出0当后台完成，更不把4行当4/20成功；作者交付时2BOUND、0eth_call，仅数据进度。
 
 后续作业/data2/liq-t526-first-round-20261016T161741Z，继续≤25k逻辑/10rps/256MiB/单16MiB、原704+失败705706全部carry，0新feed/key/生产账本。T540独审已起核collector真调用链与至少3条原证，未过不放第一批量门。真实收益0声明，当前成功率UNKNOWN。
+
+
+## T542/T543 2026-10-16T17:05:34.848266+00:00
+[ESCALATE] T543 T538根初验收，nonce窄修实产物通过，T542新非作者审在途。
+
+新SOURCE-MANIFEST-T538 SHA3bc01b6318cc2b11dac41726221645b146bae8df257eab99174372e4e6856d09/50，OUT-MANIFEST SHA813878c5dcf99dc511a1572a9c86dbe386b638a7bb8547d3a791d692703e8dab/119，根逐SHA/字节全同，src禁删scan0。原65tests0/0外网(仅2回环)，根只抽真11行320匹配通过、read_snapshot321拒两项0；六永久artifact映射与synthetic空attempt-history明确仅测试，不能冒生产材料。冻结native62241/evaluate、bridge d856、r2 98ab、early9769、runtimeadc全未改。
+
+改动只有adapter及三测试：去require_current强制；新的native accounting安全门与锁内fresh latest/pending/_load.next_nonce/extension nonce一致，stale proof不再拦nonce320。其他资金/熔断/预算/锁/提交原语不变待独审核。作者声称锁前链nonce需新裁，C2按用户16:52“签前”判断不需加锁前两读；现实现持锁后、reserve/签名之前已有两读，满足顺序且不新增RPC。该解释已进独审spec，不另设批准回合。
+
+实际model启动/header确认gpt-6-luna/xhigh/UUID01a14430…；作者末句无法切换档位与实际矛盾，仅采header，不重派不改事实。单独create入口的旧bootstrap依赖不在R4调用链，未动，不作为新R4阻断。
+
+独审交付后再按最终源50SHA更新一级完整A请求；旧T537/0f62请求已被T538新源取代，旧独审组件仅作历史证。生产readonly、FINAL-BINDINGS、用户批量亲贴均未过，NOT_READY/0真实签发。
+
+[ESCALATE] T542 T538新nonce门定向非作者审实际PID42091。
+
+新非作者agy2 gemini-3.8-flash/high第1次，specSHA2a9c58cda394b77deaf6886c65e7a0907d41ba5a01830222e5fc3d87f4036b3d；ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t542-20261016T170417Z，controller/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t542-t538-nonce-delta-independent-20261016T170417Z。只审不改，独立复制新candidate、重跑65及nonce/账本反例，0外网生产动作。核完整delta、冻结原语、锁后freshnonce顺序，拒321/不相等/未知/extension偷改；不擅加proof或新通道6h闸。下游完整A留一级一次，0放行。
+
+模型在途3：T53514888/T54035130/T54242091；T53830639自然exit0已初验，不当作独审通过。

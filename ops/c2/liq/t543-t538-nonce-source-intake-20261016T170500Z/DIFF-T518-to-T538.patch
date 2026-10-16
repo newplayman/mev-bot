@@ -1,0 +1,323 @@
+--- a/src/arb_runtime_adapter.py
++++ b/src/arb_runtime_adapter.py
+@@ -611,13 +611,6 @@
+         consecutive_reverts=consecutive,
+     )
+     return events, state, imported_attempts
+-
+-def require_current_native_daily_proof(state: LedgerState, current_day: str) -> None:
+-    if state.last_proof_day != current_day:
+-        raise GateFailure("NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY")
+-    if state.proof_covered_through_nonce != state.next_nonce:
+-        raise GateFailure("NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE")
+-
+ 
+ def _state_summary(state: LedgerState, attempts_sha: str) -> dict[str, Any]:
+     return {
+@@ -1173,8 +1166,34 @@
+     base_fee_wei: int
+ 
+ 
++def require_native_accounting_ready(state: LedgerState) -> None:
++    """Fail closed on unresolved state returned by the frozen native loader."""
++    if type(state.next_nonce) is not int or state.next_nonce < 0:
++        raise GateFailure("NATIVE_LEDGER_NONCE_STATE_INVALID")
++    if state.pending or state.unknown or state.stopped:
++        raise GateFailure("NATIVE_LEDGER_PENDING_UNKNOWN_OR_STOPPED")
++
++
++def require_native_nonce_match(native_state: LedgerState, ledger_state: dict[str, Any],
++                               latest_nonce: int, pending_nonce: int) -> None:
++    """Bind an already-read latest/pending pair to frozen native and arb state."""
++    require_native_accounting_ready(native_state)
++    if type(latest_nonce) is not int or latest_nonce < 0 or type(pending_nonce) is not int or pending_nonce < 0:
++        raise GateFailure("CHAIN_NONCE_OBSERVATION_INVALID")
++    if latest_nonce != pending_nonce:
++        raise GateFailure("CHAIN_NONCE_LATEST_PENDING_MISMATCH")
++    if latest_nonce != native_state.next_nonce:
++        raise GateFailure("NATIVE_LEDGER_NONCE_MISMATCH")
++    expected_nonce = ledger_state.get("next_nonce")
++    used_nonces = ledger_state.get("used_nonces")
++    if type(expected_nonce) is not int or expected_nonce < 0 or not isinstance(used_nonces, (list, tuple, set)):
++        raise GateFailure("ARB_LEDGER_NONCE_STATE_INVALID")
++    if latest_nonce != expected_nonce or latest_nonce in native_state.used_nonces or latest_nonce in used_nonces:
++        raise GateFailure("NONCE_CHAIN_LEDGER_OR_ATTEMPT_MISMATCH")
++
++
+ def read_snapshot(rpc: JsonRpcReadOnlyAdapter, config: RuntimeConfig, intent: RuntimeIntent,
+-                  ledger_state: dict[str, Any], *, now_unix_ns: int) -> Snapshot:
++                  ledger_state: dict[str, Any], native_state: LedgerState, *, now_unix_ns: int) -> Snapshot:
+     age = time.time_ns() - intent.prepared_unix_ns
+     if age < 0 or age > MAX_PRE_SIGN_AGE_NS:
+         raise GateFailure("SIGNING_SNAPSHOT_STALE")
+@@ -1223,9 +1242,7 @@
+     final_age = time.time_ns() - intent.prepared_unix_ns
+     if final_age < 0 or final_age > MAX_PRE_SIGN_AGE_NS:
+         raise GateFailure("SIGNING_SNAPSHOT_STALE_AT_PREFLIGHT_END")
+-    expected_nonce = ledger_state["next_nonce"]
+-    if latest_nonce != pending_nonce or latest_nonce != expected_nonce or latest_nonce in ledger_state["used_nonces"]:
+-        raise GateFailure("NONCE_CHAIN_LEDGER_OR_ATTEMPT_MISMATCH")
++    require_native_nonce_match(native_state, ledger_state, latest_nonce, pending_nonce)
+     if ledger_state["pending"] or ledger_state["unknown"] or ledger_state["stopped"]:
+         raise GateFailure("HISTORIC_PENDING_UNKNOWN_OR_STOPPED")
+     return Snapshot(latest_nonce, pending_nonce, balance, block_num, block_hash, base_fee)
+@@ -1451,14 +1468,15 @@
+         _, readonly_native_state, _ = verify_native_ledger(
+             self.config.native_ledger_path, expected_owner=self.config.owner,
+             attempt_history_path=self.config.attempt_history_path)
+-        require_current_native_daily_proof(readonly_native_state, now_utc[:10])
++        require_native_accounting_ready(readonly_native_state)
+         _validate_approval_matches_ledger(self.bundle, readonly_native_state, self.config)
+         plan = validate_intent(intent, self.config, now_epoch=int(time.time()))
+         native, state = self._ledger_state()
++        require_native_accounting_ready(native)
+         if state["pending"] or state["unknown"] or state["stopped"]:
+             raise GateFailure("LEDGER_PENDING_UNKNOWN_OR_STOPPED")
+         _validate_stop_after_placeholder(self.config)
+-        snapshot = read_snapshot(self.rpc, self.config, intent, state, now_unix_ns=now_unix_ns)
++        snapshot = read_snapshot(self.rpc, self.config, intent, state, native, now_unix_ns=now_unix_ns)
+         fee = ac.effective_fee_cap(intent.prepared_max_fee_per_gas_wei, snapshot.base_fee_wei)
+         required_profit = ac.required_min_profit(intent.measured_gas, fee)
+         if plan.min_profit < required_profit:
+@@ -1501,16 +1519,18 @@
+         _, prelock_native_state, _ = verify_native_ledger(
+             self.config.native_ledger_path, expected_owner=self.config.owner,
+             attempt_history_path=self.config.attempt_history_path)
+-        require_current_native_daily_proof(prelock_native_state, now_utc[:10])
++        # Keep the existing single fresh latest/pending snapshot under the shared lock.
++        # This prelock gate validates frozen local state and intentionally adds no RPC.
++        require_native_accounting_ready(prelock_native_state)
+         plan = validate_intent(intent, self.config, now_epoch=int(time.time()))
+         check_stop_sentinels(self.config.stop_sentinels)
+         with WalletLock(self.config.wallet_lock_path) as lock:
+             native, state = self._ledger_state()
+-            require_current_native_daily_proof(native, now_utc[:10])
++            require_native_accounting_ready(native)
+             if state["pending"] or state["unknown"] or state["stopped"]:
+                 raise GateFailure("LEDGER_PENDING_UNKNOWN_OR_STOPPED")
+             check_stop_sentinels(self.config.stop_sentinels)
+-            snapshot = read_snapshot(self.rpc, self.config, intent, state, now_unix_ns=now_unix_ns)
++            snapshot = read_snapshot(self.rpc, self.config, intent, state, native, now_unix_ns=now_unix_ns)
+             fee = ac.effective_fee_cap(intent.prepared_max_fee_per_gas_wei, snapshot.base_fee_wei)
+             required_profit = ac.required_min_profit(intent.measured_gas, fee)
+             if plan.min_profit < required_profit:
+--- a/src/tests/test_t500_native_rebase.py
++++ b/src/tests/test_t500_native_rebase.py
+@@ -75,21 +75,22 @@
+         self.assertEqual(runtime_state.next_nonce, EXPECTED_NONCE)
+         self.assertEqual(runtime_state.cumulative_spent_wei, EXPECTED_CUMULATIVE)
+ 
+-    def test_missing_new_day_proof_is_not_ready(self):
++    def test_missing_new_day_proof_does_not_block_matching_nonce(self):
+         _, state, _ = verified_native_state("legacy-ledger-11-no-current-proof.jsonl")
+         self.assertEqual(state.last_proof_day, "2026-10-15")
+-        with self.assertRaises(adapter.GateFailure) as caught:
+-            adapter.require_current_native_daily_proof(state, "2026-10-16")
+-        self.assertEqual(caught.exception.code, "NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY")
+-
+-    def test_nonce_319_daily_proof_cannot_cover_consumed_nonce_320(self):
++        ledger_state = {"next_nonce": state.next_nonce, "used_nonces": list(state.used_nonces)}
++        adapter.require_native_nonce_match(state, ledger_state, 320, 320)
++
++    def test_stale_nonce_319_proof_does_not_cover_or_block_nonce_320_match(self):
+         _, state, _ = verified_native_state("legacy-ledger-12-stale-proof-319.jsonl")
+         self.assertEqual(state.last_proof_day, "2026-10-16")
+         self.assertEqual(state.proof_covered_through_nonce, 319)
+         self.assertEqual(state.next_nonce, 320)
++        ledger_state = {"next_nonce": state.next_nonce, "used_nonces": list(state.used_nonces)}
++        adapter.require_native_nonce_match(state, ledger_state, 320, 320)
+         with self.assertRaises(adapter.GateFailure) as caught:
+-            adapter.require_current_native_daily_proof(state, "2026-10-16")
+-        self.assertEqual(caught.exception.code, "NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE")
++            adapter.require_native_nonce_match(state, ledger_state, 321, 321)
++        self.assertEqual(caught.exception.code, "NATIVE_LEDGER_NONCE_MISMATCH")
+ 
+     def test_missing_rebuilt_daily_proof_input_fails_closed(self):
+         with self.assertRaises(nw.GateError) as caught:
+@@ -246,14 +247,18 @@
+     _test_default_submit_and_wallet_lock_state_machine_remain_nested_v2)
+ 
+ 
+-def _test_daily_proof_guard_is_used_readonly_and_before_lock_v2(self):
++def _test_daily_proof_requirement_is_removed_and_frozen_nonce_gate_is_used_v2(self):
+     readonly_source = inspect.getsource(adapter.ArbCoordinator.readonly_preflight)
+-    self.assertLess(readonly_source.index("require_current_native_daily_proof"),
+-                    readonly_source.index("read_snapshot("))
++    self.assertNotIn("require_current_native_daily_proof", readonly_source)
++    self.assertIn("require_native_accounting_ready", readonly_source)
++    self.assertIn("read_snapshot(self.rpc, self.config, intent, state, native", readonly_source)
+     send_source = inspect.getsource(adapter.ArbCoordinator.send_once)
+-    first_guard = send_source.index("require_current_native_daily_proof")
++    self.assertNotIn("require_current_native_daily_proof", send_source)
++    first_guard = send_source.index("require_native_accounting_ready(prelock_native_state)")
+     lock_entry = send_source.index("with WalletLock(")
+     self.assertLess(first_guard, lock_entry)
+-    self.assertGreaterEqual(send_source.count("require_current_native_daily_proof"), 2)
++    lock_body = send_source[lock_entry:]
++    self.assertIn("require_native_accounting_ready(native)", lock_body)
++    self.assertIn("read_snapshot(self.rpc, self.config, intent, state, native", lock_body)
+ FrozenRebaseTests.test_daily_proof_guard_is_used_readonly_and_before_lock = (
+-    _test_daily_proof_guard_is_used_readonly_and_before_lock_v2)
++    _test_daily_proof_requirement_is_removed_and_frozen_nonce_gate_is_used_v2)
+--- a/src/tests/test_t518_native_loader_authority.py
++++ b/src/tests/test_t518_native_loader_authority.py
+@@ -96,9 +96,9 @@
+         self.assertEqual(attempts['counts'],state.attempts)
+         reserve_nonces={row['nonce'] for row in events if row.get('event')=='reserve'}
+         self.assertTrue(reserve_nonces.issubset(set(state.used_nonces)))
+-        with self.assertRaises(runtime.GateFailure) as caught:
+-            runtime.require_current_native_daily_proof(state,'2026-10-16')
+-        self.assertEqual(caught.exception.code,'NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY')
++        extension_state={'next_nonce':EXPECTED_NONCE,'used_nonces':list(state.used_nonces),
++                         'pending':False,'unknown':False,'stopped':False}
++        runtime.require_native_nonce_match(state,extension_state,EXPECTED_NONCE,EXPECTED_NONCE)
+ 
+     def test_04_missing_permanent_seq8_artifact_fails_closed(self):
+         target=next(row['source_path'] for row in MAP_DOC['mappings'] if row['ledger_seq']==8 and row['artifact_name']=='failure')
+--- /dev/null
++++ b/src/tests/test_t538_nonce_authority.py
+@@ -0,0 +1,144 @@
++from __future__ import annotations
++import hashlib
++import time
++import unittest
++from pathlib import Path
++from types import SimpleNamespace
++
++import arb_runtime_adapter as runtime
++import test_t518_native_loader_authority as fixtures
++
++
++class NonceObservationRPC:
++    def __init__(self, latest_nonce=320, pending_nonce=320):
++        self.latest_nonce = latest_nonce
++        self.pending_nonce = pending_nonce
++        self.calls = []
++        self.block_hash = "0x" + "ab" * 32
++        self.head = {"number": "0x64", "hash": self.block_hash, "baseFeePerGas": "0x1"}
++        self.owner_word = "0x" + f"{int(runtime.ac.EOA, 16):064x}"
++
++    def call(self, method, params):
++        self.calls.append((method, tuple(params)))
++        if method == "eth_chainId":
++            return hex(runtime.CHAIN_ID)
++        if method == "eth_getTransactionCount":
++            return hex(self.latest_nonce if params[1] == "latest" else self.pending_nonce)
++        if method == "eth_getBalance":
++            return hex(10**18)
++        if method == "eth_getBlockByNumber":
++            return self.head
++        if method == "eth_getCode":
++            return "0x"
++        if method == "eth_call":
++            return self.owner_word
++        raise AssertionError(f"unexpected method: {method}")
++
++
++def extension_from_native(native):
++    return {"next_nonce": native.next_nonce, "used_nonces": list(native.used_nonces),
++            "pending": False, "unknown": False, "stopped": False}
++
++
++def test_intent():
++    return SimpleNamespace(prepared_unix_ns=time.time_ns(), prepared_block=100,
++                           prepared_block_hash="0x" + "ab" * 32)
++
++
++class T538NativeNonceAuthorityTests(unittest.TestCase):
++    def load_real_state(self):
++        with fixtures.offline_mapping():
++            _, state, _ = fixtures.load_adapter_state()
++        return state
++
++    def test_real_ledger_nonce_320_passes_even_with_stale_daily_proof(self):
++        native = self.load_real_state()
++        self.assertEqual(native.next_nonce, 320)
++        self.assertEqual(native.last_proof_day, "2026-10-15")
++        self.assertEqual(native.proof_covered_through_nonce, 318)
++        runtime.require_native_nonce_match(native, extension_from_native(native), 320, 320)
++
++    def test_latest_pending_321_rejected_when_frozen_next_nonce_is_320(self):
++        native = self.load_real_state()
++        with self.assertRaises(runtime.GateFailure) as caught:
++            runtime.require_native_nonce_match(native, extension_from_native(native), 321, 321)
++        self.assertEqual(caught.exception.code, "NATIVE_LEDGER_NONCE_MISMATCH")
++
++    def test_latest_and_pending_must_be_equal(self):
++        native = self.load_real_state()
++        with self.assertRaises(runtime.GateFailure) as caught:
++            runtime.require_native_nonce_match(native, extension_from_native(native), 320, 321)
++        self.assertEqual(caught.exception.code, "CHAIN_NONCE_LATEST_PENDING_MISMATCH")
++
++    def test_missing_negative_or_ambiguous_nonce_values_rejected(self):
++        native = self.load_real_state()
++        for latest, pending in ((None, 320), (-1, -1), (True, True), ("320", "320")):
++            with self.subTest(latest=latest, pending=pending):
++                with self.assertRaises(runtime.GateFailure) as caught:
++                    runtime.require_native_nonce_match(native, extension_from_native(native), latest, pending)
++                self.assertEqual(caught.exception.code, "CHAIN_NONCE_OBSERVATION_INVALID")
++
++    def test_extension_nonce_or_attempt_use_cannot_override_native_authority(self):
++        native = self.load_real_state()
++        wrong_extension = extension_from_native(native)
++        wrong_extension["next_nonce"] = 321
++        with self.assertRaises(runtime.GateFailure) as caught:
++            runtime.require_native_nonce_match(native, wrong_extension, 320, 320)
++        self.assertEqual(caught.exception.code, "NONCE_CHAIN_LEDGER_OR_ATTEMPT_MISMATCH")
++        used_extension = extension_from_native(native)
++        used_extension["used_nonces"] = [320]
++        with self.assertRaises(runtime.GateFailure) as caught2:
++            runtime.require_native_nonce_match(native, used_extension, 320, 320)
++        self.assertEqual(caught2.exception.code, "NONCE_CHAIN_LEDGER_OR_ATTEMPT_MISMATCH")
++
++    def test_pending_or_unknown_native_accounting_blocks_nonce_gate(self):
++        native = self.load_real_state()
++        for bad in (SimpleNamespace(**{**native.__dict__, "unknown": True}),
++                    SimpleNamespace(**{**native.__dict__, "pending": ({"reservation_id": "fixture"},)})):
++            with self.subTest(unknown=bad.unknown, pending=bool(bad.pending)):
++                with self.assertRaises(runtime.GateFailure) as caught:
++                    runtime.require_native_nonce_match(bad, extension_from_native(native), 320, 320)
++                self.assertEqual(caught.exception.code, "NATIVE_LEDGER_PENDING_UNKNOWN_OR_STOPPED")
++
++    def test_read_snapshot_uses_one_existing_latest_pending_pair(self):
++        native = self.load_real_state()
++        ledger = extension_from_native(native)
++        rpc = NonceObservationRPC()
++        config = SimpleNamespace(chain_id=runtime.CHAIN_ID, owner=runtime.ac.EOA,
++                                 contract=runtime.ac.CONTRACT,
++                                 runtime_sha256=hashlib.sha256(b"").hexdigest())
++        snapshot = runtime.read_snapshot(rpc, config, test_intent(), ledger, native,
++                                         now_unix_ns=time.time_ns())
++        self.assertEqual((snapshot.latest_nonce, snapshot.pending_nonce), (320, 320))
++        nonce_calls = [call for call in rpc.calls if call[0] == "eth_getTransactionCount"]
++        self.assertEqual(len(nonce_calls), 2)
++        self.assertEqual([call[1][1] for call in nonce_calls], ["latest", "pending"])
++
++    def test_read_snapshot_rejects_nonce_mismatch(self):
++        native = self.load_real_state()
++        rpc = NonceObservationRPC(latest_nonce=321, pending_nonce=321)
++        config = SimpleNamespace(chain_id=runtime.CHAIN_ID, owner=runtime.ac.EOA,
++                                 contract=runtime.ac.CONTRACT,
++                                 runtime_sha256=hashlib.sha256(b"").hexdigest())
++        with self.assertRaises(runtime.GateFailure) as caught:
++            runtime.read_snapshot(rpc, config, test_intent(), extension_from_native(native), native,
++                                  now_unix_ns=time.time_ns())
++        self.assertEqual(caught.exception.code, "NATIVE_LEDGER_NONCE_MISMATCH")
++
++    def test_callsite_order_preserves_prelock_local_gate_and_locked_fresh_nonce(self):
++        source = Path(runtime.__file__).read_text()
++        self.assertNotIn("require_current_native_daily_proof", source)
++        send = runtime.ArbCoordinator.send_once.__code__
++        del send
++        import inspect
++        body = inspect.getsource(runtime.ArbCoordinator.send_once)
++        prelock = body.index("require_native_accounting_ready(prelock_native_state)")
++        lock = body.index("with WalletLock(")
++        snapshot = body.index("read_snapshot(self.rpc, self.config, intent, state, native")
++        self.assertLess(prelock, lock)
++        self.assertLess(lock, snapshot)
++        self.assertEqual(body.count("read_snapshot("), 1)
++
++
++if __name__ == "__main__":
++    unittest.main()
