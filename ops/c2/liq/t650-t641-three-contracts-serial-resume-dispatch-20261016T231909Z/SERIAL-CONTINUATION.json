@@ -1,0 +1,28 @@
+{
+  "task": "T650",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "session_uuid": "01a146e1-325f-78d0-b92a-6e83ecea33b1",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t641-same-author-directed-closeout-20261016T225217Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t650-t641-three-missing-contracts-same-author-20261016T231909Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T650-T641-SAME-SOL-HIGH-AUTHOR-LINUX-ORDER-C4-MINIMAL-DELTA-20261016T231909Z.md",
+  "spec_sha256": "9183e7f5093f4af30c5d2da44a657206ec77627109cf02ab5069b4b62a880d5f",
+  "inlined_addenda": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t645-t641-linux-art-readonly-mirror-addon-20261016T230535Z/T1K-LINUX-ART-BOUNDARY-ADDENDUM.txt",
+      "sha256": "848893a3ac0107fc428c7f4477666c124b1f57967bddf414a709380f3fd73119"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t648-final-sender-freeze-before-single-genesis-order-20261016T231032Z/T1K-SINGLE-GENESIS-DEPENDENCY-ORDER.txt",
+      "sha256": "5638b01fc0c5d7bfe547abfb1e9ce30d2d2510afb02217659b79a832905a22e3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t649-t641-c4-readonly-real-checks-contract-20261016T231437Z/T1K-C4-READONLY-CONTRACT.txt",
+      "sha256": "5c00685d5a137d2430c26fd667e82d15ad5e75785e2b6d56b85d992d16c5193c"
+    }
+  ],
+  "stage": "WAIT_FOR_T641_WRITER_NATURAL_EXIT",
+  "zero_rpc_ssh_production": true,
+  "guard_pid_non_model": 9230
+}

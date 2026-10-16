@@ -1,0 +1,14 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t645-t641-linux-art-readonly-mirror-addon-20261016T230535Z/T1K-LINUX-ART-BOUNDARY-ADDENDUM.txt",
+    "sha256": "848893a3ac0107fc428c7f4477666c124b1f57967bddf414a709380f3fd73119"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t648-final-sender-freeze-before-single-genesis-order-20261016T231032Z/T1K-SINGLE-GENESIS-DEPENDENCY-ORDER.txt",
+    "sha256": "5638b01fc0c5d7bfe547abfb1e9ce30d2d2510afb02217659b79a832905a22e3"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t649-t641-c4-readonly-real-checks-contract-20261016T231437Z/T1K-C4-READONLY-CONTRACT.txt",
+    "sha256": "5c00685d5a137d2430c26fd667e82d15ad5e75785e2b6d56b85d992d16c5193c"
+  }
+]

@@ -2999,3 +2999,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T648 | 实际单次genesis须待含tax最终整包冻结/独审/A审，顺序旁证完成 | root按T1K依赖约束；T641同session已排队，未冒消费 | 2026-10-16T23:10:32.416576+00:00 | ops/c2/liq/t648-final-sender-freeze-before-single-genesis-order-20261016T231032Z；组件不准先初始化/重建，后真实副本readonly和最后资金终审；0生产，无新粘贴门 |
 
 | T649 | T641 C4真实readonly报告/flags/static-key要求归档补送，非C4通过 | root核runtime1918–1978/交接C4；同作者session已排队未冒消费 | 2026-10-16T23:14:38.289446+00:00 | ops/c2/liq/t649-t641-c4-readonly-real-checks-contract-20261016T231437Z；实际checks vs资金pending分字段，runtime改动须先提最小diff，0生产 |
+
+| T650 | T641退后同作者下一实际resume已编排，三原文内嵌不靠queue | 原sol/high session01a146e1；guard9230非模型/未冒实际新PID | 2026-10-16T23:19:09.069829+00:00 | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t650-t641-three-missing-contracts-same-author-20261016T231909Z；spec9183e7f5，只Linux镜像/一次genesis顺序/C4三缺项，复用已解布局规模，0生产 |
