@@ -2063,3 +2063,48 @@ UTC 2026-10-16T14:47:24.269075+00:00。T1J14:44 gate5 ACCEPT ART8b6d205b6；本�
 - 必须区分实际退出码与链上状态：冻结main()对status EXPECTED_REVERT_SETTLED也返回2（只对READY_FOR_REVIEW返回0）。已按代码事实先ESCALATE一级，不改码；不可据rc2断言未发送或重试。实际rc无原命令证则UNKNOWN。预期早退receipt status0、BAD_LEG_COUNT是验证成功，不是套利利润。
 - 未见提交/确认未足/账本UNKNOWN时分别WAIT_SUBMIT/WAIT_CONFIRM/UNKNOWN，绝不自行settle/补账/重发。0生产锁/写账/key内容/签发/服务改动；key stat已有gate5，本单不重复。
 
+
+## T498 2026-10-16T14:57:07.850327+00:00
+[DONE] T498 已实际派发，交付待验
+
+UTC 2026-10-16T14:56:24.173717+00:00。v31d six-hour report prep and offline cutoff population。
+
+- 执行器 gemini-3.8-flash / effort high，档1 / 第1次，实际PID 20689；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t498-shadow-sixhour-prep-20261016T145619Z`，OUT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t498-sixhour-20261016T145619Z/evidence-t498-20261016T145619Z`。
+- spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T498-SHADOW-SIXHOUR-REPORT-PREP-20261016T145619Z.md` SHAdb3a67f2586c75505ebedc40261098fd3bea272d62f9d6c31e6fb1de7b0be2c5。20min检查及退出守护齐；不凭存活/退出认通过。
+- T498先当前临时汇总+到点15:59:30Z离线timer，正式6h人口/截断两分母/UNKNOWN与利润口径不混；T499先扩样本工具+5真小样，最终≥70%以T498六h冻结人口为准；T500为签发代码按直接luna xhigh，同作者01a14430续作，只重基最终native62241+桥，不改冻结资金原语。
+- 6h→POSTHOC覆盖≥70%→最终sender A审/实盘readonly→批量授权原文的放行顺序保持；前置未齐时NOT_READY，代码准备并行不等于提前授权。0真实签发/生产钱包锁/账本写/新feed/服务修改。
+
+
+## T499 2026-10-16T14:57:07.854076+00:00
+[DONE] T499 已实际派发，交付待验
+
+UTC 2026-10-16T14:56:24.173801+00:00。POSTHOC expanded six-hour denominator prep and five real samples。
+
+- 执行器 gemini-3.8-flash / effort high，档1 / 第1次，实际PID 20690；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t499-posthoc-expanded-population-20261016T145619Z`，OUT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t499-posthoc-expand-20261016T145619Z/evidence-t499-20261016T145619Z`。
+- spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T499-POSTHOC-EXPANDED-POPULATION-PREP-20261016T145619Z.md` SHAdaa392280fe548a76fbaef61af6e714b3197112f36a7227c607480505feddfa9。20min检查及退出守护齐；不凭存活/退出认通过。
+- T498先当前临时汇总+到点15:59:30Z离线timer，正式6h人口/截断两分母/UNKNOWN与利润口径不混；T499先扩样本工具+5真小样，最终≥70%以T498六h冻结人口为准；T500为签发代码按直接luna xhigh，同作者01a14430续作，只重基最终native62241+桥，不改冻结资金原语。
+- 6h→POSTHOC覆盖≥70%→最终sender A审/实盘readonly→批量授权原文的放行顺序保持；前置未齐时NOT_READY，代码准备并行不等于提前授权。0真实签发/生产钱包锁/账本写/新feed/服务修改。
+
+
+## T500 2026-10-16T14:57:07.856585+00:00
+[DONE] T500 已实际派发，交付待验
+
+UTC 2026-10-16T14:56:24.147185+00:00。minimal sender R3 same author frozen native62241 rebase offline。
+
+- 执行器 gpt-6-luna / effort xhigh，档2 / 第authorized final native rebase narrow task attempt1次，实际PID 20679；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t500-minimal-sender-native62241-rebase-20261016T145619Z`，OUT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t500-20261016T145619Z`。
+- spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T500-MINIMAL-SENDER-R3-NATIVE62241-REBASE-20261016T145619Z.md` SHA0f07e4784ec5c8efd331fd037a9926fd1545ccee6938bf13c6b4916b4d57bfe1。20min检查及退出守护齐；不凭存活/退出认通过。
+- T498先当前临时汇总+到点15:59:30Z离线timer，正式6h人口/截断两分母/UNKNOWN与利润口径不混；T499先扩样本工具+5真小样，最终≥70%以T498六h冻结人口为准；T500为签发代码按直接luna xhigh，同作者01a14430续作，只重基最终native62241+桥，不改冻结资金原语。
+- 6h→POSTHOC覆盖≥70%→最终sender A审/实盘readonly→批量授权原文的放行顺序保持；前置未齐时NOT_READY，代码准备并行不等于提前授权。0真实签发/生产钱包锁/账本写/新feed/服务修改。
+
+
+## T501 2026-10-16T14:57:07.859090+00:00
+[DONE] T501 冒烟一级已收口，§5后续三线准备实际启动
+
+T1J14:52只读核PASS事实原ART4c670ff8：tx0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf，block90160518/status0 BAD_LEG_COUNT/gas32779/effectiveGasPrice20304000，fee665544816000=settle=余额差；nonce320，余额1797424455911195；账本11行b1a09072。冒烟闸序收口，不是正收益套利，CLI rc2是已知返回语义。
+
+T497只读细节仍在途，不重复签发或写账。本线已在≤4槽内并行实际起：T498 20689 gemini-3.8-flash/high, T499 20690 gemini-3.8-flash/high, T500 20679 gpt-6-luna/xhigh。
+
+14:53:36原监护快照alive、9642/8548各1、RSS192576KiB、load0.1255，研究would累计90（不计收益、非最终6h人口）。T498到15:59:30Z冻结6h，T499准备真实历史重建/POSTHOC扩样本链路（当前5样只证明工具，不称≥70%完成）；T500原作者重基native62241并保持0外连码测，完整A审与实盘readonly待后续。批量授权草稿继续NOT_READY，不提前交用户。
+
+sender nonce320新bootstrap/日界证据需要在正式实盘预飞前按冻结程序核，不拿nonce319旧proof桥接，不放宽R2帽。原署名/提交原语不改、T1J独立A审保留。0新的真实交易/资金动作，本线不给t2指令。
+
