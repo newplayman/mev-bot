@@ -536,3 +536,5 @@ T344第二agy603s零交付，按v3升luna xhigh35309；真实CLI早拒/资格出
 - T356 [DONE-REUSABLE-FIRST-EVIDENCE] 2026-10-16T11:36:37.454628+00:00 T35520785实412.7s/exit0，145SHA全同；root仅1句动态文案/最终SHA5ab8dd0b3784，同SHA整快照+11真CLI符合预期/≥3raw齐，6观察零税正估净/64.66%截断/未知实收与20次落位。脚本与首表见rh-node-decision-T356-20261016，执行器0，生产/Base不动。
 
 - T357 [IN-PROGRESS] 2026-10-16T12:51:58.088013+00:00 T1J12:47离线deadline3200/6400/12800扫档；AMD e0c3ac32包6/6已核，记录块全状态资格待INPUT-GATE。tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID15520 retained87363 1200s双wake，16Z首版；只AMD/data2新根，不碰实盘/PID2463797/链RPC/key，算法不改。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t357-deadline-sweep-npk2e0bd
+
+- T358 [ESCALATE-INPUT-BLOCKED/PARTIAL] 2026-10-16T13:16:23.411858+00:00 T35715520实1202.61s部分输入审计/无回放；root核15组旧raw仅492storage/两候选块及N−1/4池与2池，非完整图，三档全UNKNOWN。首版缺口矩阵已落，等现成全状态路径或一级另裁有界录制；不盲重派、不RPC、不碰实盘2463797，执行器0。

@@ -1,0 +1,12 @@
+[ESCALATE] T358 T357部分输入审计接受；三档无法运行，需已录完整状态路径/另批录制
+- 2026-10-16T13:16:23.411858+00:00，15520已退，实1202.609545s截止TERM；有INPUT-GATE/PARAMS/32729块清单，无REPORT/RESULT/MATRIX/真实回放stdout与exit，worker.log19B interrupted。双wake0/0，WT tracked及untracked status实际空，不称执行通过。
+- root保留部分：blocklist32729条/范围89989852–90022580，SHA3dcdce39c2ce4ddd58cb7e5fd447f6e0b3e18565697a95da26014d8ff083e58a与其清单同；已有原日志及T356独立核8287搜索/5358截断/6WS不变。不能用其false状态flag证明全盘没有输入。
+- 根只读AMD核新ROOT/out仅PARAMS与INPUT-GATE；src有未验Cargo/main，未见编译/运行/三档输出。只作准备物，不称算法/source/compile资格齐。
+- 实核既有history-r2缓存：15组req/resp均存在，RPC方法统计492 storage+chainId/syncing/block各1（都是读已有文件，不是本轮发RPC）；storage4个blockHash(N及N−1)，对应两个候选块89990566与89991226。
+- 每个候选块N/N−1分别4池与2池，跨块distinct union6；这不是同块284池完整搜索图。req_0004/0009/0014三个实际原件hash与字段抽核齐，参ROOT-PARTIAL-INPUTS/ROOT-CACHE-COVERAGE。旧缓存可用于特定路线校验，不足全图新候选搜索。
+- 源抽核g2_live_shadow.rs:746从内存us.states/us.windows送search，:755日志保存stats/:759候选部分；当前已取事件无完整时变状态。批准根中未取得完整可重放SearchInput与REVM缓存；未知的其它录制目录未查，拒绝“磁盘所有地方都没有”的全称判词。
+- universe/layout/tax/evidence配置SHA现成，feeSHA实际5595032f…与PARAMS同；配置本身不补reserves/slot0/ticks/dirty集合。INPUT-GATE中的全局0/不存在断言仅作作者判断，未全部独证，不按PASS采信。
+- 3200/6400/12800离线回放三行均NOT_RUN_INPUT_INCOMPLETE，截断/净/新增腿gas/head→候选全UNKNOWN，不填0；root首版表root-acceptance-t358/MATRIX.json/md已交，16Z前及时披露。历史3200实盘数另栏，不冒本次离线基线。
+- 具体裁决题：A给已有完整输入只读路径；若无，B另审未来有界SearchInput+REVM缓存录制范围，才可离线扫档。本任务明确不碰实盘/PID2463797/节点RPC，不能自行补录/挂录制/改deadline生产值。最小所需字段与边界已写MATRIX.md。
+- 不盲派第二同spec去重复发现相同输入不足；这次是部分交付+外部输入阻断，保留阶梯attempt1记录，待路径/范围裁决后执行。其它能改变闸门的已授权独立待办当前无，执行器0。
+- OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t357-deadline-sweep-npk2e0bd；本轮root只读AMD目录/既有raw，0链RPC/付费/生产写/key/服务或算法改动；Base冻结、实盘2463797未连接或触碰。
