@@ -1289,3 +1289,11 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
 
 - 实盘只读抽核（14:31Z）：BASE rh-smoke-newrid-ready-20261016T140535Z 0700；package 410/410（62c066c2）；native 62241a8a / early_smoke 9769d9e2 / 入口 d42acd0b；五输入 gas 4cadf641 / asset acf81687 / deploy 4845e132 / cross afa452f2 / **qual 4fffadb8**（独审 935ea7dfe + level1 9865cd137）；auth 5358cf6c；readonly 副本 = 生产 = 1094b19c（9 行）；EXACT-COMMANDS 702222dd，readonly/live 仅 mode/out/ledger/lock 四差；两 out 目录未建。
 - **条件**：(1) 运行前一刻再核副本 = 生产 1094b19c，不同即停；(2) 只用 readonly-out-001；(3) 跑完 key 只 stat；(4) 回报 readonly-result.json SHA、rc、rpc_count、key_read/sign/send/signer_factory_called、签前快照（nonce / 余额 / basefee / head age / gas_limit / maxFee / cost_cap），交 T1J 逐 SHA 终审；(5) 终审前 0 签发；10/17 00:00Z 到期。
+
+## 2026-10-16T14:52Z T1J：**RH 早退冒烟已上链，一级只读复核 PASS**——冒烟闸序收口
+
+- tx **0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf**，块 90160518（复核时 head 90163427，确认远超 15）；from 0xb984…A91A → to 0xfa63…9abe，nonce 319，value 0，type 2。
+- 回执 status 0（预期早退 BAD_LEG_COUNT），gasUsed 32779（= readonly 模拟值），effectiveGasPrice 20304000，**实费 665544816000 wei**，logs 0。
+- 账本 11 行，SHA b1a09072…：seq9 reserve rh-smoke-0eb094be…（9587448000000），seq10 settle（actual_fee 665544816000，reverted true）；链上 nonce latest = pending = 320；余额 1798090000727195 → 1797424455911195，差 = 实费逐 wei 相等。
+- 意义：我方合约 + Python 发送路径 + 官方提交 + 回执收尾 + 账本结算全链路首次在主网走通。CLI rc=2 属已知语义（main 只对 READY_FOR_REVIEW 返回 0）。
+- 下一步（§5）：v3.1d 6 h 首报（约 16:00Z）→ POSTHOC 扩样本 ≥70% → 最小 sender R3（接 calldata 桥 + pin native 62241a8a 或之后）A 审 + 实盘 readonly → c2 起草小额批量授权 → T1J 逐 SHA 审 → 用户本人贴。
