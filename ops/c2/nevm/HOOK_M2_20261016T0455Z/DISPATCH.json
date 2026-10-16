@@ -1,0 +1,57 @@
+{
+  "task": "HOOK-M2",
+  "dispatch_utc": "2026-10-16T04:55:06Z",
+  "whole_deadline_utc": "2026-10-16T10:55:06Z",
+  "stage4": "DEFERRED_UNTIL_MODEL_LAYOUT_EVIDENCE",
+  "rpc_owner": "S3-LAYOUT only; S1/S2 zero RPC",
+  "jobs": [
+    {
+      "job": "S1-STABILITY",
+      "tier": 1,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "mode": "accept-edits",
+      "attempt": 1,
+      "worker_pid": 33987,
+      "guard_pid": 34177,
+      "worktree": "wt-c2nevm-t108-audit-20261013",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S1-STABILITY/SPEC.md",
+      "spec_sha256": "0ce25e2e4e5f6117371fbc0d5b8abd82163f0bcecbaef1e9a2d769374015c92e",
+      "status": "RUNNING",
+      "short_deadline_utc": "2026-10-16T05:15:06Z",
+      "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S1"
+    },
+    {
+      "job": "S2-TOP5",
+      "tier": 1,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "mode": "accept-edits",
+      "attempt": 1,
+      "worker_pid": 33995,
+      "guard_pid": 34182,
+      "worktree": "wt-c2nevm-nrf-audit-20261013",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S2-TOP5/SPEC.md",
+      "spec_sha256": "7b0082a435aa2c268f14f999d8cbaa3a53b71487586003dc24a00443a314ff7a",
+      "status": "RUNNING",
+      "short_deadline_utc": "2026-10-16T05:15:06Z",
+      "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2"
+    },
+    {
+      "job": "S3-LAYOUT",
+      "tier": 1,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "mode": "accept-edits",
+      "attempt": 1,
+      "worker_pid": 34008,
+      "guard_pid": 34187,
+      "worktree": "wt-c2nevm-hookm2-layout-20261016",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S3-LAYOUT/SPEC.md",
+      "spec_sha256": "bd2a4ba5a0d2b558867da2e3598144ee6be55cf87e1f69c9869b92c96369196c",
+      "status": "RUNNING",
+      "short_deadline_utc": "2026-10-16T05:15:06Z",
+      "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3"
+    }
+  ]
+}

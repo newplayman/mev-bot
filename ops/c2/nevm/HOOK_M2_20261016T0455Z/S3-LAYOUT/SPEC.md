@@ -1,0 +1,16 @@
+直接执行到交付，不要只出计划、不要请求确认。HOOK-M2阶梯v3第一档agy2，model gemini-3.8-flash、原生effort high、mode accept-edits，第1次。每单20min硬限；明确部分交付和缺口，不用计划冒完成。本轮只读/离线准备，不是修改生产/交易授权。
+ART=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3。只允许读既有ART/本独立WT相关源码，控制小文件可写本WT，全部大产物/计算只ssh d3-111-claude AMD /data2/c2-nevm-hook-m2-20261016T0455Z/自己的子目录。nice>=10(建议19)、AS<=4GiB、每单-j1，0key/secret/钱包/签名/广播/部署/资金/LIVE/~/rh/生产服务操作/节点设置/外部数据API。禁删任何文件包括pid/fixture/TemporaryDirectory/rmtree/unlink、禁宽ps、禁改他人分支/原件。不要git提交/不要再派代理。只读自家节点只由S3单独执行；S1/S2本轮0RPC。
+已证M1=/data2/c2-nevm-hook-m1-20261015T191900Z/r2/（C2-RESULT.json/C2-REPORT-HOOK-M1.md/C2_PROOF_AUDIT.json/rows.jsonl/hook_summary.json/raw_req/raw_resp/requests.jsonl）。父级C057 gross-floor254.663354858/day，全赢假设、非收益、上界UNKNOWN，不能拿竞品620当我方上界，80P双证/30扣floor正。Top5地址按hook_summary.concentration_union.top5.hooks，跨hook交易并集去重，不能相加重复金额。ReturnDelta权限位只表明能力，无ReturnDelta不自动证明标准数学/无access。
+K1原件S=/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z，RESULT SHA049cfe0ba0a1b35d0a9c19e692aef9d166b5f57d7a71cb71ab8d48bbfe2fc14f。route_exec_rows仅491新行，旧657必须按S/pipeline_lib.py/srcstore.py/route_src.py与原ROOT/MULTI重建或复用旧spot缓存；完整1148K1不漏旧行，旧raw来源seq带命名空间不能当新OUT seq。S/REPORT-K1-7D-SONNET.md给UTC拼接/分层权重。ROOT=/data2/t1-fastline-capacity-20261015T100509Z，MULTI=/data2/t1-fastline-3day-20261015T114336Z。只复用数据不重采普查。
+反造假三条：
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近0、某档n过小时显式标DEGENERATE并排除出总判，不得混入总裁决。
+通用交付：REPORT<=40行、RESULT.json、逐项rows/evidence.jsonl、manifest(输入/code/raw/输出SHA/UTC)、实际命令和有限复跑输出，报告首句$/天区间及未知；区间必须标明minmax/IQR/情景/样本，不伪造置信区间。UNKNOWN不当0，竞品金额/全赢容量/我方收益分列。短任务做完退出，若真长计算先留可运行脚本+小样本+资源/截止再报父级审起，不擅自开无界后台。总执行窗口不超过本轮6h，但本短单20min必须交。
+
+你的唯一任务：HOOK-M2③V4真实布局与rh-pool-universe.v1登记，子目录S3/；本轮唯一节点RPC job。
+只AMD127.0.0.1:8547，网络单worker<=1rps(健康组亦计)，只read whitelist，先落request/fsync/raw SHA再调用，无外API/其他端点/改节点。沿已审S/client.py与health_gate.py的暂停-恢复：syncing非false或execution latest age>30s暂停业务，每60s复查，连续2正常恢复，连续>900s异常终止上报；chain4663/坏JSON/HTTP/transport异常即停。P4_WINDOW存在不读。20min短限内有限样本，避免大扫描。
+格式引用R2=/data2/liq-universe-quality-r2-20261016T035544Z/ 的universe.json/evidence.jsonl/collector_v2.py/verify_decoding_v2.py，schema必须rh-pool-universe.v1、production_eligible=false，不修改R2或生产registry。
+从M1 Top5 hooks选各至少1真实PoolKey/poolId(若同hook多池列明确覆盖)，固定同anchor block和PM0x8366a39CC670B4001A1121B8F6A443A643e40951代码hash。核_pools slot6的keccak(abi.encode(poolId,uint256(6)))派生及slot0(liq等slot偏移)、liquidity/ticks/tick bitmap，和StateView/extsload同块逐字段对照；ticks/bitmap必须选有Initialize/已初始化tick证据的非平凡样本，负tick/int符号/bitmap word定位明示。不要只比两个零值/同一读路径自比而声称独立布局实证。读取本地可信源码布局/ABI并SHA，链上eth_getStorageAt/PM.extsload/StateView每条原文可追。无已知StateView地址/接口证据不能猜当真，缺口UNKNOWN。
+为并行S2同时采Top5完整getCode(current固定anchor tag)、hash(区分keccak codehash/SHA256)、代理槽(EIP1967等有依据的只读检查)与身份，输出hook_code_current.json+evidence.jsonl，旧历史代码不能冒当前身份。保存精确block/hash/UTC，selfcall诊断不可冒sender仿真。
+条目带poolId/PM完整PoolKey、currency/fee/decimals/tickSpacing/hooks、runtime/PM hash、layout/evidence refs、unsupported理由与production_eligible=false；验证schema及5条/缺失数，不能为了兼容将未知字段填0/空地址。若20min不足完整字段先小样本真实验证并交PARTIAL，不后台无界跑。
