@@ -1,0 +1,61 @@
+### 实施方案（Implementation Plan）
+
+严格遵循 KISS、第一性原理与事实为本原则，对 T432 R2 源码及凭证进行非作者独立审查（T436）。严守安全红线：禁止任何删除命令（`rm/unlink/rmtree/os.remove` 等）、临时目录不自动销毁、严禁外连（0 RPC/0 网络连接/拦截一切 socket）、不派发子代理、不修改源码。所有输出仅写入指定独立目录：
+`OUT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t436-posthoc-lite-independent-20261016T093507Z/evidence-20261016T093507Z`。
+
+#### 1. 身份与会话事实源确定
+- **原作者**：`luna93998`（已明确退出）。
+- **审查模型**：Gemini 3.8 Flash (High) (agy2)。
+- **派单依据**：[NONAUTHOR-DISPATCH-REQUEST.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t435-posthoc-lite-r2-intake-20261016T093412Z/NONAUTHOR-DISPATCH-REQUEST.json)（Task `T436`, kind `agy`, tier `1`, attempt `1`）。
+- **Native Session PID**：派单中未提供 native process PID，不以 `os.getpid()` 或 `uuid4` 伪装，原生会话 PID 明确标识为 `UNKNOWN`；衍生标识来源清楚。
+
+---
+
+#### 2. 审查与核验架构
+整个独立审查拆解为 6 个核心领域：
+1. **清单与哈希核对（SHA-CHECK & SOURCE-MANIFEST）**：
+   - 校验原件目录 80 个文件清单与 [SHA256SUMS-T432.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SHA256SUMS-T432.txt)；
+   - 确认主源码 [posthoc_lite_t432.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/posthoc_lite_t432.py) 哈希为 `f304305802cebd02181b0f72c140d993accc62475b2b93077c2917ede7e14db2`。
+2. **测试复跑与原 14 / R2 20 测试一致性核对**：
+   - 将必要测试源码复制到 OUT 目录下全新运行；
+   - 分别运行原 14 测试套件与 R2 20 测试套件，捕获原始 stdout、stderr 与 exitcode。
+3. **根三反例已修核验**：
+   - 核验 `minProfit2e13` 补丁是否仅改写第 4 个 32-byte word 为 1，前缀、后缀及其余所有字段完全不动；
+   - 核验 3 SUCCESS + 3 UNKNOWN 场景：分母保持 6，验证成功率为 50%（FAIL），不得排除 UNKNOWN；
+   - 核验 3 SUCCESS 场景：总样本 n=3 保持通过（PASS），不被最小样本硬阈值剔除，如实声明小样本统计不具置信度；
+   - 核验 0 分母场景：分母为 0 时输出 UNKNOWN，tier 不丢失分母。
+4. **重点合约与 ABI 独立审查**：
+   - 对比真实部署合约 [ArbExecutorV3.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/ArbExecutorV3.sol)：
+     - selector 计算：`executeArbN((((uint8,address,bytes,address,address,bool,uint160,uint256)[],address,uint256,uint256,uint256,uint256)))` -> `0xac832dd5`；
+     - Leg `poolKey` 动态字节数组偏移量（`8 * 32 = 0x100`）；
+     - `minProfit` 在 ArbPlanN 元组头部的精确偏移（Word 3，即偏移量 `4 + 32 + 3 * 32 = 132` 字节）；
+     - 校验 WETH、Owner、Target、N-1 块绑定的 fail-closed 机制；
+     - 校验 `eth_call` 无日志不虚构利润，simulate 仅作为辅助不得替代 call 结果。
+5. **根额外问题深入审查（空返回 0x 与历史代码上下文）**：
+   - 审查 [HISTORICAL-CODE-CONTEXT-AUDIT-QUESTION.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t435-posthoc-lite-r2-intake-20261016T093412Z/HISTORICAL-CODE-CONTEXT-AUDIT-QUESTION.json)；
+   - 分析 `eth_call` 在目标地址尚未部署/不存在时返回 `0x`（空返回）是否会被误判为 `SUCCESS`；
+   - 区分“生产者时间窗假设（在部署之后）”与“工具自身保证（未查 getCode/未锚定部署块）”，给出可复现最小反例与方案设计交付一级。
+6. **真实输入与字段依赖审查**：
+   - 逐字段抽核 [input-nodestate-events.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/input-nodestate-events.jsonl) 中 7105 行日志，核实 0 would_send，0 RPC，禁止声称真实成功率 ≥ 70%；
+   - 分析 `frozen_encoder_module` 缺失原因（Rust 原件位于内部 AMD/data2，当前 0 RPC/0 SSH 无法获取，如实标注）。
+
+---
+
+### 任务清单（Task List）
+
+- [ ] **Task 1: 资产盘点与 SHA 校验**
+  - 在 OUT 目录下生成并比对 80 个原件文件的 SHA256，核对主源码 `posthoc_lite_t432.py` 的 SHA256。
+- [ ] **Task 2: 独立执行测试套件复跑**
+  - 复制测试脚本至 OUT 新目录，运行原 14 测试与 R2 20 测试，完整留存退出码、stdout、stderr。
+- [ ] **Task 3: 根三反例与修复精细核验**
+  - 静态分析 + 测试用例验证 minProfit 补丁改写范围（仅改 32-byte word 1）、50% 分母保留、n=3 PASS 以及 0 分母判定。
+- [ ] **Task 4: ABI 规范与 ArbExecutorV3.sol 深度比对**
+  - 逐字节核验 ABI 签名、selector、Leg 结构偏移、minProfit 偏移、WETH/Owner/N-1 强制绑定。
+- [ ] **Task 5: HISTORICAL-CODE-CONTEXT 审计与最小反例构造**
+  - 独立推演并构造未部署地址返回 `0x` 误写为 `SUCCESS` 的最小复现案例与一级修复建议方案。
+- [ ] **Task 6: 真实日志抽核与前置依赖定性**
+  - 抽取至少 3 条真实输入行逐字段核验，记录 0 would_send 状态；查实并记录 `frozen_encoder_module` 在本机的真实落盘情况。
+- [ ] **Task 7: 交付物生成**
+  - 生成 `SOURCE-MANIFEST.txt`、`LIMITATIONS.md`、抽核表、测试输出日志、`review.json` 以及符合 ≤45 行要求的 `REPORT.md`。
+
+请确认此实施方案，确认后我将立即开始执行具体的复核与证据生成工作。若有针对特定细节的补充关注点，请随时指示。

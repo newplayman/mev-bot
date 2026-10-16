@@ -1,0 +1,18 @@
+{
+  "task": "T436",
+  "business_task": "POSTHOC-lite R2 nonauthor code and denominator review",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t436-posthoc-lite-independent-20261016T093507Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t436-posthoc-lite-independent-20261016T093507Z/evidence-20261016T093507Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t436-posthoc-lite-independent-20261016T093507Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T436-POSTHOC-LITE-R2-NONAUTHOR-HIGH-20261016T093507Z.md",
+  "spec_sha256": "18600d0dd7cfeb761d4b9251c1a6a4da120260f199b28ffb173303d61ae1b985",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t436-posthoc-lite-independent-20261016T093507Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 8123,
+  "start_utc": "2026-10-16T09:35:10.835078+00:00"
+}

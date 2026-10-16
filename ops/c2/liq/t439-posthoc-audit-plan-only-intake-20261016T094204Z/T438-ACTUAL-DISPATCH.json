@@ -1,0 +1,20 @@
+{
+  "task": "T438",
+  "business_task": "T436 POSTHOC-lite nonauthor audit unique same-tier retry",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t438-posthoc-independent-retry-20261016T094037Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t438-posthoc-independent-retry-20261016T094037Z/evidence-20261016T094037Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t438-posthoc-independent-retry-20261016T094037Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T438-T436-POSTHOC-INDEPENDENT-AGY-HIGH-RETRY-20261016T094037Z.md",
+  "spec_sha256": "f237087b37dcc50cdc1c67d03f104ae53aaaafa94dab56654d88b81dfa529ebb",
+  "previous_model_pid": 8123,
+  "previous_failure": "6252B plan-only, zero evidence files, no tests executed",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t438-posthoc-independent-retry-20261016T094037Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 15152,
+  "start_utc": "2026-10-16T09:40:40.367200+00:00"
+}

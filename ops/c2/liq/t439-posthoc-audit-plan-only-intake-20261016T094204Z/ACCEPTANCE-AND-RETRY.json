@@ -1,0 +1,16 @@
+{
+  "old_model_pid": 8123,
+  "old_log_bytes": 6252,
+  "old_output_files": 0,
+  "old_review_json_exists": false,
+  "old_tests_executed_evidence": false,
+  "old_failure_type": "PLAN_ONLY_NOT_TOOL_APPROVAL_REJECTION",
+  "count_in_same_tier": 1,
+  "new_model_pid": 15152,
+  "new_model": "gemini-3.8-flash",
+  "new_effort": "high",
+  "new_attempt_in_tier": 2,
+  "actual_ps_safe_fields": "15152     1 Fri Oct 16 17:40:40 2026     S    agy",
+  "no_agy_wrapper_or_mode_changes": true,
+  "if_second_no_delivery": "escalate to new codex gpt-6-luna xhigh independent audit, no third agy"
+}
