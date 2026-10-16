@@ -1,0 +1,16 @@
+{
+  "implementation_scope": "T635/T640 same-author only",
+  "require_same_trace_balanceof_return": true,
+  "storage_tokens_only": true,
+  "selector": "0x70a08231",
+  "safe_output_copy": "getOutput length first; noerror && length==32 then copy32 only",
+  "otherwise": "UNKNOWN",
+  "delegate": "correlate parent/storage; no doublecount",
+  "ancestor_rollback": "must retain",
+  "slotMeaning": "UNKNOWN",
+  "real61_capacity_includes_new_output_bytes": true,
+  "no_new_rpc_ssh": true,
+  "spare5_authorized": false,
+  "t640_review_cannot_complete_without_checking_this": true,
+  "note_sha256": "f179e6a5e64bf4950923b34b886356c89bc7f9cacfef55cfe38373e1f9b44094"
+}

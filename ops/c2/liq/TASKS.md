@@ -2985,3 +2985,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T641 | 同sol/high作者定向续作已串行编排，待旧轮退/不并写 | 原session01a146e1-325f-78d0-b92a-6e83ecea33b1；guard91361非模型，实际model起后另报 | 2026-10-16T22:52:17.635301+00:00 | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t641-same-author-directed-closeout-20261016T225217Z；specc38cc70d，问题/真实结构回归入派单；0新RPC/SSH/生产 |
 
 | T642 | T595税接口断点仅记录，未派实现 | root按T1K只读设计事实留档 | 2026-10-16T22:52:17.636090+00:00 | ops/c2/liq/t642-t595-tax-breakpoint-design-record-20261016T225217Z；等历史trace后定最小实现，不开泛化研究/不冒资格 |
+
+| T643 | T640同次balanceOf输出addon留档/排队，未冒已消费 | 原sol/high同session01a146d3，未另起模型 | 2026-10-16T22:55:44.230170+00:00 | ops/c2/liq/t643-t640-same-trace-balanceof-exit-output-addon-20261016T225544Z；exit长度32B安全copy+同次关联/UNKNOWN/回滚/61帧新增量，最终验收必核，0RPC |

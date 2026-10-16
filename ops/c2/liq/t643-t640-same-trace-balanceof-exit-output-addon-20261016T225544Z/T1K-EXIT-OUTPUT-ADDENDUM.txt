@@ -1,0 +1,5 @@
+T1K补充T640同作者收口的必要同次原证（已有独审核官方frameResult.getOutput，当前06fa49a8 exit仅getError不足）：
+只在三token实际storage context、selector70a08231的帧，exit时取得实际getOutput，先看output.length；无error且严格32B才复制32B hex。其它长度/错误/缺上下文UNKNOWN，禁止对长返回全编码/全复制后再截断。SLOAD/KECCAK必须关联同次balanceOf真正返回，不能借旧callTracer另请求的返回替代。
+DELEGATECALL单独关联其外层帧和storage context，不当新转账/不双计；子帧和祖先rollback沿已审语义标注。slotMeaning依旧UNKNOWN，数值相等不冒通用slot语义/生产税资格。
+仍最多原三代码测试文件，不开新模块；真实61帧容量测试包含实际exit新增保留字节/32B outputs、长返回UNKNOWN反例和事件/总128KiB cap，不放宽任何帽。0新RPC/SSH/生产，余5仍未准。此为原slot→同次balanceOf绑定要求的最小补齐，不扩大研究。
+请在T640最终报告逐项明确承接；如R1已经实现，仅核字节/测试，不无谓改写。实际后续独审必须覆盖此项，未到不能报完整ACCEPT。
