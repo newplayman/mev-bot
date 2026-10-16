@@ -626,3 +626,6 @@
 
 - T368 [FAILED-NO-DELIVERY-2] 2026-10-16T14:53:31.813015+00:00 6519实635.68s退出，log0B/Mac0交付/限定AMD根0/WT tracked无改；原账32ddd6b6/1433528不变。T370登记第一档2次失败。
 - T371 [IN-PROGRESS] 2026-10-16T14:53:31.813015+00:00 同任务tier2/codex/gpt-6-luna/effort xhigh/attempt1 PID16164 retained51356/1200s双wake；真实59费用cache工具，worker0RPC/后root原帽，不重开C测量。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t371-real-revm-cache-tier2-c6hb7i31
+
+- T371 [PARTIAL-CACHE-DIAGNOSTIC/INCOMPLETE-1] 2026-10-16T15:19:47.587861+00:00 16164超时1201s(-15)，r6编译0/help0/真59+7N(首8窗口)cache-only exit3，缺collect/calldata/fee；EmptyDB不可作链未部署结论。T372登记第二档第1次未齐。
+- T373 [IN-PROGRESS] 2026-10-16T15:19:47.587861+00:00 同任务tier2/codex/gpt-6-luna/xhigh/attempt2 PID33429 retained30958/1200s双wake，补真实dispatch/cache/calldata；worker0RPC、预算1433528不增。ROOT运行参数静态原证已封装，OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t373-real-revm-dispatch-tier2-r2-t7hl11yu
