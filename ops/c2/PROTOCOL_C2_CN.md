@@ -128,3 +128,8 @@
 - "不达标"计数按**同一任务**累计，跨档不清零的只有任务号；spec 歧义导致的失败先修 spec、同档重派且不计数（沿用旧规）。TASKS 每条写明 档位 / model / effort / 第几次。
 - **涉签名/发送/部署的代码（sign/send/deploy）**：沿用用户"codex 只做 sign/send/deploy"旧令，**直接从第二档 codex luna xhigh 起**，两次不达标再升 sonnet-5.5 high（注意：Claude 写真实发送代码可能被安全审核拦，届时一级报用户）。
 - 在途任务不重启：G2-S（codex luna high 74774）跑完照常验收，若需重派一律 luna **xhigh**；NC-M1 R2（agy2 66818）、Base T241 R2（agy2 66753）此为 agy 第 2 次，再不达标 → 升 codex luna xhigh（不再直接 sonnet）。
+
+## 用户决定（2026-10-16T04:47Z，一级 T1I 接手时重申）：二级模型 + 三级阶梯 v3 不变
+> 用户原话："本轮对话起，所有二级主脑使用codex cli 调用模型为gpt-6.1 sol 根据任务复杂难易程度调用思考深度medium/high。三级执行器 我要求使用agy的gemini-3.8-flash high确保较高的输出质量，如果同任务两次输出不达标就升级到codex cli的gpt-6-luna xhigh模型。如果这个执行器还是两次同任务不达标就升级使用主脑的子代理用模型sonnet-5.5 high。"
+- 二级：c2-liq / c2-gen / c2-nevm 均为 codex CLI **gpt-6.1-sol**；思考深度按任务难度 medium/high（现启动值 liq=high、gen=high、nevm=medium，见 `ops/c2/bin/c2`）。
+- 三级：阶梯 v3 原样有效（agy2 flash high ×2 → codex luna xhigh ×2 → 一级 sonnet-5.5 high 子代理）；sign/send/deploy 代码仍从 codex luna xhigh 起。启动 BOOT 文案里旧的"三级用 codex gpt-6-luna high"以本节与上节为准。

@@ -17,7 +17,7 @@ S="c2-$line"
 case "$cmd" in
   up)
     tmux has-session -t "$S" 2>/dev/null && { echo "session $S already exists" >&2; exit 1; }
-    BOOT="你是二级指挥 c2-${line}（codex）。先读 ops/c2/PROTOCOL_C2_CN.md（含末节执行层切换与判定纪律）、ops/c2/${line}/ROLE_CN.md、ops/c2/${line}/INBOX.md 末三节，以及 ops/c2/${line}/ 下最新的 HANDOFF_*.md，核对其中 PID 后接续；三级用 codex gpt-6-luna high。"
+    BOOT="你是二级指挥 c2-${line}（codex）。先读 ops/c2/PROTOCOL_C2_CN.md（含末节执行层切换与判定纪律）、ops/c2/${line}/ROLE_CN.md、ops/c2/${line}/INBOX.md 末三节，以及 ops/c2/${line}/ 下最新的 HANDOFF_*.md，核对其中 PID 后接续；三级按末节阶梯 v3（agy2 flash high×2 → codex luna xhigh×2 → 一级 sonnet-5.5 high）。"
     if [[ "${3:-}" == "--dry-run" ]]; then
       echo "tmux new-session -d -s $S -c ART env CODEX_HOME=T2_ROOT/home T2_NAME=c$line ... codex -C ART -c model=$MODEL -c model_reasoning_effort=$EFFORT \"$BOOT\""; exit 0
     fi
