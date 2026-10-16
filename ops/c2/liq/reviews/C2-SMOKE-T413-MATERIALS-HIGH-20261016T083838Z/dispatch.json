@@ -1,0 +1,30 @@
+{
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "executor_output_path": "executor.stdout",
+  "executor_output_sha256": "49da2abd2af05783ad34d8f47e0341437e1d5b227192121f2d0b26dd036b44ce",
+  "executor_pid": 45457,
+  "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+  "schema": "t413-review-executor-dispatch.v1",
+  "source_records": {
+    "candidate_source_manifest": {
+      "entries": 85,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/SOURCE-MANIFEST-T045-FINAL.json",
+      "sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde"
+    },
+    "ctrl_dispatch": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/dispatch.json",
+      "sha256": "7bef45cc97222991d3f1661871a99b425738ace35ceaceab450d3336ed45ed4a"
+    },
+    "final_materials_manifest": {
+      "entries": 15,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-final-materials-t412-20261016T082557Z/MATERIALS-MANIFEST.json",
+      "sha256": "f0cfa21153a3c768f152bd0c8e3f8b18da03c04df9f26ffef7eda482a228a8b6"
+    },
+    "session_startup_log": {
+      "identity_line": "session id: 01a143d3-fbd3-7772-9691-0622482384eb",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/luna-high.log",
+      "session_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+      "sha256": "1fb5128fbb22146b199c3d6600fdd1743765d0858b459735f41b33a2c9346d56"
+    }
+  }
+}

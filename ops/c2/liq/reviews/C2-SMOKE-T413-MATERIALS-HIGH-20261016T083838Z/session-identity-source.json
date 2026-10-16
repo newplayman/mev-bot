@@ -1,0 +1,12 @@
+{
+  "ctrl_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/dispatch.json",
+  "ctrl_dispatch_sha256": "7bef45cc97222991d3f1661871a99b425738ace35ceaceab450d3336ed45ed4a",
+  "dispatch_actual_pid": 45457,
+  "dispatch_effort": "xhigh",
+  "dispatch_model": "gpt-6-luna",
+  "dispatch_task": "T413",
+  "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+  "startup_log_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/luna-high.log",
+  "startup_log_sha256": "1fb5128fbb22146b199c3d6600fdd1743765d0858b459735f41b33a2c9346d56",
+  "startup_session_line": "session id: 01a143d3-fbd3-7772-9691-0622482384eb"
+}

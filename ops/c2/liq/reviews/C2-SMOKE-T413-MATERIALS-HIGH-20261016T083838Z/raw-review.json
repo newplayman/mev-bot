@@ -1,0 +1,696 @@
+{
+  "archived_raw_fact_files": {
+    "rpc-04-eth_getCode-response.json": {
+      "matches_summary": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-04-eth_getCode-response.json",
+      "sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+      "summary_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527"
+    },
+    "rpc-05-eth_call-response.json": {
+      "matches_summary": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-05-eth_call-response.json",
+      "sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb",
+      "summary_sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb"
+    },
+    "rpc-06-eth_call-response.json": {
+      "matches_summary": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-06-eth_call-response.json",
+      "sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8",
+      "summary_sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8"
+    },
+    "rpc-07-eth_call-response.json": {
+      "matches_summary": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-07-eth_call-response.json",
+      "sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee",
+      "summary_sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee"
+    },
+    "rpc-08-eth_getStorageAt-response.json": {
+      "matches_summary": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-08-eth_getStorageAt-response.json",
+      "sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37",
+      "summary_sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37"
+    },
+    "rpc-09-eth_getStorageAt-response.json": {
+      "matches_summary": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-09-eth_getStorageAt-response.json",
+      "sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63",
+      "summary_sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63"
+    }
+  },
+  "archived_raw_facts": {
+    "asset_allowances_count": 1,
+    "asset_debts_count": 0,
+    "asset_tokens_count": 1,
+    "deployment_chain_id": 4663,
+    "deployment_contract": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "locked": 1,
+    "owner_eoa": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "paused": false,
+    "pending_owner": "0x0000000000000000000000000000000000000000",
+    "pool_manager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+  },
+  "binding_ast_lines": [
+    683,
+    683,
+    684
+  ],
+  "binding_ast_statement_count": 3,
+  "candidate_source_manifest_entries": 85,
+  "candidate_source_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+  "checks": {
+    "archived_raw_deployment_material_facts": {
+      "detail": {
+        "derived_values": {
+          "asset_allowances_count": 1,
+          "asset_debts_count": 0,
+          "asset_tokens_count": 1,
+          "deployment_chain_id": 4663,
+          "deployment_contract": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "locked": 1,
+          "owner_eoa": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "paused": false,
+          "pending_owner": "0x0000000000000000000000000000000000000000",
+          "pool_manager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+        },
+        "interpretation": "offline archived raw evidence; no new RPC/feed/WS/network access",
+        "raw_artifacts": {
+          "rpc-04-eth_getCode-response.json": {
+            "matches_summary": true,
+            "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-04-eth_getCode-response.json",
+            "sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+            "summary_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527"
+          },
+          "rpc-05-eth_call-response.json": {
+            "matches_summary": true,
+            "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-05-eth_call-response.json",
+            "sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb",
+            "summary_sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb"
+          },
+          "rpc-06-eth_call-response.json": {
+            "matches_summary": true,
+            "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-06-eth_call-response.json",
+            "sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8",
+            "summary_sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8"
+          },
+          "rpc-07-eth_call-response.json": {
+            "matches_summary": true,
+            "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-07-eth_call-response.json",
+            "sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee",
+            "summary_sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee"
+          },
+          "rpc-08-eth_getStorageAt-response.json": {
+            "matches_summary": true,
+            "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-08-eth_getStorageAt-response.json",
+            "sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37",
+            "summary_sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37"
+          },
+          "rpc-09-eth_getStorageAt-response.json": {
+            "matches_summary": true,
+            "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-chain-proofs/rpc-09-eth_getStorageAt-response.json",
+            "sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63",
+            "summary_sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63"
+          }
+        }
+      },
+      "ok": true
+    },
+    "candidate_source_manifest_pin": {
+      "detail": {
+        "entries": 85,
+        "expected_entries": 85,
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/SOURCE-MANIFEST-T045-FINAL.json",
+        "sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde"
+      },
+      "ok": true
+    },
+    "expected_bindings_sha": {
+      "detail": {
+        "actual": "7cc8d750ebd731af10ac8654a4da5b1d769294fd36b535998cba1df9dae3eaf2",
+        "expected": "7cc8d750ebd731af10ac8654a4da5b1d769294fd36b535998cba1df9dae3eaf2",
+        "keys": 18
+      },
+      "ok": true
+    },
+    "final_materials_manifest_all_entries": {
+      "detail": {
+        "entries": 15,
+        "entry_results": [
+          {
+            "actual_bytes": 1148,
+            "actual_sha256": "286f3426c53b7dd5c58ec6dc1a951a8c4b598b44c5b126cedc8f989b4c4019ba",
+            "expected_bytes": 1148,
+            "expected_sha256": "286f3426c53b7dd5c58ec6dc1a951a8c4b598b44c5b126cedc8f989b4c4019ba",
+            "ok": true,
+            "path": "REVIEW-REQUEST.md"
+          },
+          {
+            "actual_bytes": 2,
+            "actual_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+            "expected_bytes": 2,
+            "expected_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+            "ok": true,
+            "path": "assemble.exit"
+          },
+          {
+            "actual_bytes": 0,
+            "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "expected_bytes": 0,
+            "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "ok": true,
+            "path": "assemble.stderr"
+          },
+          {
+            "actual_bytes": 5364,
+            "actual_sha256": "7cc8d750ebd731af10ac8654a4da5b1d769294fd36b535998cba1df9dae3eaf2",
+            "expected_bytes": 5364,
+            "expected_sha256": "7cc8d750ebd731af10ac8654a4da5b1d769294fd36b535998cba1df9dae3eaf2",
+            "ok": true,
+            "path": "EXPECTED-BINDINGS.json"
+          },
+          {
+            "actual_bytes": 351,
+            "actual_sha256": "c83e90c17fe3076efddd54732a3a9a101a6c3d743b6d5924638139dfb01990af",
+            "expected_bytes": 351,
+            "expected_sha256": "c83e90c17fe3076efddd54732a3a9a101a6c3d743b6d5924638139dfb01990af",
+            "ok": true,
+            "path": "assemble.stdout"
+          },
+          {
+            "actual_bytes": 5385,
+            "actual_sha256": "ec9d9ac81cc811e73a16d5e7059a727868769da5ce4b572842c48086cb21697b",
+            "expected_bytes": 5385,
+            "expected_sha256": "ec9d9ac81cc811e73a16d5e7059a727868769da5ce4b572842c48086cb21697b",
+            "ok": true,
+            "path": "assemble-portable-materials.py"
+          },
+          {
+            "actual_bytes": 1776,
+            "actual_sha256": "e6c739f7f19ae25ff0f6ea7ec92adc2a3ed347cf54516ad9e255888aa8dba512",
+            "expected_bytes": 1776,
+            "expected_sha256": "e6c739f7f19ae25ff0f6ea7ec92adc2a3ed347cf54516ad9e255888aa8dba512",
+            "ok": true,
+            "path": "PORTABLE-DELTA.json"
+          },
+          {
+            "actual_bytes": 1392,
+            "actual_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+            "expected_bytes": 1392,
+            "expected_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+            "ok": true,
+            "path": "materials/gas-plan.json"
+          },
+          {
+            "actual_bytes": 1581,
+            "actual_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+            "expected_bytes": 1581,
+            "expected_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+            "ok": true,
+            "path": "materials/create-closeout-archive.json"
+          },
+          {
+            "actual_bytes": 538,
+            "actual_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+            "expected_bytes": 538,
+            "expected_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+            "ok": true,
+            "path": "materials/cross-sender-ledger.json"
+          },
+          {
+            "actual_bytes": 310,
+            "actual_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+            "expected_bytes": 310,
+            "expected_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+            "ok": true,
+            "path": "materials/asset-plan.json"
+          },
+          {
+            "actual_bytes": 544,
+            "actual_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+            "expected_bytes": 544,
+            "expected_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+            "ok": true,
+            "path": "materials/deployment-evidence.json"
+          },
+          {
+            "actual_bytes": 42461,
+            "actual_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec",
+            "expected_bytes": 42461,
+            "expected_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec",
+            "ok": true,
+            "path": "gas-review/executor-output.txt"
+          },
+          {
+            "actual_bytes": 716,
+            "actual_sha256": "fdaf44df74c306f863328c8f5a50cf7b238b7a1cf329b06eaa6482b78955f202",
+            "expected_bytes": 716,
+            "expected_sha256": "fdaf44df74c306f863328c8f5a50cf7b238b7a1cf329b06eaa6482b78955f202",
+            "ok": true,
+            "path": "gas-review/executor-dispatch.json"
+          },
+          {
+            "actual_bytes": 1481,
+            "actual_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+            "expected_bytes": 1481,
+            "expected_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+            "ok": true,
+            "path": "gas-review/GAS-BOUND-REVIEW.json"
+          }
+        ],
+        "manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-final-materials-t412-20261016T082557Z/MATERIALS-MANIFEST.json",
+        "manifest_sha256": "f0cfa21153a3c768f152bd0c8e3f8b18da03c04df9f26ffef7eda482a228a8b6"
+      },
+      "ok": true
+    },
+    "five_material_lineage": {
+      "detail": {
+        "gas_review_source_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+        "materials": {
+          "asset-plan.json": {
+            "final_equals_t266": true,
+            "final_equals_t405": true,
+            "final_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+            "t266_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+            "t405_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+          },
+          "create-closeout-archive.json": {
+            "final_equals_t266": true,
+            "final_equals_t405": true,
+            "final_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+            "t266_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+            "t405_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee"
+          },
+          "cross-sender-ledger.json": {
+            "final_equals_t266": true,
+            "final_equals_t405": true,
+            "final_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+            "t266_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+            "t405_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+          },
+          "deployment-evidence.json": {
+            "final_equals_t266": true,
+            "final_equals_t405": true,
+            "final_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+            "t266_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+            "t405_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f"
+          },
+          "gas-plan.json": {
+            "final_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+            "only_changed_field": "gas_bound_review_path",
+            "t405_sha256": "129cbcae30947960e37218457ec2525df67793e22b1a5645658169d2574568ef"
+          }
+        },
+        "portable_delta": {
+          "after": "../gas-review/GAS-BOUND-REVIEW.json",
+          "before": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t404-smoke-gas-root-accepted-20261016T075939Z/GAS-BOUND-REVIEW.json",
+          "network_attempts": [],
+          "new_gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+          "old_gas_plan_sha256": "129cbcae30947960e37218457ec2525df67793e22b1a5645658169d2574568ef",
+          "only_plan_field_changed": "gas_bound_review_path",
+          "original_provenance_verified": {
+            "art_git_commit": "3a34f852c3406c428a68a24d7e18fef1c7e52f57",
+            "art_review_path": "ops/c2/liq/t404-smoke-gas-root-accepted-20261016T075939Z/GAS-BOUND-REVIEW.json",
+            "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+            "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-final-materials-t412-20261016T082557Z/gas-review/executor-dispatch.json",
+            "executor_dispatch_sha256": "fdaf44df74c306f863328c8f5a50cf7b238b7a1cf329b06eaa6482b78955f202",
+            "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-final-materials-t412-20261016T082557Z/gas-review/executor-output.txt",
+            "executor_output_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec",
+            "executor_pid": 74750,
+            "review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+            "reviewer_uuid": "01a1438d-8757-7c31-867d-a8edf56bc7f4"
+          },
+          "other_material_bytes_identical": true,
+          "source_t405_full_sha_matches": 11,
+          "source_t405_sha_records": 11
+        },
+        "t266_material_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/gas-evidence/t266-materials"
+      },
+      "ok": true
+    },
+    "frozen_smokebundle_and_main_ast_18_bindings": {
+      "detail": {
+        "ast_lines": [
+          683,
+          683,
+          684
+        ],
+        "ast_statement_count": 3,
+        "binding": {
+          "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+          "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+          "candidate_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+          "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+          "create_native_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+          "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+          "deployment_evidence_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+          "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+          "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+          "runtime_config_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+          "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+          "smoke_config_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+          "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+          "smoke_module_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+          "stage": "smoke",
+          "stage_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde"
+        },
+        "computed_binding_count": 18,
+        "expected_binding_count": 18,
+        "matches_full_stage_bindings": true,
+        "smoke_bundle_verify": "PASS"
+      },
+      "ok": true
+    },
+    "gas_bound_review_frozen_provenance": {
+      "detail": {
+        "provenance": {
+          "art_git_commit": "3a34f852c3406c428a68a24d7e18fef1c7e52f57",
+          "art_review_path": "ops/c2/liq/t404-smoke-gas-root-accepted-20261016T075939Z/GAS-BOUND-REVIEW.json",
+          "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+          "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-final-materials-t412-20261016T082557Z/gas-review/executor-dispatch.json",
+          "executor_dispatch_sha256": "fdaf44df74c306f863328c8f5a50cf7b238b7a1cf329b06eaa6482b78955f202",
+          "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-final-materials-t412-20261016T082557Z/gas-review/executor-output.txt",
+          "executor_output_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec",
+          "executor_pid": 74750,
+          "review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+          "reviewer_uuid": "01a1438d-8757-7c31-867d-a8edf56bc7f4"
+        },
+        "scope": "prior gas-bound fee/rule gate only; not this 18-key material review",
+        "verdict": "ACCEPT",
+        "verifier": "create_entrypoint.verify_review_provenance"
+      },
+      "ok": true
+    },
+    "gas_plan_static_rules_and_caps": {
+      "detail": {
+        "all_in_upper_gas_units": 120000,
+        "calculated_gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+        "candidate_source_sha256": {
+          "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+          "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+        },
+        "create_cap_wei": 300000000000000,
+        "day_cap_wei": 1000000000000000,
+        "envelope_cap_wei": 2000000000000000,
+        "gas_limit_ceil_13_10": 156000,
+        "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+        "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+        "native_floor_wei": 400000000000000,
+        "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "smoke_cap_wei": 30000000000000
+      },
+      "ok": true
+    },
+    "historical_closeout_not_current_nonce": {
+      "detail": {
+        "archive_class": "family_archive",
+        "archive_id": "c2-create-closeout-family-20261015T155406Z",
+        "cross_sender_ledger_source_files": [
+          {
+            "archive_id": "c2-create-closeout-family-20261015T155406Z",
+            "path": "create-closeout-archive.json",
+            "sender_budget_count": 0,
+            "sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+            "source_class": "family_archive"
+          }
+        ],
+        "current_nonce_claimed": false,
+        "historical_closeout_verification_block": 89344519,
+        "historical_create_block": 89340107,
+        "historical_nonce_after": 319,
+        "historical_nonce_before": 318
+      },
+      "ok": true
+    },
+    "historical_create_archive_raw_sources": {
+      "detail": {
+        "archive_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+        "block": 89340107,
+        "create_tx": "0xa4e4315cc20b2b6bc4bdf6d3eb253fbcdb1b90605fbf2a0aa5813a647ea93c1c",
+        "current_nonce_claimed": false,
+        "fee_wei": 70145101650000,
+        "nonce_after": 319,
+        "nonce_before": 318,
+        "raw_sources": [
+          {
+            "expected_sha256": "769e45f341475bab12e8da9d2f5cba87d7c57377abf36e102e6681106c5ae84e",
+            "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/ledger-readonly-snapshot.jsonl",
+            "name": "ledger-readonly-snapshot.jsonl",
+            "ok": true
+          },
+          {
+            "expected_sha256": "e3c6ae4a136f5d25725c5fc071d3c30b7f6b1971c66ca6d6527521e69264c251",
+            "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/result.json",
+            "name": "result.json",
+            "ok": true
+          },
+          {
+            "expected_sha256": "b2551adc5a5b7e4f6a92d421e9c62d2248dac817398bd359c334c351e562c391",
+            "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/t2-live-result.json",
+            "name": "t2-live-result.json",
+            "ok": true
+          },
+          {
+            "expected_sha256": "18f62bce58aaec2f7a25a39dd076c94664c734cc9cce142970043ad7efe03b9b",
+            "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/t2-pre-sign-proof.json",
+            "name": "t2-pre-sign-proof.json",
+            "ok": true
+          }
+        ],
+        "receipt_canonical_15": true
+      },
+      "ok": true
+    },
+    "negative_binding_value_mutation_rejected": {
+      "detail": {
+        "case_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t413-smoke-18key-independent-20261016T082844Z/evidence-20261016T082844Z/negative-cases/binding-mutated.json",
+        "mutated_key": "smoke_entry_sha256",
+        "mutated_value": "0000000000000000000000000000000000000000000000000000000000000000",
+        "recomputed_value": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753"
+      },
+      "ok": true
+    },
+    "negative_gas_cap_mutation_rejected": {
+      "detail": {
+        "bound_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+        "case_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t413-smoke-18key-independent-20261016T082844Z/evidence-20261016T082844Z/negative-cases/gas-plan-mutated-cap.json",
+        "mutated_plan_sha256": "9dc69c67cb56a96c23e2a782d5a7ce60142fde02cdb308694e3fa09cf354f508",
+        "mutated_smoke_cap_wei": 30000000000001,
+        "static_rule_expected_smoke_cap_wei": 30000000000000
+      },
+      "ok": true
+    },
+    "negative_material_byte_mutation_rejected": {
+      "detail": {
+        "bound_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+        "case_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t413-smoke-18key-independent-20261016T082844Z/evidence-20261016T082844Z/negative-cases/asset-plan-mutated-byte.json",
+        "mutated_sha256": "650e5dafb16e51e7d41a2c05c4c72a62ffd50e030028ca464b32f256107267ff",
+        "original_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+      },
+      "ok": true
+    },
+    "negative_missing_raw_output_rejected_by_frozen_verifier": {
+      "detail": {
+        "dispatch_fixture": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t413-smoke-18key-independent-20261016T082844Z/evidence-20261016T082844Z/negative-cases/dispatch-missing-output.json",
+        "missing_output_path": "missing-raw-output.txt",
+        "verifier_result": "RunBlocked:REVIEW_EXECUTOR_OUTPUT_UNAVAILABLE"
+      },
+      "ok": true
+    },
+    "negative_same_author_rejected_by_frozen_verifier": {
+      "detail": {
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "reviewer_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "verifier_result": "RunBlocked:REVIEWER_NOT_INDEPENDENT"
+      },
+      "ok": true
+    },
+    "negative_wrong_review_source_sha_rejected_by_frozen_verifier": {
+      "detail": {
+        "case_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t413-smoke-18key-independent-20261016T082844Z/evidence-20261016T082844Z/negative-cases/gas-review-mutated-source.json",
+        "mutated_sha256": "902eb72a0d7e12c703dcb42a79a57870049afb39892f195694e0afad6544c7f6",
+        "original_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+        "verifier_result": "RunBlocked:REVIEW_ART_COMMITTED_SHA_MISMATCH"
+      },
+      "ok": true
+    },
+    "reviewer_independent_from_known_code_and_material_execution": {
+      "detail": {
+        "code_author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_pid": 45457,
+        "material_assembler_identity_kind": "known CLI executor PID, no native UUID asserted",
+        "material_assembler_model": "gemini-3.8-flash",
+        "material_assembler_pid": 15604,
+        "material_assembler_task": "T405",
+        "old_dispatch_author_uuid_is_not_used_as_material_author_identity": true,
+        "old_t405_dispatch_facts_author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "reviewer_pid_differs_from_material_assembler_pid": true,
+        "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+        "reviewer_uuid_differs_from_code_author_uuid": true
+      },
+      "ok": true
+    },
+    "session_identity_from_originals": {
+      "detail": {
+        "ctrl_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/dispatch.json",
+        "ctrl_dispatch_sha256": "7bef45cc97222991d3f1661871a99b425738ace35ceaceab450d3336ed45ed4a",
+        "dispatch_actual_pid": 45457,
+        "dispatch_effort": "xhigh",
+        "dispatch_model": "gpt-6-luna",
+        "dispatch_task": "T413",
+        "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+        "startup_log_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/luna-high.log",
+        "startup_log_sha256": "1fb5128fbb22146b199c3d6600fdd1743765d0858b459735f41b33a2c9346d56",
+        "startup_session_line": "session id: 01a143d3-fbd3-7772-9691-0622482384eb"
+      },
+      "ok": true
+    }
+  },
+  "failed_checks": [],
+  "fee_review_scope": "prior gas-bound fee/rule gate only; not this 18-key material review",
+  "full_stage_binding_count": 18,
+  "full_stage_bindings": {
+    "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+    "candidate_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "create_native_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+    "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+    "deployment_evidence_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+    "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "runtime_config_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "smoke_config_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+    "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+    "smoke_module_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "stage": "smoke",
+    "stage_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde"
+  },
+  "historical_closeout_raw_sources": [
+    {
+      "expected_sha256": "769e45f341475bab12e8da9d2f5cba87d7c57377abf36e102e6681106c5ae84e",
+      "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/ledger-readonly-snapshot.jsonl",
+      "name": "ledger-readonly-snapshot.jsonl",
+      "ok": true
+    },
+    {
+      "expected_sha256": "e3c6ae4a136f5d25725c5fc071d3c30b7f6b1971c66ca6d6527521e69264c251",
+      "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/result.json",
+      "name": "result.json",
+      "ok": true
+    },
+    {
+      "expected_sha256": "b2551adc5a5b7e4f6a92d421e9c62d2248dac817398bd359c334c351e562c391",
+      "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/t2-live-result.json",
+      "name": "t2-live-result.json",
+      "ok": true
+    },
+    {
+      "expected_sha256": "18f62bce58aaec2f7a25a39dd076c94664c734cc9cce142970043ad7efe03b9b",
+      "matched_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/t2-pre-sign-proof.json",
+      "name": "t2-pre-sign-proof.json",
+      "ok": true
+    }
+  ],
+  "identity": {
+    "ctrl_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/dispatch.json",
+    "ctrl_dispatch_sha256": "7bef45cc97222991d3f1661871a99b425738ace35ceaceab450d3336ed45ed4a",
+    "dispatch_actual_pid": 45457,
+    "dispatch_effort": "xhigh",
+    "dispatch_model": "gpt-6-luna",
+    "dispatch_task": "T413",
+    "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+    "startup_log_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/luna-high.log",
+    "startup_log_sha256": "1fb5128fbb22146b199c3d6600fdd1743765d0858b459735f41b33a2c9346d56",
+    "startup_session_line": "session id: 01a143d3-fbd3-7772-9691-0622482384eb"
+  },
+  "key_read": false,
+  "level1_manifest_count_claimed": null,
+  "level1_review_issued": false,
+  "material_author_independence": {
+    "code_author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 45457,
+    "material_assembler_identity_kind": "known CLI executor PID, no native UUID asserted",
+    "material_assembler_model": "gemini-3.8-flash",
+    "material_assembler_pid": 15604,
+    "material_assembler_task": "T405",
+    "old_dispatch_author_uuid_is_not_used_as_material_author_identity": true,
+    "old_t405_dispatch_facts_author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "reviewer_pid_differs_from_material_assembler_pid": true,
+    "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+    "reviewer_uuid_differs_from_code_author_uuid": true
+  },
+  "material_lineage": {
+    "asset-plan.json": {
+      "final_equals_t266": true,
+      "final_equals_t405": true,
+      "final_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "t266_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "t405_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+    },
+    "create-closeout-archive.json": {
+      "final_equals_t266": true,
+      "final_equals_t405": true,
+      "final_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+      "t266_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+      "t405_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee"
+    },
+    "cross-sender-ledger.json": {
+      "final_equals_t266": true,
+      "final_equals_t405": true,
+      "final_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+      "t266_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+      "t405_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+    },
+    "deployment-evidence.json": {
+      "final_equals_t266": true,
+      "final_equals_t405": true,
+      "final_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+      "t266_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+      "t405_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f"
+    },
+    "gas-plan.json": {
+      "final_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+      "only_changed_field": "gas_bound_review_path",
+      "t405_sha256": "129cbcae30947960e37218457ec2525df67793e22b1a5645658169d2574568ef"
+    }
+  },
+  "materials_manifest_sha256": "f0cfa21153a3c768f152bd0c8e3f8b18da03c04df9f26ffef7eda482a228a8b6",
+  "materials_manifest_verified_entries": 15,
+  "network_attempts_observed": [],
+  "new_review_provenance_status": "PENDING_ART_COMMIT; this report does not claim ce.verify_review_provenance passed for review.json",
+  "production_lock_touched": false,
+  "rpc_feed_ws_calls_made": 0,
+  "schema": "t413-raw-independent-review.v1",
+  "send": false,
+  "sign": false,
+  "source_records": {
+    "candidate_source_manifest": {
+      "entries": 85,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/SOURCE-MANIFEST-T045-FINAL.json",
+      "sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde"
+    },
+    "ctrl_dispatch": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/dispatch.json",
+      "sha256": "7bef45cc97222991d3f1661871a99b425738ace35ceaceab450d3336ed45ed4a"
+    },
+    "final_materials_manifest": {
+      "entries": 15,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-final-materials-t412-20261016T082557Z/MATERIALS-MANIFEST.json",
+      "sha256": "f0cfa21153a3c768f152bd0c8e3f8b18da03c04df9f26ffef7eda482a228a8b6"
+    },
+    "session_startup_log": {
+      "identity_line": "session id: 01a143d3-fbd3-7772-9691-0622482384eb",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/luna-high.log",
+      "session_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+      "sha256": "1fb5128fbb22146b199c3d6600fdd1743765d0858b459735f41b33a2c9346d56"
+    }
+  },
+  "task": "T413",
+  "verdict": "ACCEPT"
+}

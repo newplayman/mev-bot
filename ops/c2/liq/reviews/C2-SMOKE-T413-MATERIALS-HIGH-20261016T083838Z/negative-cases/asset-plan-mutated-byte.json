@@ -1,0 +1,15 @@
+{
+  "schema": "rh-early-smoke-asset-probes/v1",
+  "complete": true,
+  "tokens": [
+    "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+  ],
+  "allowances": [
+    {
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "spender": "0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010"
+    }
+  ],
+  "debts": []
+}
+ 

@@ -1,0 +1,13 @@
+{
+  "ctrl_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/dispatch.json",
+  "ctrl_dispatch_sha256_at_manifest_capture": "7bef45cc97222991d3f1661871a99b425738ace35ceaceab450d3336ed45ed4a",
+  "dispatch_actual_pid": 45457,
+  "note": "Initial hash remains recorded in raw-review.json/dispatch.json as the digest observed when identity was first captured; current hash is separately recorded here. No file was overwritten.",
+  "reason": "The original CTRL session log is append-only and grew during this active session; the session id line is unchanged.",
+  "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+  "schema": "t413-session-identity-source-addendum.v1",
+  "startup_log_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/luna-high.log",
+  "startup_log_sha256_at_initial_capture": "1fb5128fbb22146b199c3d6600fdd1743765d0858b459735f41b33a2c9346d56",
+  "startup_log_sha256_at_manifest_capture": "a461269ca80bdd8bafadf3ffdeab9910d883ebae0c710720961ccbf367e97b01",
+  "startup_session_line_at_manifest_capture": "session id: 01a143d3-fbd3-7772-9691-0622482384eb"
+}
