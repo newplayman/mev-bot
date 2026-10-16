@@ -577,3 +577,6 @@
 
 - T343 [FAILED-UPSTREAM500-NO-DELIVERY] 2026-10-16T08:11:16.706039+00:00 16746实355.45s/589B grpc2 HTTP500 INTERNAL，OUT0产物/WT998 clean，不验PASS。
 - T344 [IN-PROGRESS] 2026-10-16T08:11:16.706039+00:00 T343同任务tier1/agy2/gemini-3.8-flash/effort high/attempt2 PID25402 retained19934 600s，最短真实CLI+3原证/0RPC/24仍封存。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t344-recordonly-trace-r2-0ucp6__1
+
+- T344 [FAILED-DEADLINE-NO-DELIVERY] 2026-10-16T08:23:21.020329+00:00 25402实602.91s/19B interrupted/WT998 clean，0报告/0trace/0raw，第二agy不达标。
+- T345 [IN-PROGRESS] 2026-10-16T08:23:21.020329+00:00 T343同任务tier2/codex/gpt-6-luna/effort xhigh/attempt1，PID35309 retained6705 1200s，真实main早拒/3原证/资格draft，不写业务/0RPC/24封存。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t345-recordonly-trace-tier2-g1_uhinx
