@@ -1266,3 +1266,5 @@
 - 2026-10-16T04:02:47.234319+00:00 T351：T34916pin同/真实registry保留，来源未纳stage1c/R5、coverage错义/V4缺Initialize/collector不安全，未收387全量；T352第一档agy2 gemini-3.8-flash high第2次actual73255 specSHA5b39724ae870fda7d90f4e99eff802ef7e63f2ea619789ec973e96e0d383276a，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z，定向补证，旧collector不复用/LOW37不动。
 
 - 2026-10-16T04:02:47.234319+00:00 T353/354：T350 high61450非作者组件ACCEPT，根3审原件+584源+6包SHA0差/原37tests0，v3二池仅测量。新实盘目录/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z全0700安装，help strace rc0/网络0/key0；load.219/available约3GB/自家RPC3logical RTT3.922ms age1.085s/9642连接0。PREPARED未启动，8548未探测；起跑前报一级核原件，旧影子STOP，0签发。
+
+- 2026-10-16T04:10:37.632749+00:00 T355/356：一级放行后按T354原argv04:06:13Z起，child2214551本地UDS路径109>=108退(子rcUNKNOWN)，conn9642/8548=0/数据n0不报0收益；root help预检漏该嵌套长度，已补真实派生路径。失败run全保留不重启。同6SHA短根/home/ubuntu/ohio_research/g3-20261016T040826Z备妥，UDS84/94、help strace rc0/网0key0、全0700/freshhealth RTT4.013ms，PREPARED未执行报一级核。

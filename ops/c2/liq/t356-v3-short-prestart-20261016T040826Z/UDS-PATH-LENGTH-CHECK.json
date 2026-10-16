@@ -1,0 +1,26 @@
+{
+  "new_paths": [
+    {
+      "path": "/home/ubuntu/ohio_research/g3-20261016T040826Z/runs/20261016T000000Z/uds/budget.sock",
+      "utf8_bytes": 84,
+      "less_than_108": true
+    },
+    {
+      "path": "/home/ubuntu/ohio_research/g3-20261016T040826Z/runs/20261016T000000Z/nodestate/uds/budget.sock",
+      "utf8_bytes": 94,
+      "less_than_108": true
+    }
+  ],
+  "failed_paths": [
+    {
+      "path": "/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z/runs/20261016T040613Z/uds/budget.sock",
+      "utf8_bytes": 99
+    },
+    {
+      "path": "/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z/runs/20261016T040613Z/nodestate/uds/budget.sock",
+      "utf8_bytes": 109
+    }
+  ],
+  "source": "g2_stage_a_runtime.rs:189 / bin/g2_live_shadow.rs:773-781",
+  "all_under_limit": true
+}

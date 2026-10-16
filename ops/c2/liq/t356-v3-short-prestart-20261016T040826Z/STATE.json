@@ -1,0 +1,9 @@
+{
+  "stamp": "20261016T040826Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-short-prestart-20261016T040826Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t356-v3-short-prestart-20261016T040826Z",
+  "remote_base": "/home/ubuntu/ohio_research/g3-20261016T040826Z",
+  "remote_pkg": "/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z",
+  "shared_ledger": "/home/ubuntu/ohio_research/g2_live_shadow/host-ledger",
+  "previous_failed_base": "/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z"
+}

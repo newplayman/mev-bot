@@ -1,0 +1,69 @@
+{
+  "files": [
+    {
+      "path": "COPY.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "CREATE.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "CREATE.stdout",
+      "bytes": 176,
+      "sha256": "ba2595c9e7613c84635cf5a791f946ec41db076e1f3dcece953e56140aeb94b0"
+    },
+    {
+      "path": "POSTINSTALL.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "POSTINSTALL.stdout.json",
+      "bytes": 1652,
+      "sha256": "b6a329d6602db6ecefcb0b5713052da3401fc49a8c57c72559ec46c2626544be"
+    },
+    {
+      "path": "PREPARED-START-COMMAND.json",
+      "bytes": 1059,
+      "sha256": "a97c0c7a74bb3ca7a1e0d0098ff280d44f42cf540de8ae439e0643a361a4676c"
+    },
+    {
+      "path": "STATE.json",
+      "bytes": 693,
+      "sha256": "82122285cd92a66deb76a3aead1638f743697b12b0d85b6d568f17c9d3cbc32b"
+    },
+    {
+      "path": "TARGET-FINAL-READONLY.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TARGET-FINAL-READONLY.stdout.json",
+      "bytes": 5691,
+      "sha256": "6470f973ae4a58903079e656598dfd2089378368c7febed49711c86e835acc2b"
+    },
+    {
+      "path": "UDS-PATH-LENGTH-CHECK.json",
+      "bytes": 809,
+      "sha256": "425fac0fb334ac39f9f4c22efee9c230d324d3f9b088dedde4064c1ef199b626"
+    },
+    {
+      "path": "create-new-install.py",
+      "bytes": 523,
+      "sha256": "5a5aac552123cc62bcdb3b71d678378e3eca2bd1da250a8042a176123324842a"
+    },
+    {
+      "path": "postinstall-help-strace.py",
+      "bytes": 3726,
+      "sha256": "8c4a9f92c32f691eaa9b66709af6aaffc12f2012d84fda7e81d5ec563735e0d3"
+    },
+    {
+      "path": "target-final-readonly.py",
+      "bytes": 4021,
+      "sha256": "e1cfa2a0099d63245e6e2097b1c52f0a12e908778939cd1e2993c37e6b2900fd"
+    }
+  ]
+}

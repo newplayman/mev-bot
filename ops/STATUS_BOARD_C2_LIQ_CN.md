@@ -526,3 +526,5 @@
 - 2026-10-16T04:00:01.421353+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 38486, "routes": 346203, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 346199, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 153866, "transferFrom reverted": 153860, "UniswapV2: K": 38467, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
 
 - 2026-10-16T04:02:47.234319+00:00 T351–354：v3非作者审收/584源6包同，新ARM部署预检PASS待一级起跑核；help无key/网络，9642连接0，8548未探测。宇宙首轮全量不收，R2 high73255在途，2池would/天不代表全网。
+
+- 2026-10-16T04:10:37.632749+00:00 T355/356：v3原批准命令本地UDS路径109超限退出，无实时数据；同SHA短新目录已预检，UDS84/94<108，起跑前再次报一级。旧失败原件保留/0提交。

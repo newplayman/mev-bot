@@ -1,0 +1,54 @@
+{
+  "safe_ps": "",
+  "permanent_stop": false,
+  "logs": {
+    "20261016T040613Z.err": "Error: UDS path exceeds Linux sockaddr_un limit\n",
+    "20261016T040613Z.out": ""
+  },
+  "data_files": [
+    {
+      "path": "headlag.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "review-needed.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "compare.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "synthetic-test-key-0600.bin",
+      "bytes": 32
+    },
+    {
+      "path": "audits.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "wallet.lifecycle.lock",
+      "bytes": 0
+    },
+    {
+      "path": "events.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "shadow-would-send-journal.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "nodestate/nodestate-would-send-journal.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "nodestate/synthetic-test-key-0600.bin",
+      "bytes": 32
+    },
+    {
+      "path": "nodestate/wallet.lifecycle.lock",
+      "bytes": 0
+    }
+  ]
+}
