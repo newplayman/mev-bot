@@ -1,0 +1,45 @@
+{
+  "schema": "rh-smoke-gas-interpretation-evidence/v1",
+  "eth_simulateV1_intrinsic_included": true,
+  "all_in_upper_gas_units": 120000,
+  "intrinsic_rule": "eth_simulateV1 gasUsed includes transaction intrinsic; do not add intrinsic twice",
+  "smoke_recording": {
+    "source_root": "T266 evidence-20261015T200751Z/chain_proofs",
+    "block_number": 89502850,
+    "calldata_bytes": 260,
+    "zero_bytes": 220,
+    "nonzero_bytes": 40,
+    "calldata_intrinsic_gas": 22520,
+    "simulate_request": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-request.json",
+    "simulate_request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+    "simulate_response": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-response.json",
+    "simulate_response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+    "simulate_gas_used": 32779,
+    "estimate_response": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-response.json",
+    "estimate_response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+    "estimate_revert_reason": "BAD_LEG_COUNT"
+  },
+  "discriminating_control": {
+    "source_root": "T269 root readonly probe originals",
+    "summary_path": "gas-evidence/t269-root-probes/summary.json",
+    "summary_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb",
+    "raw_output_path": "gas-evidence/t269-root-probes/stdout.json",
+    "raw_output_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+    "call": "EOA self-transfer, value=0, data=0x",
+    "intrinsic_gas": 21000,
+    "simulate_gas_used": 21000,
+    "interpretation": "same eth_simulateV1 method reports intrinsic for a no-op transfer"
+  },
+  "node_interface_zero_quote": {
+    "request_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-request.json",
+    "request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+    "response_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-response.json",
+    "response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+    "abi_signature": "gasEstimateL1Component(address,bool,bytes)",
+    "selector": "0x77d488a2",
+    "return_types": ["uint64", "uint256", "uint256"],
+    "decoded_words": [0, 21722000, 0],
+    "header_base_fee": 21706000,
+    "zero_quote_rule": "accept only exact ABI-verified [0, positive NI base fee, 0] and positive canonical header base fee; NI base fee is proof metadata"
+  }
+}

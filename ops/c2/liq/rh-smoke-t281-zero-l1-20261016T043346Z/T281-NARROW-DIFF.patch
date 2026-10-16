@@ -1,0 +1,399 @@
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/early_smoke.py	2026-10-16 02:21:28
++++ ops/c2/liq/rh-smoke-t281-zero-l1-20261016T043346Z/early_smoke.py	2026-10-16 12:38:34
+@@ -12,6 +12,7 @@
+
+ AUTHOR='01a13b70-334d-7e31-b459-41195823c178'
+ SOURCE_MANIFEST='SOURCE-MANIFEST-T045-FINAL.json'
++GAS_INTERPRETATION_EVIDENCE='gas-interpretation-evidence.json'
+ WETH='0x0bd7d308f8e1639fab988df18a8011f41eacad73'
+ MORPHO='0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010'
+ NODE_INTERFACE='0x00000000000000000000000000000000000000C8'
+@@ -240,6 +241,8 @@
+   cfg=json.loads((self.root/'runtime-config.json').read_text())
+   sc=json.loads((self.root/'early-smoke-config.json').read_text())
+   if sc.get('files')!={'early_smoke.py':actual['early_smoke.py'],'early_smoke_entry.py':actual['early_smoke_entry.py'],'head_gate.py':actual['head_gate.py'],'native_ledger_rebuild.py':actual['native_ledger_rebuild.py'],'native_wei.py':actual['native_wei.py'],'create_entrypoint.py':actual['create_entrypoint.py'],'node_interface_abi_evidence':actual['node-interface-abi-evidence.json'],'invariant_review':actual['REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md']} or sc.get('node_interface_abi_state')!='VERIFIED_FROM_OFFICIAL_SOURCE_RUNTIME_UNKNOWN' or sc.get('node_interface_selector')!='0x77d488a2' or sc.get('simulation_method')!='eth_simulateV1' or sc.get('head_bounds')!={'prepare_advance_max_blocks':30,'pre_sign_header_max_age_seconds':5,'execution_head_max_age_seconds':30} or sc.get('read_rpc_policy')!={'max_requests':None,'minimum_spacing_seconds':0} or sc.get('head_policy')!={'create':'latest_pre_sign','early_smoke':'latest_pre_sign','arb':'strict_prepared_snapshot'} or sc.get('runtime_sha256')!=nw.RUNTIME_SHA or sc.get('source_sha256')!=nw.SOURCE_SHA or sc.get('initcode_sha256')!=nw.INITCODE_SHA or sc.get('calldata_template_sha256')!=calldata_template_sha() or sc.get('cross_sender_rules_sha256')!=cross_sender_rules_sha():raise SmokeBlocked('SMOKE_CONFIG_BINDING_MISMATCH')
++  gas_evidence=self.root/GAS_INTERPRETATION_EVIDENCE
++  if sc.get('intrinsic_gas_relation')!='includes_intrinsic' or sc.get('all_in_upper_gas_units')!=120000 or sc.get('gas_interpretation_evidence')!=GAS_INTERPRETATION_EVIDENCE or not gas_evidence.is_file() or sc.get('gas_interpretation_evidence_sha256')!=hash_file(gas_evidence):raise SmokeBlocked('SMOKE_GAS_EVIDENCE_PIN_MISMATCH')
+   if cfg.get('files',{}).get('entrypoint')!=actual['create_entrypoint.py'] or cfg.get('files',{}).get('native_wei')!=actual['native_wei.py'] or cfg.get('files',{}).get('ledger_rebuild')!=actual['native_ledger_rebuild.py'] or cfg.get('files',{}).get('r2_sender')!=actual['r2_sender.py'] or cfg.get('files',{}).get('head_gate_policy')!=actual['head_gate.py'] or cfg.get('head_policy')!={'create':'latest_pre_sign','arb':'strict_prepared_snapshot'}:raise SmokeBlocked('FROZEN_RUNTIME_CONFIG_MISMATCH')
+   return {'files':actual,'runtime_config_sha256':hash_file(self.root/'runtime-config.json'),'smoke_config_sha256':hash_file(self.root/'early-smoke-config.json'),'early_bundle_sha256':actual['early_smoke.py'],'entry_sha256':actual['early_smoke_entry.py']}
+
+@@ -284,8 +287,11 @@
+   fixed={'gas_limit_formula':'ceil(all_in_upper_gas_units*13/10)','max_fee_formula':'3*base_fee_wei','smoke_cap_wei':MAX_SMOKE,'create_cap_wei':nw.CREATE_CAP,'day_cap_wei':nw.DAY_CAP,'envelope_cap_wei':nw.ENVELOPE_CAP,'native_floor_wei':nw.NATIVE_FLOOR}
+   if set(rules)!=set(fixed)|{'trace_gas_relation_to_intrinsic','relation_evidence_sha256','all_in_upper_gas_units'} or any(rules.get(k)!=v for k,v in fixed.items()):raise SmokeBlocked('GAS_RULE_OR_WEI_CAP_MISMATCH')
+   relation=rules.get('trace_gas_relation_to_intrinsic');upper=rules.get('all_in_upper_gas_units')
+-  if relation not in ('includes_intrinsic','excludes_intrinsic') or not rules.get('relation_evidence_sha256'):raise SmokeBlocked('TRACE_INTRINSIC_RELATION_UNKNOWN')
+-  if type(upper) is not int or upper<=0:raise SmokeBlocked('GAS_UPPER_BOUND_INVALID')
++  evidence_path=Path(__file__).with_name(GAS_INTERPRETATION_EVIDENCE)
++  try:evidence=json.loads(evidence_path.read_text());evidence_sha=hash_file(evidence_path)
++  except Exception:raise SmokeBlocked('GAS_INTERPRETATION_EVIDENCE_UNKNOWN') from None
++  if relation!='includes_intrinsic' or rules.get('relation_evidence_sha256')!=evidence_sha or evidence.get('schema')!='rh-smoke-gas-interpretation-evidence/v1' or evidence.get('eth_simulateV1_intrinsic_included') is not True:raise SmokeBlocked('TRACE_INTRINSIC_RELATION_UNKNOWN')
++  if type(upper) is not int or upper!=120000:raise SmokeBlocked('GAS_UPPER_BOUND_INVALID')
+   review_path=plan.get('gas_bound_review_path');review_sha=plan.get('gas_bound_review_sha256')
+   if not isinstance(review_path,str) or not review_sha:raise SmokeBlocked('GAS_BOUND_REVIEW_MISSING')
+   try:
+@@ -310,15 +316,21 @@
+   if type(block_number) is not int or block_number<0 or not isinstance(block_hash,str) or not re.fullmatch(r'0x[0-9a-fA-F]{64}',block_hash):raise SmokeBlocked('CURRENT_GAS_BLOCK_UNKNOWN')
+   if simulation.get('reason')!='BAD_LEG_COUNT' or simulation.get('status')!=0 or simulation.get('logs')!=[] or type(simulation.get('gas_used')) is not int or simulation['gas_used']<=0:raise SmokeBlocked('CURRENT_SIMULATION_NOT_EXPECTED_EARLY_REVERT')
+   if estimate_error.get('reason')!='BAD_LEG_COUNT':raise SmokeBlocked('ESTIMATE_GAS_REASON_UNKNOWN')
+-  if ni.get('abi_verified') is not True or type(ni.get('l1_gas_units')) is not int or ni['l1_gas_units']<=0:raise SmokeBlocked('NODE_INTERFACE_VALUE_UNKNOWN')
+-  if type(base_fee) is not int or base_fee<=0 or ni.get('base_fee')!=base_fee:raise SmokeBlocked('NODE_INTERFACE_BASE_FEE_MISMATCH')
+-  intrinsic=intrinsic_gas(calldata);allin=simulation['gas_used']+(intrinsic if relation=='excludes_intrinsic' else 0)+ni['l1_gas_units']
++  if (ni.get('abi_verified') is not True or ni.get('selector')!='0x77d488a2' or ni.get('abi_source_sha256')!='f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752' or ni.get('return_bytes')!=96 or ni.get('return_types')!=['uint64','uint256','uint256'] or
++      any(type(ni.get(k)) is not int for k in ('l1_gas_units','base_fee','l1_base_fee_estimate'))):raise SmokeBlocked('NODE_INTERFACE_VALUE_UNKNOWN')
++  if type(base_fee) is not int or base_fee<=0 or ni['base_fee']<=0:raise SmokeBlocked('NODE_INTERFACE_BASE_FEE_UNKNOWN')
++  zero_l1=(ni['l1_gas_units']==0 and ni['l1_base_fee_estimate']==0)
++  if zero_l1:l1_quote_mode='verified_explicit_zero'
++  elif ni['l1_gas_units']>0 and ni['base_fee']==base_fee:l1_quote_mode='verified_positive'
++  elif ni['l1_gas_units']<=0:raise SmokeBlocked('NODE_INTERFACE_VALUE_UNKNOWN')
++  else:raise SmokeBlocked('NODE_INTERFACE_BASE_FEE_MISMATCH')
++  intrinsic=intrinsic_gas(calldata);allin=simulation['gas_used']+ni['l1_gas_units']
+   if allin>upper:raise SmokeBlocked('CURRENT_GAS_EXCEEDS_REVIEWED_UPPER')
+   gas_limit=(upper*13+9)//10;max_fee=3*base_fee if max_fee_per_gas_override is None else max_fee_per_gas_override
+   if type(max_fee) is not int or max_fee<base_fee or max_fee>3*base_fee:raise SmokeBlocked('CURRENT_MAX_FEE_OUTSIDE_LATEST_BASE_FEE_RANGE')
+   cost=gas_limit*max_fee
+   if cost>MAX_SMOKE or cost>nw.DAY_CAP or cost>nw.ENVELOPE_CAP:raise SmokeBlocked('SMOKE_CAP_EXCEEDED')
+-  return {'simulation_gas':simulation['gas_used'],'intrinsic_gas':intrinsic,'trace_relation':relation,'l1_gas_units':ni['l1_gas_units'],'all_in_gas_units':allin,'all_in_upper_gas_units':upper,'gas_limit':gas_limit,'base_fee_wei':base_fee,'max_fee_per_gas_wei':max_fee,'cost_cap_wei':cost,'review_provenance':provenance,'gas_rules':rules,'gas_rules_sha256':expected['gas_rules_sha256'],'calldata_template_sha256':expected['calldata_template_sha256'],'dynamic_calldata':dynamic}
++  return {'simulation_gas':simulation['gas_used'],'intrinsic_gas':intrinsic,'trace_relation':relation,'l1_gas_units':ni['l1_gas_units'],'l1_quote_mode':l1_quote_mode,'node_interface_base_fee_wei':ni['base_fee'],'node_interface_l1_base_fee_estimate_wei':ni['l1_base_fee_estimate'],'all_in_gas_units':allin,'all_in_upper_gas_units':upper,'gas_limit':gas_limit,'base_fee_wei':base_fee,'max_fee_per_gas_wei':max_fee,'cost_cap_wei':cost,'review_provenance':provenance,'gas_rules':rules,'gas_rules_sha256':expected['gas_rules_sha256'],'calldata_template_sha256':expected['calldata_template_sha256'],'dynamic_calldata':dynamic}
+
+ class CrossSenderLedger:
+  def __init__(self,path:Path):self.path=path
+@@ -654,7 +666,7 @@
+  if not isinstance(raw,str) or not re.fullmatch(r'0x[0-9a-fA-F]{192}',raw):raise SmokeBlocked('NODE_INTERFACE_RETURN_SHAPE_UNKNOWN')
+  b=bytes.fromhex(raw[2:]);first=int.from_bytes(b[:32],'big')
+  if first>=2**64:raise SmokeBlocked('NODE_INTERFACE_UINT64_UPPER_BITS_NONZERO')
+- return {'l1_gas_units':first,'base_fee':int.from_bytes(b[32:64],'big'),'l1_base_fee_estimate':int.from_bytes(b[64:96],'big'),'abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752','selector':'0x77d488a2'}
++ return {'l1_gas_units':first,'base_fee':int.from_bytes(b[32:64],'big'),'l1_base_fee_estimate':int.from_bytes(b[64:96],'big'),'abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752','selector':'0x77d488a2','return_bytes':len(b),'return_types':['uint64','uint256','uint256']}
+
+ def main(argv:list[str]|None=None,*,_test_rpc_factory:Callable|None=None,_test_stop_factory:Callable|None=None,_test_bootstrap:Any=None,_test_ledger_path:Path|None=None,_test_mock_live:bool=False)->int:
+  ap=argparse.ArgumentParser();ap.add_argument('--mode',choices=['readonly','live'],default='readonly');ap.add_argument('--out',type=Path,required=True);ap.add_argument('--gas-plan',type=Path,required=True);ap.add_argument('--asset-plan',type=Path,required=True);ap.add_argument('--deployment-evidence',type=Path,required=True);ap.add_argument('--cross-sender-ledger',type=Path,required=True);ap.add_argument('--qualification',type=Path);ap.add_argument('--authorization',type=Path);ap.add_argument('--key-file',type=Path);ap.add_argument('--ledger',type=Path,required=True);ap.add_argument('--lock',type=Path,required=True);ap.add_argument('--enable-live',action='store_true');a=ap.parse_args(argv)
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/early-smoke-config.json	2026-10-16 02:21:37
++++ ops/c2/liq/rh-smoke-t281-zero-l1-20261016T043346Z/early-smoke-config.json	2026-10-16 12:42:57
+@@ -1,11 +1,12 @@
+ {
++  "all_in_upper_gas_units": 120000,
+   "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+   "chain_id": 4663,
+   "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+   "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+   "files": {
+     "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+-    "early_smoke.py": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef",
++    "early_smoke.py": "a2cb745d8fbd07eeff97b18720888fcf1b283177bc8bac4cef673e895b6919aa",
+     "early_smoke_entry.py": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+     "head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+     "invariant_review": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+@@ -13,6 +14,8 @@
+     "native_wei.py": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+     "node_interface_abi_evidence": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa"
+   },
++  "gas_interpretation_evidence": "gas-interpretation-evidence.json",
++  "gas_interpretation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+   "head_bounds": {
+     "execution_head_max_age_seconds": 30,
+     "pre_sign_header_max_age_seconds": 5,
+@@ -24,6 +27,7 @@
+     "early_smoke": "latest_pre_sign"
+   },
+   "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
++  "intrinsic_gas_relation": "includes_intrinsic",
+   "node_interface_abi_state": "VERIFIED_FROM_OFFICIAL_SOURCE_RUNTIME_UNKNOWN",
+   "node_interface_selector": "0x77d488a2",
+   "pool_manager": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/tests/test_early_smoke.py	2026-10-16 02:17:33
++++ ops/c2/liq/rh-smoke-t281-zero-l1-20261016T043346Z/tests/test_early_smoke.py	2026-10-16 12:41:32
+@@ -23,16 +23,17 @@
+ HASH = '0x' + 'ab' * 32
+ TXHASH = '0x' + 'cd' * 32
+ N = 100
+-BF = 100_000_000
+-EGP = 300_000_000
++BF = 20_000_000
++EGP = 60_000_000
+ GAS_USED = 32767
+ FEE = GAS_USED * EGP
+
+
+ def write_gas_plan(d, calldata, upper=None):
+-    upper = upper or GAS_USED + es.intrinsic_gas(calldata) + 1000
+-    rules={'trace_gas_relation_to_intrinsic':'excludes_intrinsic',
+-           'relation_evidence_sha256':'mock-only', 'all_in_upper_gas_units':upper,
++    upper = upper or 120000
++    evidence=ROOT/'gas-interpretation-evidence.json'
++    rules={'trace_gas_relation_to_intrinsic':'includes_intrinsic',
++           'relation_evidence_sha256':es.hash_file(evidence), 'all_in_upper_gas_units':120000,
+            'gas_limit_formula':'ceil(all_in_upper_gas_units*13/10)',
+            'max_fee_formula':'3*base_fee_wei','smoke_cap_wei':es.MAX_SMOKE,
+            'create_cap_wei':nw.CREATE_CAP,'day_cap_wei':nw.DAY_CAP,
+@@ -190,7 +191,7 @@
+     def test_cli_mock_qualified_readonly_uses_entrypoint_and_exits_zero(self):
+         d=self.fresh_dir();outdir=d/'cli-out';now=lambda:'2026-10-14T21:35:00Z'
+         cd=es.encode_smoke_calldata(timestamp=1792000000,block_number=N);rpc=FakeRpc({'timestamp':int(time.time())});rpc.calldata=cd
+-        ni_units=1000;intr=es.intrinsic_gas(cd);allin=GAS_USED+intr+ni_units;gl=(allin*13+9)//10;cap=gl*3*BF
++        ni_units=1000;allin=GAS_USED+ni_units;gl=(120000*13+9)//10;cap=gl*3*BF
+         gas=write_gas_plan(d,cd)
+         gp=d/'gas.json';gp.write_text(json.dumps(gas));ap=d/'assets.json';ap.write_text(json.dumps({'schema':'rh-early-smoke-asset-probes/v1','complete':True,'tokens':[es.WETH],'allowances':[{'token':es.WETH,'spender':es.MORPHO}],'debts':[]}))
+         dep=d/'deployment.json';dep.write_text(json.dumps({'contract_address':CONTRACT,'chain_id':nw.CHAIN_ID,'deployer':nw.EOA,'runtime_sha256':nw.RUNTIME_SHA,'owner':nw.EOA,'pool_manager':ce.PM,'pending_owner':'0x'+'0'*40,'paused':False,'locked':1,'receipt_canonical_15':True}))
+@@ -273,9 +274,11 @@
+         proof=nw.BootstrapProof.mock_for_tests()
+         rpc=FakeRpc()
+         cd=es.encode_smoke_calldata(timestamp=1792000000,block_number=N);rpc.calldata=cd
+-        ni={'l1_gas_units':1000,'base_fee':BF,'l1_base_fee_estimate':1}
++        ni={'l1_gas_units':1000,'base_fee':BF,'l1_base_fee_estimate':1,'abi_verified':True,
++            'selector':'0x77d488a2','abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752',
++            'return_bytes':96,'return_types':['uint64','uint256','uint256']}
+         simulation={'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':GAS_USED}
+-        allin=GAS_USED+es.intrinsic_gas(cd)+1000; gl=(allin*13+9)//10; cap=gl*3*BF
++        allin=GAS_USED+1000; gl=(120000*13+9)//10; cap=gl*3*BF
+         gas=write_gas_plan(d,cd)
+         gp=d/'gas.json';gp.write_text(json.dumps(gas));ap=d/'assets.json';ap.write_text(json.dumps({'schema':'rh-early-smoke-asset-probes/v1','complete':True,'tokens':[es.WETH],'allowances':[{'token':es.WETH,'spender':es.MORPHO}],'debts':[]}))
+         dep=d/'deployment.json';dep.write_text(json.dumps({'contract_address':CONTRACT,'chain_id':nw.CHAIN_ID,'deployer':nw.EOA,'runtime_sha256':nw.RUNTIME_SHA,'owner':nw.EOA,'pool_manager':ce.PM,'pending_owner':'0x'+'0'*40,'paused':False,'locked':1,'receipt_canonical_15':True}))
+@@ -338,7 +341,126 @@
+         c=es.EarlySmokeCoordinator(root=ROOT,rpc=FakeRpc(),gas_plan=d/'g',asset_plan=d/'a',deployment_path=dep,cross_sender_ledger=d/'c',qualification=Qual(),create_qualification=Qual(),auth_path=AUTH,ledger=nw.NativeWeiLedger(d/'l'),bootstrap=nw.BootstrapProof.mock_for_tests(),lock_path=d/'lock',signer_factory=lambda:called.append(1),submit=None,stop=ce.StopUnion(paths=(d/'absent',)),lock_factory=Busy,now=lambda:'2026-10-14T21:35:00Z',mock_live=True)
+         with self.assertRaises(nw.GateError): c.run(mode='mock-live',out=d)
+         self.assertEqual(called,[])
++
++class T281ZeroL1AndIntrinsicTests(unittest.TestCase):
++    def setUp(self):
++        self.d=Path(tempfile.mkdtemp(prefix='t281-gas-',dir=TEST_ROOT))
++        self.cd=es.encode_smoke_calldata(timestamp=1792000000,block_number=N)
++        self.plan=write_gas_plan(self.d,self.cd)
++        self.gp=self.d/'gas.json';self.gp.write_text(json.dumps(self.plan))
++        self.sim={'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':32779}
++        self.estimate={'reason':'BAD_LEG_COUNT'}
++        self.ni={'l1_gas_units':0,'base_fee':21_722_000,'l1_base_fee_estimate':0,
++                 'abi_verified':True,'selector':'0x77d488a2',
++                 'abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752',
++                 'return_bytes':96,'return_types':['uint64','uint256','uint256']}
++
++    def evaluate(self,**changes):
++        args={'block_number':N,'block_hash':HASH,'timestamp':1792000000,
++              'base_fee':21_706_000,'to':CONTRACT,'calldata':self.cd,
++              'simulation':self.sim,'ni':self.ni,'estimate_error':self.estimate,
++              'allow_mock_review':True}
++        args.update(changes)
++        return es.GasPlan(self.gp).evaluate(self.plan,**args)
++
++    def test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted(self):
++        got=self.evaluate()
++        self.assertEqual(got['l1_quote_mode'],'verified_explicit_zero')
++        self.assertEqual(got['node_interface_base_fee_wei'],21_722_000)
++        self.assertEqual(got['base_fee_wei'],21_706_000)
++        self.assertEqual(got['all_in_gas_units'],32779)
++        self.assertEqual(got['intrinsic_gas'],es.intrinsic_gas(self.cd))
++        self.assertEqual(got['gas_limit'],156000)
++        self.assertEqual(got['cost_cap_wei'],156000*3*21_706_000)
++
++    def test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound(self):
++        import hashlib
++        proof=ROOT/'gas-evidence'/'t266-chain-proofs'
++        req=(proof/'rpc-11-eth_simulateV1-request.json').read_bytes()
++        resp=(proof/'rpc-11-eth_simulateV1-response.json').read_bytes()
++        row=json.loads(req);out=json.loads(resp)
++        self.assertEqual(hashlib.sha256(req).hexdigest(),'1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c')
++        self.assertEqual(hashlib.sha256(resp).hexdigest(),'799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15')
++        raw=out['result'];sim=es.extract_simulation(raw)
++        data=row['params'][0]['blockStateCalls'][0]['calls'][0]['data']
++        self.assertEqual(sim,{'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':32779,'error':raw[0]['calls'][0]['error']})
++        self.assertEqual(es.intrinsic_gas(data),22520)
++        self.assertEqual(len(bytes.fromhex(data[2:])),260)
++        self.assertEqual(sum(x==0 for x in bytes.fromhex(data[2:])),220)
++        estimate=json.loads((proof/'rpc-10-eth_estimateGas-response.json').read_text())
++        sim_request_tx=row['params'][0]['blockStateCalls'][0]['calls'][0]
++        estimate_request=json.loads((proof/'rpc-10-eth_estimateGas-request.json').read_text())
++        self.assertEqual(sim_request_tx,estimate_request['params'][0])
++        header=json.loads((proof/'rpc-03-eth_getBlockByNumber-response.json').read_text())['result']
++        ni_raw=json.loads((proof/'rpc-12-eth_call-response.json').read_text())['result']
++        ni=es.decode_ni(ni_raw);ni['abi_verified']=True
++        actual=es.GasPlan(self.gp).evaluate(self.plan,block_number=int(header['number'],16),
++            block_hash=header['hash'],timestamp=int(header['timestamp'],16),
++            base_fee=int(header['baseFeePerGas'],16),to=sim_request_tx['to'],calldata=data,
++            simulation=sim,ni=ni,estimate_error={'reason':'BAD_LEG_COUNT','message':estimate['error']['message']},
++            allow_mock_review=True)
++        self.assertEqual(actual['l1_quote_mode'],'verified_explicit_zero')
++        self.assertEqual(actual['all_in_gas_units'],32779)
++        self.assertEqual(actual['gas_limit'],156000)
++        control=json.loads((ROOT/'gas-evidence'/'t269-root-probes'/'summary.json').read_text())
++        original=json.loads((ROOT/'gas-evidence'/'t269-root-probes'/'stdout.json').read_text())
++        self.assertEqual(control['eoa_simulated_calls'][0][0]['gasUsed'],'0x5208')
++        self.assertEqual(int(control['eoa_simulated_calls'][0][0]['gasUsed'],16),21000)
++        self.assertFalse(original['signed']);self.assertFalse(original['sent_transaction'])
+
++    def test_zero_l1_does_not_bypass_fee_range_or_budget(self):
++        with self.assertRaisesRegex(es.SmokeBlocked,'CURRENT_MAX_FEE_OUTSIDE'):
++            self.evaluate(max_fee_per_gas_override=21_705_999)
++        with self.assertRaisesRegex(es.SmokeBlocked,'SMOKE_CAP_EXCEEDED'):
++            self.evaluate(base_fee=70_000_000,max_fee_per_gas_override=210_000_000)
++
++    def test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed(self):
++        invalid=[{}, {'l1_gas_units':0,'base_fee':21_722_000,'l1_base_fee_estimate':0},
++                 {**self.ni,'l1_gas_units':True}, {**self.ni,'l1_gas_units':-1},
++                 {**self.ni,'l1_base_fee_estimate':False}, {**self.ni,'l1_base_fee_estimate':1},
++                 {**self.ni,'abi_verified':False}, {**self.ni,'selector':'0x00000000'},
++                 {**self.ni,'return_bytes':95}, {**self.ni,'return_types':['uint256']},
++                 {**self.ni,'base_fee':0}]
++        for ni in invalid:
++            with self.subTest(ni=ni),self.assertRaises(es.SmokeBlocked):self.evaluate(ni=ni)
++        with self.assertRaises(es.SmokeBlocked):self.evaluate(base_fee=0)
++
++    def test_positive_l1_keeps_basefee_equality_requirement(self):
++        positive={**self.ni,'l1_gas_units':1,'base_fee':21_706_000,'l1_base_fee_estimate':1}
++        got=self.evaluate(ni=positive)
++        self.assertEqual(got['l1_quote_mode'],'verified_positive')
++        self.assertEqual(got['all_in_gas_units'],32780)
++        with self.assertRaisesRegex(es.SmokeBlocked,'NODE_INTERFACE_BASE_FEE_MISMATCH'):
++            self.evaluate(ni={**positive,'base_fee':21_722_000})
++
++    def test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed(self):
++        first=self.evaluate();fresh=es.encode_smoke_calldata(timestamp=1792000300,block_number=300)
++        second=self.evaluate(calldata=fresh,block_number=300,timestamp=1792000300)
++        self.assertEqual(first['all_in_gas_units'],32779)
++        self.assertEqual(first['intrinsic_gas'],es.intrinsic_gas(self.cd))
++        self.assertEqual(second['intrinsic_gas'],es.intrinsic_gas(fresh))
++        self.assertEqual(second['all_in_gas_units'],32779)
++
++    def test_missing_gas_upper_and_excludes_intrinsic_are_rejected(self):
++        bad={**self.plan,'gas_rules':{**self.plan['gas_rules'],'all_in_upper_gas_units':0}}
++        bad['gas_rules_sha256']=es.canonical_sha(bad['gas_rules'])
++        review=self.d/'bad-upper-review.json';review.write_text(json.dumps({**{k:bad[k] for k in ('candidate_source_sha256','calldata_template_sha256','gas_rules_sha256','runtime_sha256','gas_rules')},'verdict':'MOCK_ACCEPT','unit_test_only':True}))
++        bad['gas_bound_review_path']=review.name;bad['gas_bound_review_sha256']=es.hash_file(review)
++        badpath=self.d/'bad.json';badpath.write_text(json.dumps(bad))
++        with self.assertRaisesRegex(es.SmokeBlocked,'GAS_UPPER_BOUND_INVALID'):
++            es.GasPlan(badpath).evaluate(bad,block_number=N,block_hash=HASH,timestamp=1792000000,
++                base_fee=21_706_000,to=CONTRACT,calldata=self.cd,simulation=self.sim,ni=self.ni,
++                estimate_error=self.estimate,allow_mock_review=True)
++
++        badrules={**self.plan['gas_rules'],'trace_gas_relation_to_intrinsic':'excludes_intrinsic'}
++        bad2={**self.plan,'gas_rules':badrules,'gas_rules_sha256':es.canonical_sha(badrules)}
++        review=self.d/'bad-review.json';review.write_text(json.dumps({**{k:bad2[k] for k in ('candidate_source_sha256','calldata_template_sha256','gas_rules_sha256','runtime_sha256','gas_rules')},'verdict':'MOCK_ACCEPT','unit_test_only':True}))
++        bad2['gas_bound_review_path']=review.name;bad2['gas_bound_review_sha256']=es.hash_file(review)
++        with self.assertRaisesRegex(es.SmokeBlocked,'TRACE_INTRINSIC_RELATION_UNKNOWN'):
++            es.GasPlan(self.gp).evaluate(bad2,block_number=N,block_hash=HASH,timestamp=1792000000,
++                base_fee=21_706_000,to=CONTRACT,calldata=self.cd,simulation=self.sim,ni=self.ni,
++                estimate_error=self.estimate,allow_mock_review=True)
++
+ def rs_url(): return 'https://rpc.mainnet.chain.robinhood.com'
+
+ if __name__=='__main__': unittest.main(verbosity=2)
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/tests/test_t148_qualification.py	2026-10-16 02:14:31
++++ ops/c2/liq/rh-smoke-t281-zero-l1-20261016T043346Z/tests/test_t148_qualification.py	2026-10-16 12:40:34
+@@ -19,7 +19,7 @@
+ REVIEWER = 'non-author-high-reviewer'
+ CONTRACT = '0x' + '11' * 20
+ BLOCK_HASH = '0x' + 'ab' * 32
+-BF = 100_000_000
++BF = 20_000_000
+
+ class T148Tests(unittest.TestCase):
+     def setUp(self):
+@@ -54,9 +54,9 @@
+
+     def plan(self, upper=60_000):
+         calldata = es.encode_smoke_calldata(timestamp=1792000000, block_number=100)
+-        rules = {'trace_gas_relation_to_intrinsic':'excludes_intrinsic',
+-                 'relation_evidence_sha256':'fixture-only-accepted-relation',
+-                 'all_in_upper_gas_units':upper,
++        rules = {'trace_gas_relation_to_intrinsic':'includes_intrinsic',
++                 'relation_evidence_sha256':ce.hash_file(ROOT/'gas-interpretation-evidence.json'),
++                 'all_in_upper_gas_units':120000,
+                  'gas_limit_formula':'ceil(all_in_upper_gas_units*13/10)',
+                  'max_fee_formula':'3*base_fee_wei', 'smoke_cap_wei':es.MAX_SMOKE,
+                  'create_cap_wei':nw.CREATE_CAP, 'day_cap_wei':nw.DAY_CAP,
+@@ -79,7 +79,8 @@
+         args = {'block_number':100, 'block_hash':BLOCK_HASH, 'timestamp':1792000000, 'base_fee':BF,
+                 'to':CONTRACT, 'calldata':calldata,
+                 'simulation':{'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':32767},
+-                'ni':{'l1_gas_units':1000,'base_fee':BF,'abi_verified':True},
++                'ni':{'l1_gas_units':1000,'base_fee':BF,'l1_base_fee_estimate':1,'abi_verified':True,
++                      'selector':'0x77d488a2','abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752','return_bytes':96,'return_types':['uint64','uint256','uint256']},
+                 'estimate_error':{'reason':'BAD_LEG_COUNT'}}
+         args.update(changes)
+         return es.GasPlan(gp).evaluate(plan, **args)
+@@ -207,10 +208,11 @@
+         fresh_calldata=es.encode_smoke_calldata(timestamp=1792000300,block_number=300)
+         b=self.evaluate(gp,plan,fresh_calldata,block_number=300,timestamp=1792000300,block_hash='0x'+'cd'*32,
+                         simulation={'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':30000},
+-                        ni={'l1_gas_units':1200,'base_fee':BF,'abi_verified':True})
++                        ni={'l1_gas_units':1200,'base_fee':BF,'l1_base_fee_estimate':1,'abi_verified':True,
++                            'selector':'0x77d488a2','abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752','return_bytes':96,'return_types':['uint64','uint256','uint256']})
+         self.assertNotEqual(a['all_in_gas_units'],b['all_in_gas_units'])
+         self.assertEqual(a['gas_limit'],b['gas_limit'])
+-        self.assertEqual(b['gas_limit'],78000)
++        self.assertEqual(b['gas_limit'],156000)
+
+     def test_review_and_plan_bind_exactly_four_static_categories(self):
+         gp,plan,calldata=self.plan()
+@@ -230,7 +232,7 @@
+
+     def test_dynamic_gas_over_approved_upper_and_wrong_revert_stop(self):
+         gp,plan,calldata=self.plan()
+-        for simulation,reason in [({'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':60000},'EXCEEDS_REVIEWED'),
++        for simulation,reason in [({'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':130000},'EXCEEDS_REVIEWED'),
+                              ({'reason':'OTHER','status':0,'logs':[],'gas_used':30000},'CURRENT_SIMULATION'),
+                              ({'reason':'BAD_LEG_COUNT','status':1,'logs':[],'gas_used':30000},'CURRENT_SIMULATION'),
+                              ({'reason':'BAD_LEG_COUNT','status':0,'logs':[{'data':'0x'}],'gas_used':30000},'CURRENT_SIMULATION')]:
+@@ -246,10 +248,14 @@
+
+     def test_bad_l1_basefee_estimate_and_wei_caps_stop(self):
+         gp,plan,calldata=self.plan()
+-        for changes in [{'ni':{'l1_gas_units':0,'base_fee':BF,'abi_verified':True}},
+-                        {'ni':{'l1_gas_units':1000,'base_fee':BF+1,'abi_verified':True}},
++        verified={'abi_verified':True,'selector':'0x77d488a2','abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752','return_bytes':96,'return_types':['uint64','uint256','uint256']}
++        for changes in [{'ni':{'l1_gas_units':0,'base_fee':BF,'l1_base_fee_estimate':1,**verified}},
++                        {'ni':{'l1_gas_units':True,'base_fee':BF,'l1_base_fee_estimate':0,**verified}},
++                        {'ni':{'l1_gas_units':-1,'base_fee':BF,'l1_base_fee_estimate':0,**verified}},
++                        {'ni':{'l1_gas_units':0,'base_fee':BF,'l1_base_fee_estimate':False,**verified}},
++                        {'ni':{'l1_gas_units':1000,'base_fee':BF+1,'l1_base_fee_estimate':1,**verified}},
+                         {'estimate_error':{'reason':'OTHER'}},
+-                        {'base_fee':BF*2,'ni':{'l1_gas_units':1000,'base_fee':BF*2,'abi_verified':True}}]:
++                        {'base_fee':70_000_000,'ni':{'l1_gas_units':1000,'base_fee':70_000_000,'l1_base_fee_estimate':1,**verified}}]:
+             with self.subTest(changes=changes),self.assertRaises(es.SmokeBlocked):
+                 self.evaluate(gp,plan,calldata,**changes)
+
+@@ -373,13 +379,15 @@
+         c,result=self.coordinator(mutation={'base_fee':50_000_000})
+         _,decision=c._latest_pre_sign(result,enforce=True)
+         self.assertTrue(decision['pass'])
+-        self.assertEqual((result['base_fee_wei'],result['gas']['max_fee_per_gas_wei']),(50_000_000,150_000_000))
++        self.assertEqual((result['base_fee_wei'],result['gas']['max_fee_per_gas_wei']),(50_000_000,60_000_000))
+         c,result=self.coordinator(mutation={'base_fee':400_000_000})
+         with self.assertRaisesRegex(es.SmokeBlocked,'LATEST_BASE_FEE_EXCEEDS_FROZEN_MAX_FEE'):
+             c._latest_pre_sign(result,enforce=True)
+         gp,plan,calldata=self.plan(upper=100_000)
+         with self.assertRaisesRegex(es.SmokeBlocked,'SMOKE_CAP_EXCEEDED'):
+-            self.evaluate(gp,plan,calldata)
++            self.evaluate(gp,plan,calldata,base_fee=70_000_000,max_fee_per_gas_override=210_000_000,
++                          ni={'l1_gas_units':1000,'base_fee':70_000_000,'l1_base_fee_estimate':1,'abi_verified':True,
++                              'selector':'0x77d488a2','abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752','return_bytes':96,'return_types':['uint64','uint256','uint256']})
+
+     def test_sign_boundary_nonce_and_balance_drift_stop(self):
+         for mutation in ({'nonce':319},{'balance':nw.NATIVE_FLOOR}):
+@@ -416,7 +424,7 @@
+         proofs=list(self.d.glob('pre-sign-proof-*.json'));self.assertEqual(len(proofs),1)
+         proof=json.loads(proofs[0].read_text())['current']
+         self.assertEqual(proof['prepared_max_fee_per_gas_wei'],3*BF)
+-        self.assertEqual(captured['maxFeePerGas'],60_120_000)
++        self.assertEqual(captured['maxFeePerGas'],60_000_000)
+         self.assertEqual(proof['effective_max_fee_per_gas_wei'],captured['maxFeePerGas'])
+         self.assertEqual(proof['gas']['cost_cap_wei'],proof['gas']['gas_limit']*captured['maxFeePerGas'])
+
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/tests/test_head_gate.py	2026-10-16 02:14:31
++++ ops/c2/liq/rh-smoke-t281-zero-l1-20261016T043346Z/tests/test_head_gate.py	2026-10-16 12:39:53
+@@ -13,7 +13,7 @@
+ EOA = '0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A'
+ HASH_A = '0x' + 'aa' * 32
+ HASH_B = '0x' + 'bb' * 32
+-BF = 100_000_000
++BF = 20_000_000
+ RESERVE = 10**12
+ FLOOR = 400_000_000_000_000
+
+@@ -73,7 +73,8 @@
+         plan=write_gas_plan(d,cd);gp=d/'gas.json';gp.write_text(json.dumps(plan))
+         gas=es.GasPlan(gp).evaluate(plan,block_number=100,block_hash=HASH_A,timestamp=1792000000,base_fee=BF,
+             to=CONTRACT,calldata=cd,simulation={'reason':'BAD_LEG_COUNT','status':0,'logs':[],'gas_used':GAS_USED},
+-            ni={'l1_gas_units':1000,'base_fee':BF,'abi_verified':True},
++            ni={'l1_gas_units':1000,'base_fee':BF,'l1_base_fee_estimate':1,'abi_verified':True,
++                'selector':'0x77d488a2','abi_source_sha256':'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752','return_bytes':96,'return_types':['uint64','uint256','uint256']},
+             estimate_error={'reason':'BAD_LEG_COUNT'},allow_mock_review=True)
+         if reserve is not None:gas['cost_cap_wei']=reserve
+         source=d/'cross-source.json';source.write_text(json.dumps({'provenance_class':'sender_fresh_rpc','logical_rpc_count':0}))

@@ -1,0 +1,19 @@
+{
+  "contract_creation": false,
+  "provenance_sha256": "529655da2f595dd8e75f1ea6be6bf485c145e6f289946ee2bd0c258d7838dd06",
+  "return_types": [
+    "uint64",
+    "uint256",
+    "uint256"
+  ],
+  "rh_runtime_support": "UNKNOWN_UNTIL_SAME_SHA_READONLY_RPC",
+  "schema": "rh-node-interface-abi-evidence/v2",
+  "selector": "0x77d488a2",
+  "selector_method": "Ethereum Keccak-256 first four bytes",
+  "signature": "gasEstimateL1Component(address,bool,bytes)",
+  "source_commit": "67487333202561b74492d07de62a4f56be28560e",
+  "source_kind": "OffchainLabs official primary Solidity interface",
+  "source_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+  "state": "VERIFIED",
+  "virtual_rpc": "0x00000000000000000000000000000000000000C8"
+}

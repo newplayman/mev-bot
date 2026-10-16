@@ -1,0 +1,33 @@
+{
+  "chain_id": 4663,
+  "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "fee_caps_wei": {
+    "create": 300000000000000,
+    "daily_revert": 390000000000000,
+    "day": 1000000000000000,
+    "envelope": 2000000000000000,
+    "native_floor": 400000000000000,
+    "smoke": 30000000000000
+  },
+  "files": {
+    "entrypoint": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "head_gate_policy": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+    "initcode": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "ledger_rebuild": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "native_wei": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+    "r2_sender": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "runtime": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "source": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+  },
+  "head_policy": {
+    "arb": "strict_prepared_snapshot",
+    "create": "latest_pre_sign"
+  },
+  "pool_manager": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+  "r2_authorization_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+  "rpc_read_url": "http://172.31.20.134:8547",
+  "schema": "rh-create-runtime-config/v1",
+  "submit_route": "https://rpc.mainnet.chain.robinhood.com",
+  "window_end_utc": "2026-10-21T19:38:20Z",
+  "window_start_utc": "2026-10-14T19:38:20Z"
+}
