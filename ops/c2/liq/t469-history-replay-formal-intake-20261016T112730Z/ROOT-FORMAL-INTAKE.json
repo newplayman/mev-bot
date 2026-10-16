@@ -1,0 +1,50 @@
+{
+  "manifest_files": 46,
+  "manifest_bad": [],
+  "transport_attempts": 30,
+  "logical_RPC_including_batch_items": 990,
+  "accounted_total_bytes": 388379,
+  "declared_report_transport_attempts": 15,
+  "repeated_seq_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "provenance_differences": [
+    {
+      "account_row": 3,
+      "seq": 3,
+      "request_sha_match": true,
+      "response_sha_match": false,
+      "id_match": true,
+      "no_errors": true,
+      "recorded_resp_sha256": "aeb5022e3d2919635dd9824ccd1bd545684d9fe6919c68615700e8c6bd458602",
+      "current_resp_sha256": "6e181b681a71add09085d1435c0637023ccec2bab4ca310c56f7389581625456",
+      "recorded_bytes": 1750,
+      "current_bytes": 1747
+    }
+  ],
+  "methods": {
+    "eth_chainId": 2,
+    "eth_syncing": 2,
+    "eth_getBlockByNumber": 2,
+    "eth_getStorageAt": 984
+  },
+  "calldata_bound_N": 2,
+  "calldata_bound_parent": 0,
+  "collector_code_reusable": false,
+  "reason": "fs::write permits overwrite; repeated seq1..15 shows second execution, health resp3 physically differs from first accounted raw; budget counts HTTP attempts instead of batch items",
+  "production_eligibility": false
+}

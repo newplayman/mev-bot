@@ -1,0 +1,246 @@
+{
+  "task": "T459-frozen-history-calldata-replay-R2",
+  "timestamp_utc": "2026-10-16T11:12:30Z",
+  "target1_89990566": {
+    "status": "BOUND",
+    "sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+    "bytes": 1572
+  },
+  "target2_89991226": {
+    "status": "BOUND",
+    "sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+    "bytes": 932
+  },
+  "files": [
+    {
+      "path": "REPORT.md",
+      "bytes": 7616,
+      "sha256": "ed655e5986e8b19284f93d15fba13ee1b12e1a9861dd2367c76986ce0493024a"
+    },
+    {
+      "path": "accounting.jsonl",
+      "bytes": 11536,
+      "sha256": "139f6fc9b1e14c2d75aba6a65faae57e1d0aae2c530c6f9805f79d5faa46afb4"
+    },
+    {
+      "path": "replay_wrapper_Cargo.toml",
+      "bytes": 843,
+      "sha256": "5f0148c5d48d592848b23b7f10adddb5b6512977559764f7f544d14034f5e098"
+    },
+    {
+      "path": "replay_wrapper_main.rs",
+      "bytes": 24211,
+      "sha256": "773ab16de22d94afbc48919fe68d466a289644a0fa7081ea605a1b490c91a54e"
+    },
+    {
+      "path": "out/REPORT.md",
+      "bytes": 7616,
+      "sha256": "ed655e5986e8b19284f93d15fba13ee1b12e1a9861dd2367c76986ce0493024a"
+    },
+    {
+      "path": "out/SHA256SUMS",
+      "bytes": 1004,
+      "sha256": "974f9d70f4ab05cc525a810368ade36236a8681e23d60b31b9be062267cdea0a"
+    },
+    {
+      "path": "out/bridge_verified_output.json",
+      "bytes": 14433,
+      "sha256": "3957c0b70b0078221487382b31ecb8ac08903b94131c19732a4bbd98be668645"
+    },
+    {
+      "path": "out/cli_run.exit.log",
+      "bytes": 7,
+      "sha256": "19eaf43821a7660ec323a87c8457bf74823beb296c39f5e01aa8a683aa50f061"
+    },
+    {
+      "path": "out/cli_run.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "out/cli_run.stdout.log",
+      "bytes": 2220,
+      "sha256": "29fdfbd71331c4ad4f338937103d8174aa253a5e7c92abaa877d829244bc03b4"
+    },
+    {
+      "path": "out/rawmanifest.json",
+      "bytes": 5205,
+      "sha256": "1f7c2ee518bba1f665a00c1e695d80ca6449bbd2961968fd3a8e4e3df9722dac"
+    },
+    {
+      "path": "out/replay_summary.json",
+      "bytes": 16004,
+      "sha256": "de8f9a14a066a233e6eecfa830e45db8f1564b32f4e68732a6dce5f5ae9346e7"
+    },
+    {
+      "path": "out/target1_N_89990566_bound_calldata.hex",
+      "bytes": 3146,
+      "sha256": "963fba8d2d892b6826197083aa0984950ff40e6b2974141af3089bfc54fe8789"
+    },
+    {
+      "path": "out/target1_Nminus1_parent_calldata.hex",
+      "bytes": 3146,
+      "sha256": "d2f37a60d83d019cd2c5756f3f824c02ae3d6984154ed1aae7cd5b89744f8778"
+    },
+    {
+      "path": "out/target2_N_89991226_bound_calldata.hex",
+      "bytes": 1866,
+      "sha256": "362fd7a146b9393591f5710821d75b7fe3fa4cce5a3cc4da3b10745b7ec53db7"
+    },
+    {
+      "path": "out/target2_Nminus1_parent_calldata.hex",
+      "bytes": 1866,
+      "sha256": "192f1b5a705a5cab9867eaf82fb8b107722d22d992cd8da9a3e9dba387ff4325"
+    },
+    {
+      "path": "raw/req_0001_eth_chainId.json",
+      "bytes": 59,
+      "sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471"
+    },
+    {
+      "path": "raw/req_0002_eth_syncing.json",
+      "bytes": 59,
+      "sha256": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b"
+    },
+    {
+      "path": "raw/req_0003_eth_getBlockByNumber.json",
+      "bytes": 82,
+      "sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9"
+    },
+    {
+      "path": "raw/req_0004_batch_eth_getStorageAt.json",
+      "bytes": 1996,
+      "sha256": "138cb05c4cde1945d9bc35e5ae950fa40b3369cc1a86398fd04721a758bcca34"
+    },
+    {
+      "path": "raw/req_0005_batch_eth_getStorageAt.json",
+      "bytes": 4282,
+      "sha256": "cc7ee0e216f226aa63aafbea3c43ba39484c4721bc190622681d6e5347a0a1aa"
+    },
+    {
+      "path": "raw/req_0006_batch_eth_getStorageAt.json",
+      "bytes": 58728,
+      "sha256": "a6f3b5c0bcf1462d002d22e7f19544933fc3c3ecb675c3ddfacd84989aaed2b8"
+    },
+    {
+      "path": "raw/req_0007_batch_eth_getStorageAt.json",
+      "bytes": 1996,
+      "sha256": "c3ad6b8da151b4662b5a2ff5c218f3de923fab9368b106451bc7927ed1c5bf12"
+    },
+    {
+      "path": "raw/req_0008_batch_eth_getStorageAt.json",
+      "bytes": 4282,
+      "sha256": "1acd8b7480317366c43622ba7d7f898bca881052710eea6151a188078bdee5c5"
+    },
+    {
+      "path": "raw/req_0009_batch_eth_getStorageAt.json",
+      "bytes": 58728,
+      "sha256": "363e2176bf33f9f969d05dd9ae2278d8a149fe38ff80a8e881033ef4797be798"
+    },
+    {
+      "path": "raw/req_0010_batch_eth_getStorageAt.json",
+      "bytes": 856,
+      "sha256": "db5e4a346e9fb03173e0434b2dc2708ccfd07a5ed3969ed54c48e51dd06b3c24"
+    },
+    {
+      "path": "raw/req_0011_batch_eth_getStorageAt.json",
+      "bytes": 1426,
+      "sha256": "456b6708b692aa5f44b335d318b30ebb0877cd949439e762304ce7bc988a5220"
+    },
+    {
+      "path": "raw/req_0012_batch_eth_getStorageAt.json",
+      "bytes": 3138,
+      "sha256": "949161e20afb2748351ac734372eab4c1b516a8f63bc265179015201505203ef"
+    },
+    {
+      "path": "raw/req_0013_batch_eth_getStorageAt.json",
+      "bytes": 856,
+      "sha256": "fa236e289483b4d675411374fc2afdba5b55927778aaeb7a33a176c05c1ab7b9"
+    },
+    {
+      "path": "raw/req_0014_batch_eth_getStorageAt.json",
+      "bytes": 1426,
+      "sha256": "d687824cf555ab86828666c48616b5dda74714d1c2ce9e6311d91af41aa3df1b"
+    },
+    {
+      "path": "raw/req_0015_batch_eth_getStorageAt.json",
+      "bytes": 3138,
+      "sha256": "f0ca274d68a163c4f175bfa176e6923fd994f05d2eb06cf2666cc35693342d88"
+    },
+    {
+      "path": "raw/resp_0001_eth_chainId.json",
+      "bytes": 42,
+      "sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3"
+    },
+    {
+      "path": "raw/resp_0002_eth_syncing.json",
+      "bytes": 39,
+      "sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149"
+    },
+    {
+      "path": "raw/resp_0003_eth_getBlockByNumber.json",
+      "bytes": 1747,
+      "sha256": "6e181b681a71add09085d1435c0637023ccec2bab4ca310c56f7389581625456"
+    },
+    {
+      "path": "raw/resp_0004_batch_eth_getStorageAt.json",
+      "bytes": 722,
+      "sha256": "0f9cc0091c69fb67cf79197c52e97acbd2775cb4e63cc89a66891ee24ed5aa47"
+    },
+    {
+      "path": "raw/resp_0005_batch_eth_getStorageAt.json",
+      "bytes": 1552,
+      "sha256": "8745bfc53cf98d097bbf34b91550c851982c381083e63c064aa787b7e5af24d6"
+    },
+    {
+      "path": "raw/resp_0006_batch_eth_getStorageAt.json",
+      "bytes": 21418,
+      "sha256": "0c5cfa941e4b3883a37ea0e3c824c8bf11efa640e599af2acbc6662b7c479257"
+    },
+    {
+      "path": "raw/resp_0007_batch_eth_getStorageAt.json",
+      "bytes": 722,
+      "sha256": "9f993e1479996d03e38c0f3f296d432214c5bc7e2aee8be5b86425250c776aa0"
+    },
+    {
+      "path": "raw/resp_0008_batch_eth_getStorageAt.json",
+      "bytes": 1552,
+      "sha256": "8745bfc53cf98d097bbf34b91550c851982c381083e63c064aa787b7e5af24d6"
+    },
+    {
+      "path": "raw/resp_0009_batch_eth_getStorageAt.json",
+      "bytes": 21418,
+      "sha256": "0c5cfa941e4b3883a37ea0e3c824c8bf11efa640e599af2acbc6662b7c479257"
+    },
+    {
+      "path": "raw/resp_0010_batch_eth_getStorageAt.json",
+      "bytes": 310,
+      "sha256": "6631934362e17b6c6323be7d32ab4a6407be972207fa5927928d8a9e2519bae6"
+    },
+    {
+      "path": "raw/resp_0011_batch_eth_getStorageAt.json",
+      "bytes": 516,
+      "sha256": "eab15e010c91671e6101bc7c2f29a9aef20b3bc21454b2843a73d66cedef93c1"
+    },
+    {
+      "path": "raw/resp_0012_batch_eth_getStorageAt.json",
+      "bytes": 1136,
+      "sha256": "c47289e0f14ef7176a6974d0b2f92ad4de4db01ae412ac8620e5bc577fdf0262"
+    },
+    {
+      "path": "raw/resp_0013_batch_eth_getStorageAt.json",
+      "bytes": 310,
+      "sha256": "c1eec2f7de74e5724dbd2a96b31d313c1fb8fbe189ebb887db585683be793319"
+    },
+    {
+      "path": "raw/resp_0014_batch_eth_getStorageAt.json",
+      "bytes": 516,
+      "sha256": "eab15e010c91671e6101bc7c2f29a9aef20b3bc21454b2843a73d66cedef93c1"
+    },
+    {
+      "path": "raw/resp_0015_batch_eth_getStorageAt.json",
+      "bytes": 1136,
+      "sha256": "c47289e0f14ef7176a6974d0b2f92ad4de4db01ae412ac8620e5bc577fdf0262"
+    }
+  ]
+}
