@@ -1,0 +1,19 @@
+{
+  "task": "T348",
+  "business_task": "G2影子v3非作者独审",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "review_round": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v3-independent-20261016T032725Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v3-independent-20261016T032725Z/evidence-20261016T032725Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-universe-dispatch-20261016T032725Z/T348",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T348-v3-independent-20261016T032725Z.md",
+  "spec_sha256": "356d667c5c8af30e50d5975cad50d91c09ebd0c0b71681dd95f4b97a33cd8ed7",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-universe-dispatch-20261016T032725Z/T348/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 54495,
+  "start_utc": "2026-10-16T03:27:29.351120+00:00"
+}

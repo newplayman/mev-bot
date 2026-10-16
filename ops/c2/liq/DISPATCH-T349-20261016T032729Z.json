@@ -1,0 +1,19 @@
+{
+  "task": "T349",
+  "business_task": "K1全量池宇宙原证注册表",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "review_round": null,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-pool-universe-20261016T032725Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-pool-universe-20261016T032725Z/evidence-20261016T032725Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-universe-dispatch-20261016T032725Z/T349",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T349-k1-pool-universe-20261016T032725Z.md",
+  "spec_sha256": "00778de6be83bf16b88590005596e40b3a80a7c6dbc853157d8890d51ce3fd9e",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-universe-dispatch-20261016T032725Z/T349/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 54502,
+  "start_utc": "2026-10-16T03:27:29.372617+00:00"
+}

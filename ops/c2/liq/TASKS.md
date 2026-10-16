@@ -1256,3 +1256,9 @@
 - 2026-10-16T03:08:21.517334+00:00 T346一级T345裁：37缺状态LOW暂缓，数据保留/collector不复用，HOOK/V4时新写，不三审；v3一级负责不重复。v2独审18227仍途，初稿3阻断，根冻源:171/:716验证slack无界直接相加、:435取证同块fs::write覆盖；真实runtime独跑数待根核，非最终ACCEPT。slack<=64建议不采纳，保持N+8；先报一级转原作者，不部署不起跑/0新链RPC/0签发。
 
 - 2026-10-16T03:12:28.720278+00:00 T347：T341首轮独审18227终稿REJECT组件根核：850候选/6包SHA0差，实际adc runtime新增离线test1passed根rc0(mock池gas259410非真钱收益)。独审4raw仅1组SHA同，另3组6SHA错/ids参数同，作者model误写/扫描||true范围剔；无最终输出manifest，根自冻原件。按一级T346裁v2不单独部署，slack1..16默认8+checked_add/取证create_new/actualruntime纳入v3，v3一级作者不重复派，交后非作者审→预检。37补采LOW暂停/collector禁用/旧影子STOP/0新链RPC/0签发。
+
+- 2026-10-16T03:38:14.650701+00:00 T348：第一档agy2 gemini-3.8-flash effort high第1次 actual54495，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v3-independent-20261016T032725Z/evidence-20261016T032725Z，specSHA356d667c5c8af30e50d5975cad50d91c09ebd0c0b71681dd95f4b97a33cd8ed7；500 INTERNAL/grpc2零交付，保留原件转T350重试。v3.1一级作者不重复派；仅2池测时/RTT，不称would/天代表性；0签发/8548不探测/旧影子STOP。
+
+- 2026-10-16T03:38:14.650701+00:00 T349：第一档agy2 gemini-3.8-flash effort high第1次 actual54502，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-pool-universe-20261016T032725Z/evidence-20261016T032725Z，specSHA00778de6be83bf16b88590005596e40b3a80a7c6dbc853157d8890d51ce3fd9e；K1-7D/stage1c/R5宇宙真实原证并行；schema未落实则显式映射，家庭5HTTP/s护栏。v3.1一级作者不重复派；仅2池测时/RTT，不称would/天代表性；0签发/8548不探测/旧影子STOP。
+
+- 2026-10-16T03:38:14.650701+00:00 T350：第一档agy2 gemini-3.8-flash effort high第2次 actual61450，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v3-independent-retry-20261016T033736Z/evidence-20261016T033736Z，specSHAda64aab8f45e9feb22f7087f2c41fc5fe697ef2b5729fdb333ab9ea51c4d8abd；前T348纯500零交付不收，唯一重试，仍v3首轮独审。v3.1一级作者不重复派；仅2池测时/RTT，不称would/天代表性；0签发/8548不探测/旧影子STOP。

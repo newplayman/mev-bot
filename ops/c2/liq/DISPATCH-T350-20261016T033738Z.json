@@ -1,0 +1,20 @@
+{
+  "task": "T350",
+  "business_task": "T348 v3非作者独审唯一连接重试",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "review_round": 1,
+  "previous_task": "T348",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v3-independent-retry-20261016T033736Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v3-independent-retry-20261016T033736Z/evidence-20261016T033736Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-review-retry-20261016T033736Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T350-v3-nonauthor-connection-retry-20261016T033736Z.md",
+  "spec_sha256": "da64aab8f45e9feb22f7087f2c41fc5fe697ef2b5729fdb333ab9ea51c4d8abd",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-review-retry-20261016T033736Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 61450,
+  "start_utc": "2026-10-16T03:37:38.794651+00:00"
+}
