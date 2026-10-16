@@ -1,0 +1,50 @@
+{
+  "correction": {
+    "composed_formal_send_path": {
+      "basis": "route and runtime gates reject V2; T606 reports no formal reachable send bypass",
+      "boundary": "does not prove independent ABI decoder rejection or any production tax readiness",
+      "status": "ACCEPT_FOR_V2_BEFORE_SEND_POLICY"
+    },
+    "formal_route": {
+      "observed_behavior": "rejects non-V3 before intent derivation",
+      "source": "candidate-final-r3/src/r7_batch.py:73-96 and :117-130",
+      "status": "REJECTS_V2"
+    },
+    "independent_abi_decoder": {
+      "observed_behavior": "accepts venue 2 and 3",
+      "source": "candidate-final-r3/src/arb_candidate.py:248-259",
+      "status_if_original_requires_this_function_to_reject_v2": "REJECT",
+      "t1k_execution_reference": "T606 FACTS.md SHA256 3d9b73c91d52c8f39a193179efae7cd5c9d8c518f1b1d62d81bacc83e76df179 reports actual V2 bytes with empty poolKey decode"
+    },
+    "original_decoder_clause_conformance": {
+      "reason": "The original line names the current decoder as fail-closed and requires refusal before send, while this candidate's general ABI decoder accepts V2 and later route/runtime gates reject it. Preserve both readings; do not redefine the original sentence.",
+      "status": "UNKNOWN_PENDING_T1K_INTERPRETATION"
+    },
+    "original_wording": "\u542bV2\u5019\u9009\u4fdd\u6301\u73b0\u89e3\u7801\u5668fail-closed\uff0c\u5728\u53d1\u9001\u524d\u62d2\u7edd\u5e76\u7559\u539f\u56e0",
+    "sender_runtime": {
+      "observed_behavior": "rejects venue != 3 and also verifies pool/hook/closed-route policy",
+      "source": "candidate-final-r3/src/arb_runtime_adapter.py:1367-1379",
+      "status": "REJECTS_V2"
+    }
+  },
+  "input": {
+    "raw_capture": "venue-original.stdout.raw",
+    "raw_capture_rc": "venue-original.rc",
+    "relevant_line": 1,
+    "user_authorization_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t560-batch-auth-r7-paste-final-20261016T181008Z/USER-AUTH-FINAL.txt",
+    "user_authorization_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e"
+  },
+  "no_source_or_pin_changes": true,
+  "schema": "t607-supplement-addendum/v1",
+  "supersedes": {
+    "json_path": "review-supplement.json#/venue_layers",
+    "path": "SUPPLEMENT.md",
+    "section": "Venue\u5c42\u6b21"
+  },
+  "unaffected_findings": [
+    "F-PRODUCTION-REACHABILITY",
+    "F-REAL-RPC-METADATA",
+    "F-STATE-ANCHOR",
+    "F-JOURNAL-START"
+  ]
+}

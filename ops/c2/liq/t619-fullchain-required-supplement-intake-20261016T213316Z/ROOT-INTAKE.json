@@ -1,0 +1,131 @@
+{
+  "references": [
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/review-supplement-v3.json",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/review-supplement-v3.json",
+      "sha256": "cf8c82c5b61208c743a181831870fa121d27d30d6a606b2587a1cbfab78ced58",
+      "bytes": 15157
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/SUPPLEMENT-FINAL-v2.md",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/SUPPLEMENT-FINAL-v2.md",
+      "sha256": "204a27095c5e413b583c57a8e2c9ffc60f6f6e8fa0ccb48b41892c2f2b409f29",
+      "bytes": 9392
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/review-supplement-addendum-01-v2.json",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/review-supplement-addendum-01-v2.json",
+      "sha256": "4d55e302feca4cea7be295ca46df3c35c98635498b21e8f4503e20ec934a8988",
+      "bytes": 2516
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/SUPPLEMENT-ADDENDUM-01.md",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/SUPPLEMENT-ADDENDUM-01.md",
+      "sha256": "1be315f8caf2c1c0c04b2a983e082a8cc6d02a9c056fe430212c036b8019d5d0",
+      "bytes": 1586
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/CORRECTION-01.md",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/CORRECTION-01.md",
+      "sha256": "da79471e81c4da1cc6373380a24560a2e637e3a8df9d7fb2324b1aed33593296",
+      "bytes": 484
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/CORRECTION-02.md",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/CORRECTION-02.md",
+      "sha256": "4705f2ce027d0b4e393a2ae2b61b980b61ec7c3f97f186494fa1ec553e375553",
+      "bytes": 254
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/MANIFEST-T607-v3.json",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/MANIFEST-T607-v3.json",
+      "sha256": "0dfa6f717e3e9148b0ba44895e7acd138ff463f61309a35e79e58d53be1557a9",
+      "bytes": 7855
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/offline-probe.py",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/offline-probe.py",
+      "sha256": "ae0188fa86c62194fff05f4b407dfad7e8b7988070bfac96a3debd91e6ead49c",
+      "bytes": 7452
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/offline-probe.stdout.raw",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/offline-probe.stdout.raw",
+      "sha256": "d0bbb5139d504c7ed3bfe31e28296685aef4be7895299698f89717e2eaa87889",
+      "bytes": 1429
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/offline-probe.rc",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/offline-probe.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/SOURCE-CHECKS.json",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/SOURCE-CHECKS.json",
+      "sha256": "e239a736fc8d44f0f9c8afb7c8e5e79320b406a290a741f32d4733d9af290116",
+      "bytes": 6598
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z/SOURCE-CHECKS-PATHS.json",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T607/SOURCE-CHECKS-PATHS.json",
+      "sha256": "4418875bd5fc8d53cbeaa2870d5996aa1f364442e2c3ffaba2c0439ee254be0b",
+      "bytes": 6587
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t613-20261016T211355Z/CLASSIFICATION-ADDENDUM.md",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T613/CLASSIFICATION-ADDENDUM.md",
+      "sha256": "399a0611c8db7c6dd12f95598736f169479ce215cfc996b59c423aab98599951",
+      "bytes": 3662
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t613-20261016T211355Z/review-classification.json",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T613/review-classification.json",
+      "sha256": "0b050ae8865d241841a858d35212907c04f95af0c20851e2130285b5a8838553",
+      "bytes": 6370
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t613-20261016T211355Z/T613-CLASSIFICATION-COVERAGE.json",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T613/T613-CLASSIFICATION-COVERAGE.json",
+      "sha256": "475af591fbb7c8df37909d4c93366936a49d4335ca54bdf45f8644b8d71b4d3b",
+      "bytes": 3468
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t613-20261016T211355Z/MANIFEST.sha256",
+      "copy": "ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z/originals/T613/MANIFEST.sha256",
+      "sha256": "405d97eb096d97f3ec693cd77897487aabf276af53ceb1c283a0be5ff9ed38d9",
+      "bytes": 286
+    }
+  ],
+  "controllers": [
+    {
+      "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t607-t598-mandatory-production-supplement-20261016T210003Z",
+      "actual_codex_pid": 28371,
+      "source": "root dispatch/actual process, not review shell/test/artifact-generator PID",
+      "same_reviewer_uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "execution_rc": 0
+    },
+    {
+      "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t613-same-reviewer-classification-guard-20261016T211355Z",
+      "actual_codex_pid": 36935,
+      "source": "root dispatch/actual process, not review shell/test/artifact-generator PID",
+      "same_reviewer_uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "execution_rc": 0
+    }
+  ],
+  "four_required_findings_received": true,
+  "four_required_findings_verdict": "REJECT",
+  "production_tax_qualification": "NOT_READY",
+  "T613_F001_fact_vs_money_impact": "top-level wrong status confirmed; direct money-gate bypass UNKNOWN",
+  "T613_F002": "audited one-time bootstrap+exact argv/read-only path evidence missing; do not demand every-batch automatic creation",
+  "T613_F003": "Python physical clearing unproven; no leakage evidence; lifecycle limitation/minimal proposal for Tier1 decision, no primitive replacement",
+  "T613_classification_raw_labels": "UNKNOWN/LIMITED retained; these do not remove four production REJECTs",
+  "V2": "ABI accepts2/3; formal route/runtime rejectV2 before send; no claimed general decoder V2 rejection",
+  "no_root_full_suite_rerun": true,
+  "no_new_code_review_pass_or_final_bindings": true,
+  "production_actions": 0
+}

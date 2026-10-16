@@ -1,0 +1,17 @@
+{
+  "task": "T613",
+  "wait_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t607-t598-mandatory-production-supplement-20261016T210003Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t613-20261016T211355Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T613-T598-T607-SAME-REVIEWER-CLASSIFICATION-COVERAGE-20261016T211355Z.md",
+  "spec_sha256": "edbb9fd6f489e89e8f968d35c82551da640b78e1b22b3faa59ff06cf32faf221",
+  "resume_uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+  "facts_sha256": "e744b333b6bf4a8496a90b0da783d406a3cd4ef30706ff1a8a2da46f47da0c49",
+  "ack_search_roots": [
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t607-20261016T210003Z"
+  ],
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 36935,
+  "start_utc": "2026-10-16T21:24:05.774640+00:00"
+}

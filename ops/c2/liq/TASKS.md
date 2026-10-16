@@ -2945,3 +2945,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T618 | 同作者EOF唯一修复派发，仅离线 | gpt-6-luna/high同UUID，supervisor40460非模型 | 20261016T213020Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t618-t611-declared-eof-same-author-20261016T213020Z；declared62/实际45不得假完整，attempt仍记，不派新独审/不采集 |
 
 | T617 | 一次只读完成，shared三件缺失/不准run | root按T1K逐SHA明确批准仅一次SSH | 2026-10-16T21:28:44Z | ops/c2/liq/t617-amd-readonly-scope-carry-once-20261016T212844Z；legacy531942dc/carry6282同，无sharedlock/carry/proof，0RPC/写 |
+
+| T619 | 全链补审与角色分级原件收齐，生产REJECT/NOT_READY | 同nonauthor luna/xhigh28371+36935均已退出，root收件 | 20261016T213316Z | ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z；四ID均REJECT，F002/F003范围交一级，原件全部保留，不动源码/资金pin |

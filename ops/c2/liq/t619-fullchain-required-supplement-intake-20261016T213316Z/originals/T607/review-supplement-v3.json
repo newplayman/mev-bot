@@ -1,0 +1,218 @@
+{
+  "artifacts": {
+    "addendum": "review-supplement-addendum-01-v2.json",
+    "manifest": "MANIFEST-T607-v3.json",
+    "probe_rc": "offline-probe.rc",
+    "probe_script": "offline-probe.py",
+    "probe_stdout": "offline-probe.stdout.raw",
+    "review": "review-supplement-v3.json",
+    "session_identity": "SESSION-IDENTITY.json",
+    "source_checks": "SOURCE-CHECKS.json",
+    "source_excerpts": "source-excerpts.stdout.raw",
+    "supplement": "SUPPLEMENT-FINAL-v2.md"
+  },
+  "candidate": {
+    "candidate_digest": "9057e27d24bc7757341ee465eab2c5f52246bdab3c75560fe8a02acd342f8601",
+    "freeze_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z/AUTHORITATIVE-FREEZE.json",
+    "freeze_sha256": "643d5d0837b72e8036b26a43207fb7db8909c439edca68dfbceb79ee3d0a1874",
+    "manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json",
+    "manifest_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+    "source_files": {
+      "src/arb_candidate.py": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625",
+      "src/arb_runtime_adapter.py": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+      "src/r7_batch.py": "e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc",
+      "src/record_inputs.py": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e",
+      "src/tax_scope.py": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044"
+    }
+  },
+  "combined_disposition": {
+    "code_verdict": "REJECT",
+    "downstream_T1K_final_A": "PENDING_NOT_ISSUED",
+    "production_materials": "NOT_READY",
+    "production_reachability": "REJECT",
+    "rationale": "The first T598 report already rejects the frozen full-chain code. This supplement adds independent interface-level blockers; the actual trace and production tax facts remain absent.",
+    "source143_trace_result": "UNKNOWN_NOT_EXECUTED"
+  },
+  "execution": {
+    "all_source_check_rows_match": true,
+    "all_synthetic_files_retained": true,
+    "candidate_or_pin_modified": false,
+    "delegation_count": 0,
+    "offline_candidate_function_probes": 4,
+    "production_rpc": 0,
+    "production_wallet_lock_or_ledger_write": 0,
+    "pytest_or_full_suite_run": 0,
+    "raw_trace_executed": false,
+    "real_key": 0,
+    "service_lifecycle": 0,
+    "signing_or_issuance": 0,
+    "ssh": 0
+  },
+  "findings": [
+    {
+      "counterexample": {
+        "actual_function": "tax_scope.load_point",
+        "command": "python3 <OUT>/offline-probe.py",
+        "kind": "synthetic",
+        "rc": "0",
+        "rc_file": "offline-probe.rc",
+        "result": "record A proof does not resolve future record B; TAX_SCOPE_POINT_MISSING_OR_AMBIGUOUS",
+        "stdout_file": "offline-probe.stdout.raw",
+        "stdout_line": 1,
+        "stdout_sha256": "d0bbb5139d504c7ed3bfe31e28296685aef4be7895299698f89717e2eaa87889"
+      },
+      "evidence": [
+        "candidate-final-r3/src/tax_scope.py:55-71 creates context from source_record_sha256, producer_constructed_mono_ns, observed block/hash and exact calldata",
+        "candidate-final-r3/src/tax_scope.py:112-128 searches by exact future source_record_sha256 and requires EXACT_CANDIDATE_POINT",
+        "candidate-final-r3/src/record_inputs.py:166-183 derives that context from the live producer record",
+        "candidate-final-r3/src/arb_runtime_adapter.py:1811-1839 compares every loaded input plus tax_scope.closure against the already-reviewed final ART host_files",
+        "candidate-final-r3/src/tax_scope.py:344-362 recursively adds scope, raw RPC pairs, reviews and source files to that closure"
+      ],
+      "id": "F-PRODUCTION-REACHABILITY",
+      "minimum_proposal": "Proposal only: freeze an independently reviewed policy, implementation/code hash, parsing/verifier, and a finite amount/direction/state domain demonstrated by real evidence. At runtime machine-match the candidate against that domain. Append per-attempt source hash, monotonic stamp, nonce and estimate evidence with their own hashes; do not pre-pin future recordSHA/mono in ART. If evidence proves only one historical point or the required evidence cannot be obtained inside 300ms, keep production reachability NOT_READY.",
+      "reasoning": "The current exact point has to be known before its raw files and hashes can be included in the sole final ART host_files closure. The future record hash and original monotonic stamp are created only when the producer record exists. Adding its proof afterwards changes the reviewed closure; pre-filling that future hash is impossible. The 300ms budget still includes derivation and tax preparation.",
+      "scope": "current exact-candidate-point production tax-scope consumer",
+      "verdict": "REJECT"
+    },
+    {
+      "counterexample": {
+        "actual_function": "tax_scope.pointer",
+        "kind": "synthetic minimal documented-result shape, not captured Geth output",
+        "rc": "0",
+        "rc_file": "offline-probe.rc",
+        "result": "/result/0/evidence_kind -> TAX_SCOPE_RAW_FACT_POINTER_MISSING",
+        "stdout_file": "offline-probe.stdout.raw",
+        "stdout_line": 2,
+        "stdout_sha256": "d0bbb5139d504c7ed3bfe31e28296685aef4be7895299698f89717e2eaa87889"
+      },
+      "evidence": [
+        "candidate-final-r3/src/tax_scope.py:165 hardcodes exchange(..., 'eth_simulateV1')",
+        "candidate-final-r3/src/tax_scope.py:180-185 requires eleven raw_bindings and dereferences each field from the RPC response, including evidence_kind, production_eligible and expires_at_epoch",
+        "GETH-OFFICIAL-SEMANTICS.md says native output is generated-block/call data, not reviewer qualification metadata"
+      ],
+      "id": "F-REAL-RPC-METADATA",
+      "minimum_proposal": "Proposal only: bind pointers only to fields actually present in the returned wire object; derive evidence_kind, eligibility and expiry in a separate reviewed adapter/policy with provenance. For balance attribution, wait for the actual trace result and derive each field from observed calls/balances; otherwise mark it UNKNOWN/NOT_READY.",
+      "reasoning": "Geth wire facts and local review decisions are conflated. Qualification labels and expiry are produced by policy/review; the native simulation response does not provide those as reviewed fields. The per-leg transfers, loan attribution and exact amounts also require an observable trace or derivation, not self-authored response pointers. No real response was captured in this task, so the exact live schema remains unobserved.",
+      "verdict": "REJECT"
+    },
+    {
+      "counterexample": {
+        "actual_function": "tax_scope.verify_execution",
+        "kind": "synthetic",
+        "rc": "0",
+        "rc_file": "offline-probe.rc",
+        "result": "request anchor 0x5608302, generated block 0x5608303, expected facts N=90211074 -> TAX_SCOPE_RAW_FACT_METADATA_MISMATCH:execution_state_block",
+        "stdout_file": "offline-probe.stdout.raw",
+        "stdout_line": 3,
+        "stdout_sha256": "d0bbb5139d504c7ed3bfe31e28296685aef4be7895299698f89717e2eaa87889"
+      },
+      "evidence": [
+        "candidate-final-r3/src/tax_scope.py:145-151 binds execution_state_block/hash/timestamp to expected block N",
+        "candidate-final-r3/src/tax_scope.py:168-174 accepts request anchor == hex(N) and forbids state/block overrides",
+        "GETH-OFFICIAL-SEMANTICS.md: eth_simulateV1 second argument N is the parent; the generated simulation block is built on N"
+      ],
+      "id": "F-STATE-ANCHOR",
+      "minimum_proposal": "Proposal only: bind the parent separately from the generated block number/hash/timestamp returned by the simulation and make tax facts refer to the generated execution context. If the policy requires state exactly N, use a method whose semantics actually execute at N; do not relabel the simulateV1 parent result or use overrides.",
+      "reasoning": "The request tag is a parent selector, not the executed state number. With no overrides, the produced execution context cannot be labeled as N merely because N was the request parameter. The real trace response is absent, so its actual returned block/hash/timestamp remain UNKNOWN.",
+      "verdict": "REJECT"
+    },
+    {
+      "counterexample": {
+        "actual_functions": [
+          "r7_batch.iter_complete_jsonl",
+          "r7_batch.validate_t551_freshness"
+        ],
+        "kind": "synthetic",
+        "rc": "0",
+        "rc_file": "offline-probe.rc",
+        "result": "first eligible row age 300000001 ns is rejected; second row would pass at 1 ns if reached",
+        "stdout_file": "offline-probe.stdout.raw",
+        "stdout_line": 4,
+        "stdout_sha256": "d0bbb5139d504c7ed3bfe31e28296685aef4be7895299698f89717e2eaa87889"
+      },
+      "evidence": [
+        "candidate-final-r3/src/r7_batch.py:325-360 opens the JSONL and initializes offset=0 before yielding existing rows",
+        "candidate-final-r3/src/r7_batch.py:443-456 uses follow=True in live mode and validates each eligible row's freshness before deriving intent",
+        "candidate-final-r3/src/r7_batch.py:291-321 rejects age > runtime.MAX_PRE_SIGN_AGE_NS (300000000 ns)",
+        "candidate-final-r3/src/r7_batch.py:486-492 catches the rejection and returns RC 2"
+      ],
+      "id": "F-JOURNAL-START",
+      "minimum_proposal": "Proposal only: create a unique O_EXCL journal per run, start the consumer on that empty journal before the producer emits, and bind the run header to boot_id, clock_basis and first offset. Preserve producer mono values. An audited explicit start offset is an alternative only if tied to inode, line boundary, prefix hash and the current run; never silently skip an invalid row.",
+      "reasoning": "follow=True waits at EOF but does not seek to EOF when the consumer starts. The first eligible stale prefix row terminates main through its outer catch, so later current-run rows are never processed. This is fail-closed safety behavior and a production-loop availability defect.",
+      "verdict": "REJECT"
+    }
+  ],
+  "inputs": {
+    "geth_semantics_sha256": "a96bb3c690dfe7b0a8d1ffe87c76c1f4d156379b425a04aa4547a80a9dd3108d",
+    "t601_supplement_sha256": "24c1ffcdd2aca995fa019208f3085d16599912052c2afb0490d6fc868849e721",
+    "t606_venue_facts_sha256": "3d9b73c91d52c8f39a193179efae7cd5c9d8c518f1b1d62d81bacc83e76df179"
+  },
+  "previous_t598": {
+    "changed_by_this_supplement": false,
+    "final_suite_console_sha256": "5a48f9ca9853a73a1872a3ffb06dbe238731b95fb7bf4461099940fa7800a574",
+    "final_suite_rc": "0",
+    "final_suite_rc_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "note": "No full-chain ACCEPT existed to supersede; prior component-level ACCEPTs remain component-only.",
+    "prior_production_materials": "NOT_READY",
+    "prior_verdict": "REJECT",
+    "report_sha256": "15420f9051ece63a6215e910f00df271731319d3cf4e7172d632529d67d97fd0",
+    "review_sha256": "be1cbe901b0e6533deccca7f35701c4b63a2eb35c9b7f2a6ad1d09795cfe981a"
+  },
+  "reviewer": {
+    "audit_shell_pid": 32662,
+    "audit_shell_pid_source": "SESSION-IDENTITY.stdout.raw; identity-only shell, not a test process",
+    "author_resume": "not performed",
+    "codex_runtime_pid": "not exposed by the execution tool; no test PID substituted",
+    "dispatch": "none; user prohibited further delegation",
+    "excluded_author_uuid": "01a1461a-1d22-7ca1-ad45-218870ea4215",
+    "model": "gpt-6-luna xhigh",
+    "model_source": "user-specified; not independently attested by the execution tool",
+    "schema": "t607-session-identity/v1",
+    "session_uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+    "session_uuid_source": "user-specified active non-author session UUID",
+    "t2_name": "cliq"
+  },
+  "schema": "t607-fullchain-audit-supplement/v1",
+  "task": "incremental T1K non-author review; four required IDs, venue-layer semantics, trace readiness",
+  "trace": {
+    "actual_result": "UNKNOWN",
+    "fields_still_unknown": [
+      "actual generated block number/hash/timestamp and call result for the prepared source143 transaction",
+      "whether returned trace exposes each per-leg sender and recipient before/after balance values and their ordering",
+      "whether the trace supports exact token/pool/leg identity, direction, amount, tax, loan/repaid and profit attribution",
+      "whether any missing transfer side can be derived from the trace rather than nominal logs"
+    ],
+    "minimum_proposal": "Wait for the exact prepared trace response, bind its hash, then review generated block identity, complete call tree/status, and the T420 balance-read sites for each leg. Decide scope fields only from returned facts. If any side/read/identity is absent, keep that field and production tax qualification UNKNOWN/NOT_READY; do not use synthetic 143 PASS as production evidence.",
+    "observation_hint": "T601 supplement cites T420 ArbExecutorV3.sol hash prefix 1244a476: _runLeg lines 202/269 read tokenOut balances before/after; _handleV3Callback line 285 reads payment balance before. This is a source observability lead, not proof that the absent trace returns complete per-leg two-sided attribution.",
+    "preparation_reference": "T600 source143 exact trace diagnostic request; ART sha256 2294138838e5da0aa92d0b212b116c8746ce7439; candidate calldata sha256 670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9; N=90211074; no overrides",
+    "state": "NOT_EXECUTED"
+  },
+  "venue_layers": {
+    "abi_parser": {
+      "contract_conformance": "UNKNOWN_PENDING_T1K_INTERPRETATION",
+      "if_original_requires_this_function_itself_to_reject_v2": "REJECT",
+      "observed_behavior": "ACCEPTS_V2_AND_V3_AS_GENERAL_ABI_PARSE",
+      "source": "candidate-final-r3/src/arb_candidate.py:248-259",
+      "t1k_fact": "T606 FACTS.md reports actual bytes with venue=2 and empty poolKey decoded"
+    },
+    "combined_formal_send_path": {
+      "basis": "T606 reports route/runtime rejection and no formal reachable send bypass",
+      "boundary": "does not claim independent ABI decoder rejects V2; does not grant production readiness",
+      "verdict": "ACCEPT_FOR_V2_BEFORE_SEND_POLICY"
+    },
+    "formal_source_route": {
+      "observed_behavior": "REJECTS_V2_BEFORE_INTENT_DERIVATION",
+      "source": "candidate-final-r3/src/r7_batch.py:73-96 and :117-130"
+    },
+    "original_authorization": {
+      "line": 1,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t560-batch-auth-r7-paste-final-20261016T181008Z/USER-AUTH-FINAL.txt",
+      "sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e",
+      "wording": "\u542bV2\u5019\u9009\u4fdd\u6301\u73b0\u89e3\u7801\u5668fail-closed\uff0c\u5728\u53d1\u9001\u524d\u62d2\u7edd\u5e76\u7559\u539f\u56e0"
+    },
+    "sender_runtime": {
+      "observed_behavior": "REJECTS_V2",
+      "source": "candidate-final-r3/src/arb_runtime_adapter.py:1367-1379"
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "checked": 15,
+  "items": [
+    {
+      "actual_sha256": "643d5d0837b72e8036b26a43207fb7db8909c439edca68dfbceb79ee3d0a1874",
+      "bytes": 2406,
+      "exists": true,
+      "expected_sha256": "643d5d0837b72e8036b26a43207fb7db8909c439edca68dfbceb79ee3d0a1874",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z/AUTHORITATIVE-FREEZE.json"
+    },
+    {
+      "actual_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+      "bytes": 1597913,
+      "exists": true,
+      "expected_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json"
+    },
+    {
+      "actual_sha256": "24c1ffcdd2aca995fa019208f3085d16599912052c2afb0490d6fc868849e721",
+      "bytes": 3648,
+      "exists": true,
+      "expected_sha256": "24c1ffcdd2aca995fa019208f3085d16599912052c2afb0490d6fc868849e721",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t601-t1k-production-reachability-audit-supplement-20261016T205200Z/AUDIT-SUPPLEMENT.md"
+    },
+    {
+      "actual_sha256": "a96bb3c690dfe7b0a8d1ffe87c76c1f4d156379b425a04aa4547a80a9dd3108d",
+      "bytes": 758,
+      "exists": true,
+      "expected_sha256": "a96bb3c690dfe7b0a8d1ffe87c76c1f4d156379b425a04aa4547a80a9dd3108d",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t601-t1k-production-reachability-audit-supplement-20261016T205200Z/GETH-OFFICIAL-SEMANTICS.md"
+    },
+    {
+      "actual_sha256": "3d9b73c91d52c8f39a193179efae7cd5c9d8c518f1b1d62d81bacc83e76df179",
+      "bytes": 1240,
+      "exists": true,
+      "expected_sha256": "3d9b73c91d52c8f39a193179efae7cd5c9d8c518f1b1d62d81bacc83e76df179",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t606-t1k-venue-layer-audit-facts-20261016T205700Z/FACTS.md"
+    },
+    {
+      "actual_sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044",
+      "bytes": 22404,
+      "exists": true,
+      "expected_sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/tax_scope.py"
+    },
+    {
+      "actual_sha256": "e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc",
+      "bytes": 27217,
+      "exists": true,
+      "expected_sha256": "e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/r7_batch.py"
+    },
+    {
+      "actual_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+      "bytes": 127310,
+      "exists": true,
+      "expected_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/arb_runtime_adapter.py"
+    },
+    {
+      "actual_sha256": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625",
+      "bytes": 55381,
+      "exists": true,
+      "expected_sha256": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/arb_candidate.py"
+    },
+    {
+      "actual_sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e",
+      "bytes": 13136,
+      "exists": true,
+      "expected_sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/record_inputs.py"
+    },
+    {
+      "actual_sha256": "15420f9051ece63a6215e910f00df271731319d3cf4e7172d632529d67d97fd0",
+      "bytes": 10768,
+      "exists": true,
+      "expected_sha256": "15420f9051ece63a6215e910f00df271731319d3cf4e7172d632529d67d97fd0",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z/REPORT.md"
+    },
+    {
+      "actual_sha256": "be1cbe901b0e6533deccca7f35701c4b63a2eb35c9b7f2a6ad1d09795cfe981a",
+      "bytes": 5481,
+      "exists": true,
+      "expected_sha256": "be1cbe901b0e6533deccca7f35701c4b63a2eb35c9b7f2a6ad1d09795cfe981a",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z/review.json"
+    },
+    {
+      "actual_sha256": "5a48f9ca9853a73a1872a3ffb06dbe238731b95fb7bf4461099940fa7800a574",
+      "bytes": 376,
+      "exists": true,
+      "expected_sha256": "5a48f9ca9853a73a1872a3ffb06dbe238731b95fb7bf4461099940fa7800a574",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z/rerun-02/full-suite.console.raw"
+    },
+    {
+      "actual_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2,
+      "exists": true,
+      "expected_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "matches": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z/rerun-02/full-suite.rc"
+    },
+    {
+      "checked": 14,
+      "matches": 14
+    }
+  ],
+  "matches": 14,
+  "schema": "t607-source-checks/v1"
+}
