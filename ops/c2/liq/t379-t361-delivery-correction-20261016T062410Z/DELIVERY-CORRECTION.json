@@ -1,0 +1,12 @@
+{
+  "utc": "2026-10-16T06:24:10.927546+00:00",
+  "source": "t2-peek liq 55",
+  "returncode": 0,
+  "pane_sha256": "b9ff97391fff0ae693bca354cc01bf6617aca3dbfc3fb7b0c152d1631c900da1",
+  "prior_delivery": "queue receipt only; not confirmed recipient pane delivery",
+  "tier1_direct_delivery": "user message/inbox 2026-10-16T06:23Z: t2-send --tmux",
+  "observed_pane": "T361 fact message visible; recipient acknowledged narrow negative estimate validation and offline full-suite work; reading early_smoke.py/test_early_smoke.py; new candidate not yet delivered",
+  "duplicate_send": false,
+  "future_time_sensitive_route": "t2-send --tmux, followed by t2-peek pane confirmation; queue receipt must never be labelled recipient delivery or started",
+  "review_next": "new candidate+manifest after receipt: new independent gpt-6-luna xhigh; full suite; no execution instructions to t2"
+}

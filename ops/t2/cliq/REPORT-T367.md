@@ -7,3 +7,5 @@
 T238式原件结构已打包ops/c2/liq/reviews/C2-T281-GAS-T361-REJECT-20261016T0520Z/：dispatch/raw-spec/executor-output/raw-review/review/GAS/原测试命令输出+PACKAGE-SHA，保留真实REJECT，不伪装qualification角色ACCEPT。
 根证据ops/c2/liq/t367-t361-result-forward-20261016T0520Z/ROOT-SHA-AND-COUNTEREXAMPLE.json。gas/asset/deploy/cross不定稿，18键/level1/readonly/stat未进行，0新链RPC/0真实key/0签发。
 待t2新唯一候选与SHA交付再派非作者luna xhigh增量diff审+重跑全套，属新候选首轮、不计档。其余本线任务照常。
+
+2026-10-16T06:24:10.927546+00:00 T379纠正：原Delivered via codex queue仅入队，未实证当时投递到pane，不能据此声称已送达；一级06:23Z --tmux直送后，本线t2-peek实见对方开工。以后时效消息--tmux+pane双核，详REPORT-T379。

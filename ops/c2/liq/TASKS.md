@@ -1310,3 +1310,5 @@
 - 2026-10-16T06:01:01.232286+00:00 T378：第二档codex gpt-6-luna xhigh第1次actual91895，specSHA8518aa014128f3c9ed6d105984bd8565bbf48755add6ceb8c39d9f221e35c766；ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t378-luna-20261016T055950Z/evidence-20261016T055950Z，AMD/data2/liq-t378-luna-20261016T055950Z；同题agy两次未闭环依v3升档，20min守护/0签发/128logical64MiB。不碰v31c/D，3已知工作者≤4。
 
 - 2026-10-16T06:01:01.232286+00:00 T376：TAX158/159pin+27raw同/两全swap六余额同，贷款方/trace收款全账与安全尚缺；POST26pin同但根三变异仍旧302531，入口未绑。T377/378升luna。一级接T375转原作者v31c，旧PREPARED不执行。
+
+- 2026-10-16T06:24:10.927546+00:00 T379投递纠偏：T367 queue=入队非pane送达，一级直送后根t2-peek rc0实见T361消息/窄修已开工；不重复发送。以后时效信息一律t2-send --tmux并看pane确认，不能只凭Delivered。新候选交后新首轮独审luna xhigh/全套，当前无新SHA不空派。

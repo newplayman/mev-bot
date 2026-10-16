@@ -1,0 +1,56 @@
+› 【一级转审查结果，非执行指令】T281闸1非作者独审T361… 
+• Context compacted · 22s                              
+                                                       
+• Explored                                             
+  └ Search T273|T361 in INBOX.md                       
+    Read INBOX.md                                      
+    + Show details                                     
+                                                       
+• 我按 INBOX 的 T273/T361 裁决处理：仅在候选           
+  GasPlan.evaluate 的 NodeInterface 校验块拒绝负的     
+  l1_base_fee_estimate，补对应正 L1 负值反例并重跑全套 
+  离线回归。不会执行预飞、RPC 或发送；完成后交新候选与 
+  清单 SHA，保留待非作者复审状态。                     
+                                                       
+• Ran git status --short -- ops/c2/liq/rh-smoke-t281-z…
+  └ /Volumes/My Passport/Local-Migrations/mev-bot-work…
+    /Volumes/My Passport/Local-Migrations/mev-bot-work…
+    /Volumes/My Passport/Local-Migrations/mev-bot-work…
+    + 239 lines (⌃t to expand)                         
+                                                       
+• Explored · 1 failed                                  
+  └ Read early_smoke.py                                
+    Search T281Zero|positive|l1_base_fee_estimate|     
+           freeze_manifest in test_early_smoke.py      
+    + Show details                                     
+                                                       
+• Ran cp -a ops/c2/liq/rh-smoke-t281-zero-l1-20261016T…
+  └ 428:    def test_positive_l1_keeps_basefee_equalit…
+    + 1 line (⌃t to expand)                            
+                                                       
+• Edited 2 files (+3 -0)                               
+  └ ops/c2/liq/rh-smoke-t361-negative-ni-              
+20261016T060000Z/early_smoke.py (+1 -0)                
+    321 +  if any(ni[k]<0 for k in ('l1_gas_units','bas
+         e_fee','l1_base_fee_estimate')):raise SmokeBlo
+         cked('NODE_INTERFACE_VALUE_UNKNOWN')          
+                                                       
+  └ ops/c2/liq/rh-smoke-t361-negative-ni-              
+20261016T060000Z/tests/test_early_smoke.py (+2 -0)     
+    433 +        with self.assertRaisesRegex(es.SmokeBl
+         ocked,'NODE_INTERFACE_VALUE_UNKNOWN'):        
+    434 +            self.evaluate(ni={**positive,'l1_b
+    + Show details                                     
+                                                       
+• Ran python3 freeze_manifest.py > T361-freeze.stdout …
+  └ {"entries": 85, "manifest": "SOURCE-MANIFEST-T045-…
+    + 1 line (⌃t to expand)                            
+                                                       
+• Working (1m 38s • esc to interrupt) · 3 background t…
+  └ Tip: Press ⌃t to open the full transcript.         
+                                                      
+                                                      
+› Ask Codex to do anything                         
+
+  GPT-6-Luna medium · /Volumes/My Passport/Local-Migra…
+  ? for shortcuts            ⚠ 3 warnings · f2 to view
