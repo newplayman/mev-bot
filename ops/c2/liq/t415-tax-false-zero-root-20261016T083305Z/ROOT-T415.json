@@ -1,0 +1,122 @@
+{
+  "task": "T415",
+  "utc": "2026-10-16T08:33:05.696035+00:00",
+  "verdict": "REJECT_FALSE_ZERO_TAX_EVIDENCE",
+  "sha_checks": [
+    {
+      "path": "TAX-PROOF.json",
+      "match": true,
+      "actual": "fe28cabe3caab19c878608c65862eaea5e3ea9edfae9a4255414930d19ff579b"
+    },
+    {
+      "path": "TOKEN-TAX.csv",
+      "match": true,
+      "actual": "ec1e8ba99538a00688546dbd1d9d932d7cde615593acedf414a15b20db5bc67a"
+    },
+    {
+      "path": "MISSING.json",
+      "match": true,
+      "actual": "2ad542bc02399a3038452a5c0c029be062776f93f471ef88d8ce9adc740f5b24"
+    },
+    {
+      "path": "SUMMARY.json",
+      "match": true,
+      "actual": "785b9ec9f0c5c4bb176f467333264c642ec1cef9378893c565e4397e0ed332df"
+    },
+    {
+      "path": "token_inventory.json",
+      "match": true,
+      "actual": "cc6353323faabc5cdfaf769b2fbcca8c9e2922f57401df8023609868bce26d6b"
+    },
+    {
+      "path": "README.md",
+      "match": true,
+      "actual": "33f956f6916d43b36b607f0eacc697c9e6214c892e942a5257d097aba69bd1c5"
+    },
+    {
+      "path": "REPORT-T408.md",
+      "match": true,
+      "actual": "da126efcad8af15086108a78f6a21dcb7103658718915107236340bd997ce6a5"
+    },
+    {
+      "path": "src/safe_collector_t408.py",
+      "match": true,
+      "actual": "64b4a5f2066a3b492e060c047431996f194208c90b1f43e9beeaec25da2836ff"
+    },
+    {
+      "path": "src/tax_evaluator.py",
+      "match": true,
+      "actual": "6bcca1998a7e055a4fa438b8e0f33101b9c6c95283b48278e31f4cee67618db4"
+    },
+    {
+      "path": "src/closure_contracts.py",
+      "match": true,
+      "actual": "6d0202bc7bd657f003b5525e981bd1f9d278f41fc011fdcc07829e599b881403"
+    },
+    {
+      "path": "src/inventory_builder.py",
+      "match": true,
+      "actual": "928856db8fdb55a9f9f5cf1cffaef9654ddd592766e8475e1226068fb1f3f01d"
+    },
+    {
+      "path": "tests/test_safety_contracts.py",
+      "match": true,
+      "actual": "86c306cdc57f13f3f41fa5cba0bd15e4b2c839806d117d13906821dd0c709827"
+    },
+    {
+      "path": "worker.pid",
+      "match": true,
+      "actual": "d9d9f10a2a8a954ea4a4ab32fabb6215b4e6331463c25d829fc00784cd1ca855"
+    },
+    {
+      "path": "worker.stdout",
+      "match": true,
+      "actual": "c03d1d74ad8c68947d8e33d95c20baf1193d1b31a251facd7382f42f4578ce45"
+    },
+    {
+      "path": "worker.stderr",
+      "match": true,
+      "actual": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "source_same_variable_as_amount_and_received": [
+    {
+      "line": 280,
+      "call": "sample_transfer_rate(test_amt, test_amt)"
+    }
+  ],
+  "unsafe_summary_overwrite_sites": [
+    {
+      "line": 351,
+      "source": "open(os.path.join(output_dir, \"TAX-PROOF.json\"), \"w\", encoding=\"utf-8\")"
+    },
+    {
+      "line": 356,
+      "source": "open(csv_path, \"w\", newline=\"\", encoding=\"utf-8\")"
+    },
+    {
+      "line": 390,
+      "source": "open(os.path.join(output_dir, \"MISSING.json\"), \"w\", encoding=\"utf-8\")"
+    },
+    {
+      "line": 406,
+      "source": "open(os.path.join(output_dir, \"SUMMARY.json\"), \"w\", encoding=\"utf-8\")"
+    }
+  ],
+  "original_claims": {
+    "total_tokens_universe": 138,
+    "tokens_evaluated": 138,
+    "zero_tax_observed": 136,
+    "tax_observed": 1,
+    "unknown": 1,
+    "production_eligible_all_false": true
+  },
+  "corrected_accepted_zero_token_count": 0,
+  "zero_token_claims_without_measured_post_balance": 136,
+  "historical_tax_evidence": "T406 independently accepted 3 historical traces; not new T408 anchor measurement",
+  "production_eligible_true_count": 0,
+  "root_finding": "eth_call transfer bool true does not prove received amount; no post-transfer balances in same state simulation; out_bps=0 also invented though only POOL_TO_EXEC tested",
+  "additional_schema_finding": "code_hash actually SHA256 but prefixed0x; label explicit code_sha256 versus EVM keccak; per-evidence anchor mandatory",
+  "scope": "inventory pending independent pool-token set recomputation; preserve 825 raw requests/responses separately from rejected numbers",
+  "integrate_v31d": false
+}

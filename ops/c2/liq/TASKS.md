@@ -1370,3 +1370,5 @@
 - 2026-10-16T08:29:58.523162+00:00 T411：档2codex gpt-6-luna effort xhigh次1，actual37044，specdb5bd2e6，同题agy2 high两次未达标(T399误报逐腿输出，T409只有计划/ROOT0件)，升第二档luna xhigh第1次。只用已取3原raw，0新RPC，父级回滚/中间余额/末腿UNKNOWN纠偏，报告允许PARTIAL不造数据。
 
 - 2026-10-16T08:29:58.523162+00:00 T413：档2codex gpt-6-luna effort xhigh次1，actual45457，specf0234496，18键资格材料独审，非作者新luna会话；新包gas-plan6654003f/EXPECTED7cc8d750，源码85条SHA冻结。0网络/0key/0锁；真实独审通过后由C2提交ART，交一级18键level1，再readonly/stat/终审。
+
+- 2026-10-16T08:33:05.696035+00:00 T415：T408档1次1数据判据FAIL，源码:280把实收设test_amt导致136假零税，不认0/136；旧15pin同/825raw留存。LIQ-T408-RESULT-OVERWRITE-20261016：结果JSON/CSV重复w覆盖，源码四处已取证，R2改append-only，不删原件。未接生产/eligible全false。

@@ -1,0 +1,21 @@
+{
+  "task": "T408",
+  "created_utc": "2026-10-16T08:24:41.917940+00:00",
+  "logical_calls": 825,
+  "total_bytes": 1072200,
+  "tokens_total": 138,
+  "zero_tax_observed": 136,
+  "tax_observed": 1,
+  "unknown": 1,
+  "production_eligible_true_count": 0,
+  "health": {
+    "healthy": true,
+    "reason": null,
+    "chain_id": "0x1237",
+    "syncing": false,
+    "head_number": 89932677,
+    "head_hash": "0xa6439b128e17570874f6394cc71cbc9331719ed49b39162c4966a63ae12eff4f",
+    "head_timestamp": 1792138912,
+    "head_age_seconds": 1.043092966079712
+  }
+}
