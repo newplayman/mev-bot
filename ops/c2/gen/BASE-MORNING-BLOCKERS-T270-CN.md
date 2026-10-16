@@ -55,3 +55,5 @@ T285：T284已修T272原件SHA与包外读取，root两包7imports/30历史/20�
 T287：T286最终portable组件已根验收，checker2d926809…/两stage20源287原证/7imports/30历史registry通过、两pins篡改拒/实际hook13项通过。只收敛本地组件缺口。T288补代理epoch-round证据矩阵/请求草案，T289审t2bc548+整合SHA及不可执行manifest草案；当前源与新机fullpath不自动PASS，生产仍停旧态。
 
 T290（01:56Z实核）：新机HB age42041.5s/cursor52642151/gaps9；U26D599177活/cursor写入新但HB age7590.9s、cursor52658007距自报head1421。均不满足30s/3块；真实链头UNKNOWN_NO_RPC。实时源仍BLOCKED，不能将历史data_fresh=true/包验证PASS当LIVE资格；不重启不换源。
+
+T292：T289部分保留23局部测试/23源清单；首轮书面角色/未来时间戳与“schema值不同”概括已拒。T293末轮非作者补真实gen→S0→sender合同trace及实际audit driver，当前不可按别名映射直接写钱码或部署，正式发布/实时输入/全路径仍闭。T288只计划未落五产物，T291同任务第二质量轮已派，缺证仍UNKNOWN。

@@ -461,3 +461,7 @@
 - T288 [REJECT-PLAN-ONLY-NO-ARTIFACTS] / T291 [PREPARED-TIER1-QUALITY2] 2026-10-16T02:00:06.549226+00:00 82828实265s，5交付全缺/无3raw，不采规划数字；同任务档1/model=gemini-3.8-flash/effort=high/第2次，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t291-epoch-round-r2-xo09gz73，随后实际PID另记。T289四指定测试exit0/最终书面未交仍在跑。
 
 - T291 [IN-PROGRESS-TIER1-QUALITY2] 2026-10-16T02:00:44.590785+00:00 实际87516/retained90117/1200s双wake，model=gemini-3.8-flash effort=high；OUT scheme-a-t291-epoch-round-r2-xo09gz73。初次root路径误填exit2未派进程，已纠，不算质量次。
+
+- T289 [PARTIAL-23-TESTS-SOURCE-ACCEPT-REJECT-REPORT] / T292 [ESCALATE] 2026-10-16T02:03:38.750914+00:00 82853实404s；根23源SHA/4exit保留，角色/未来时戳/泛化schema判词不采。T293同B档1/model=gemini-3.8-flash/effort=high/第2且最后次，只真实合同trace+可复跑driver/修书面，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t293-t2-final-review-r2-p9689rix，实际PID另记。
+
+- T293 [IN-PROGRESS-FINAL-B-REVIEW] 2026-10-16T02:04:14.195857+00:00 实89986/retained19864/1200s双wake，model=gemini-3.8-flash effort=high/同任务第2且最后质量轮；不改业务/0RPC；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t293-t2-final-review-r2-p9689rix。T291另原任务仍在跑，不空等。
