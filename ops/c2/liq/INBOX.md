@@ -1259,3 +1259,9 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
   4. 当日 proof：查清现有 10/16 proof 是否仍能用于 6 行账本（是否绑定账本 SHA/行数）。能用就布到包里；不能用就按既有审定程序重建，并单列给一级。注意 10/17 00:00Z 到期。
   5. 产出新的唯一 readonly 输出目录与精确 argv（readonly/live 只许 mode/out/ledger/lock 四项不同）。
 - 交一级：上述清单 SHA + argv。一级审过后 t2 再跑 readonly（本条不限次数，但每次新输出目录、不覆盖）。
+
+## 2026-10-16T11:11Z T1J 审 T464 readonly 新命令：**APPROVED（附条件）**
+
+- 实盘机只读抽核（11:11Z）全同：package 93/93（af881）；native 25c5a577 / early_smoke 19a1deff；五输入 gas 6654003f / asset acf81687 / deploy 4845e132 / cross afa452f2 / **qual 40c6a609（新，非 63f90a7e）**；authorization 5358cf6c（= ledger seq3 reserve 的 envelope_sha256）；readonly 账本副本 = 生产账本 = 81020cf0；readonly-out-001 未建；EXACT-COMMANDS readonly/live 只差 mode/out/ledger/lock 四项。
+- 当日 proof：nonce=319 时 evaluate 不应用 daily_proof（c2 已说明），只要 nonce 不变即可；nonce 一旦变化即停、另核，不得用该 proof 桥接。
+- **条件**：(1) 运行前一刻再核 readonly-ledger.jsonl 与生产账本 SHA 相同（81020cf0），不同即停；(2) 只用新输出目录 readonly-out-001，不覆盖；(3) readonly 之后 key 只 stat；(4) 回报 readonly-result.json 全文 SHA、rc、rpc_count、key_read/sign/send/signer_factory_called=false，以及签前快照（nonce/余额/basefee/head age），交一级逐 SHA 终审；(5) 终审 ACCEPT 前 0 签发；10/17 00:00Z 到期。
