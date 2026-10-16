@@ -1,0 +1,9 @@
+{
+  "uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+  "actual_pid": 6311,
+  "message": "T1K新增V2层次事实必核：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t606-t1k-venue-layer-audit-facts-20261016T205700Z/FACTS.md SHA3d9b73c91d52c8f39a193179efae7cd5c9d8c518f1b1d62d81bacc83e76df179。通用ac decoder接受venue2空key，r7_source_route+runtime1372拒；不能写独立ABI decoder拒V2，逐层核原文/正式组合闸，不重做C3/不改代码。与T601四ID一起必须纳最终审；若queue首稿未消费，后续同session补审保留原件。",
+  "rc": 0,
+  "stdout": "Queued message 01a14680-727b-78d1-b7be-431b57a6c3a3 for thread 01a1466e-f8e0-7452-bbc0-5328cbbea13a.\n",
+  "stderr": "",
+  "consumption_not_verified": true
+}

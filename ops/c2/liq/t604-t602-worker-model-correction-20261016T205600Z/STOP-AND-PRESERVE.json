@@ -1,0 +1,12 @@
+{
+  "before_ps": "",
+  "pid": 15384,
+  "utc": "2026-10-16T20:54:22.912532+00:00",
+  "scope": "only own T602 worker; no production processes",
+  "signal": "NOT_NEEDED_ALREADY_EXITED",
+  "after_ps": "",
+  "exited": true,
+  "root_exists": false,
+  "draft_files": [],
+  "log_bytes": 0
+}

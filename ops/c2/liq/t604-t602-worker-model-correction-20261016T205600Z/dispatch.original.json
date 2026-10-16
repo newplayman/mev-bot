@@ -1,0 +1,15 @@
+{
+  "task": "T602",
+  "actual_pid": 15384,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "tier": "agy2 high attempt1",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T602-T600-PREPARE-ONLY-COLLECTOR-AND-ARGV-HIGH-20261016T205121Z.md",
+  "spec_sha256": "bb356d2c78d7d0b754f9f2b897955549d580a9e8ddf802b559403a99683aa67a",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t602-t600-bounded-collector-20261016T205121Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t602-t600-bounded-collector-20261016T205121Z/evidence-t602-20261016T205121Z",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t602-t600-bounded-collector-prep-20261016T205121Z/worker.log",
+  "start_utc": "2026-10-16T20:51:21.545008+00:00",
+  "network_permission": "NONE_PREPARE_ONLY",
+  "production_actions": 0
+}

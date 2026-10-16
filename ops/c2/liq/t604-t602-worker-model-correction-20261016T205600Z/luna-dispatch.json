@@ -1,0 +1,17 @@
+{
+  "task": "T605",
+  "business_task": "T600 bounded collector prepare only after T602 model correction",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T605-T600-EXACT-COLLECTOR-PREP-LUNA-HIGH-20261016T205503Z.md",
+  "spec_sha256": "d62ff109d762b9e9913d0bcea8a6ee6f164c58ff152450a5a2803515ac61286a",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t605-t600-collector-luna-high-20261016T205503Z",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t605-t600-collector-luna-high-20261016T205503Z/luna-high.log",
+  "previous_worker_exited": 15384,
+  "previous_delivery_files": 0,
+  "rpc_authorized": false,
+  "actual_pid": 17921,
+  "start_utc": "2026-10-16T20:55:03.786159+00:00"
+}

@@ -2917,3 +2917,5 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T600 | 精确诊断请求就绪，待一级批准执行 | 二级准备JSON与本地验参，不另派模型/不联网 | 2026-10-16T20:40Z | ops/c2/liq/t600-source143-exact-trace-diagnostic-request-20261016T204000Z；source143原final minProfit不改；27计划/最多32/5rps/6282carry/25k总；0新RPC/0生产操作 |
 
 | T602 | 进行中，仅离线采集器执行边界备包 | agy2 gemini-3.8-flash/high 第1次 actual15384，exit-watcher16632非模型 | 2026-10-16T20:51:21.545008+00:00 | spec bb356d2c78d7d0b754f9f2b897955549d580a9e8ddf802b559403a99683aa67a；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t602-t600-bounded-collector-prep-20261016T205121Z；0RPC/0SSH/0资金动作，候选27正文不变 |
+
+| T604/T605 | 模型纠偏已落实/采集器只离线进行中 | gpt-6-luna/high actual17921，原15384已退且0稿，supervisor17920非模型 | 2026-10-16T20:55:03.786159+00:00 | spec d62ff109d762b9e9913d0bcea8a6ee6f164c58ff152450a5a2803515ac61286a；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t605-t600-collector-luna-high-20261016T205503Z；本轮只sol/luna，无双作者0RPC |
