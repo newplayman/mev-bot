@@ -1309,3 +1309,9 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
   4. 测试：对已 BOUND 的 2 条真实记录做替换后再 decode 比对；负例：替换 minProfit 或腿、或 max_block 放大，都拒绝；
   5. 这一替换变换须进非作者独审，一级完整 A 审在含此变换的最终源上**只做一次**。
 - 已知 NOT_READY 照旧：当日 proof 须覆盖真实 nonce 320（T505 只读核兼容性）；真实 N+1 新候选；6 h 首报；POSTHOC ≥70%。用户批量原文草稿在前置齐之前不交。
+
+## 2026-10-16T15:18Z T1J 最小 sender R3 A 审**预审**意见（非最终；最终 A 审在含 N+1 变换的最终源上一次做）
+
+- 已读：arb_runtime_adapter.py budget_ceiling(:1254) / send_once(:1491-1622) / verify_receipt(:1372)。锁内顺序（proof → pending/unknown/stopped → STOP → snapshot → minProfit 地板 → 预算 → 去重 nonce → 次数帽 → reserve → STOP → 签前时效 300 ms → signer → 签 → signed 事件 → STOP → 再验时效 → submit_started → 单次提交且 hash = keccak(raw) → 回执 ≥15 确认 + 身份逐字段 + fee ≤ 预留 → ArbExecutedN 事件 legs/amount_in/minProfit 绑定 → nonce+1 且余额差 = 实费 → settled）符合预期；利润留在合约，所以"余额差 = 实费"的核对对成功交易成立。
+- **P1（需改，并写进批量授权原文）**：:1615 `if settlement["reverted"] or net_profit <= 0 → PERMANENT_STOP`。批量授权的目的就是 ≤20 笔真实尝试、测我方 vs 赢家的落位，抢输回滚是常态；现在第一笔回滚就会永久停，20 笔额度形同 1 笔。建议与 R2 熔断一致：回滚只计数；连续回滚 ≥10 或当日回滚实费 ≥ 批准的 usd_rollback_cap 才停；**成交（status 1）但净亏 → 一次停**；UNKNOWN → 一次停（现状保留）。**该规则必须在 c2 起草的用户批量授权原文里逐字写明，由用户拍板**，代码按原文实现。
+- 其余待最终 A 审时核：frozen_bridge / frozen_bridge_binding 全文、N+1 替换变换、arb_candidate 的 minProfit 地板与 gas margin 公式、ArbExtensionLedger 与 native 62241 的跨账本一致性、R2FileSigner 构造时机（应在全部签前闸之后，现状 :1545 符合）。
