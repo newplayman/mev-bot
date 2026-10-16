@@ -1290,3 +1290,5 @@
 - 2026-10-16T05:24:42.213874+00:00 T367：T361独审REJECT根2341pin同/新隔离1负例exit1同；一级05:40裁低危无符号不可达但不豁免，按明确用户令转t2仅事实/原件(Delivered rc0)，不下执行指令。新候选交后luna xhigh新首轮不计档；18键资格/材料不动。
 
 - 2026-10-16T05:24:42.213874+00:00 T368：T362原189pin根180local+9remote同/4原source行SHA同，299metadata组件收；coverage36完整52部分7已知不支持108缺routeUNKNOWN，203文件人口非全七日。原missing115口径收窄、79/114/10不认，collector不复用/生产false，末轮收口不再第三审。
+
+- 2026-10-16T05:30:41.868842+00:00 T369：D规格一级ACCEPT+A1–A5，直接第二档codex gpt-6-luna xhigh第1次actual69406/supervisor69405，specSHA625fc43d26ede7100c64aea02e919138bb499cb93995faef17fa67ee548982b9，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stage-d-luna-20261016T052954Z/evidence-20261016T052954Z，AMD/data2/liq-g2-staged-luna-20261016T052954Z；20min检查/退出守护。S根manifest37526912+原4318178e→已审6562f431单行ABI overlay显式冻结；四模块离线合同/不触v3.1，集成WAIT_V31B_ACCEPT。已知1执行器在跑，0真实key/签发/外连。

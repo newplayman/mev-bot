@@ -1,0 +1,35 @@
+[
+  {
+    "task": "T364",
+    "actual_pid": 58054,
+    "alive": false,
+    "safe_fields": "",
+    "execution": {
+      "pid": 58054,
+      "returncode": "UNKNOWN",
+      "end_utc": "2026-10-16T05:30:19.646285+00:00",
+      "log_bytes": 12080,
+      "exit_observed": true
+    }
+  },
+  {
+    "task": "T365",
+    "actual_pid": 58061,
+    "alive": false,
+    "safe_fields": "",
+    "execution": {
+      "pid": 58061,
+      "returncode": "UNKNOWN",
+      "end_utc": "2026-10-16T05:29:19.495309+00:00",
+      "log_bytes": 8088,
+      "exit_observed": true
+    }
+  },
+  {
+    "task": "T369",
+    "actual_pid": 69406,
+    "alive": true,
+    "safe_fields": "69406 Ss   codex",
+    "execution": null
+  }
+]

@@ -540,3 +540,5 @@
 - 2026-10-16T05:00:08.368748+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 42093, "routes": 378666, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 378662, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 168294, "transferFrom reverted": 168288, "UniswapV2: K": 42074, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
 
 - 2026-10-16T05:24:42.213874+00:00 T364–368：TAX58054/POSTHOC58061实际起(agy2 high)；D规格e66fe5bd待一级审。T361 REJECT根复现已仅事实转t2，待新候选；宇宙299metadata收，coverage108缺route独列UNKNOWN。v3仍停，不碰v3.1源。已知2执行器，0签发。
+
+- 2026-10-16T05:30:41.868842+00:00 T369：阶段D四模块codex luna xhigh69406已起，A1–A5已纳spec625fc43d；S旧manifest与ABI overlay差异显式保留。TAX/POSTHOC并行，已知1在跑，不碰v3.1、不真实发送。

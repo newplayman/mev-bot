@@ -1,0 +1,11 @@
+{
+  "baseline_root": "/data2/liq-g2-s-20261015T190010Z/t3-sonnet-fix1-20261015T210556Z",
+  "manifest_sha256": "375269127eabe1d84d7c1aeeec705853d8ce0b8900dc721809cb892fb7852482",
+  "original_runtime_sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+  "approved_overlay_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+  "overlay_diff": "statfs(path: *const i8) -> statfs(path: *const std::ffi::c_char), one line at 354",
+  "overlay_source": "/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec/src/g2_stage_a_runtime.rs",
+  "lock_sha256": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+  "existing_tls": "rustls0.23.45/reqwest0.12.28/tokio-rustls0.26.6",
+  "scope": "actual read-only SSH source inspection before D changes, no RPC"
+}

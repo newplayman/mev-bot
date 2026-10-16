@@ -1,0 +1,18 @@
+{
+  "task": "T369",
+  "business_task": "G2阶段D四模块实现-A1至A5",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stage-d-luna-20261016T052954Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stage-d-luna-20261016T052954Z/evidence-20261016T052954Z",
+  "amd_root": "/data2/liq-g2-staged-luna-20261016T052954Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stage-d-luna-20261016T052954Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T369-G2-STAGED-CODE-LUNA-XHIGH-20261016T052954Z.md",
+  "spec_sha256": "625fc43d26ede7100c64aea02e919138bb499cb93995faef17fa67ee548982b9",
+  "baseline_manifest_sha256": "375269127eabe1d84d7c1aeeec705853d8ce0b8900dc721809cb892fb7852482",
+  "baseline_abi_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+  "supervisor_pid": 69405
+}
