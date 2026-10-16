@@ -1,0 +1,32 @@
+{
+  "generated_utc": "2026-10-16T14:30:58.401960+00:00",
+  "completed": {
+    "source_block_binding": 100,
+    "n_end_neighbor_state": 100,
+    "offline_three_deadlines": 300,
+    "logical_reads": 1433528,
+    "logical_budget_remaining": 566472
+  },
+  "unknown": {
+    "positive_net_count": "requires same-route real REVM fee cache",
+    "net_sum": "same",
+    "new_candidate_gas_distribution": "same",
+    "head_to_candidate_p50_p99": "current harness only search timing; cannot infer live latency"
+  },
+  "c_review": {
+    "task": "T366",
+    "status": "in_flight",
+    "pid": 98712
+  },
+  "fee_tool": {
+    "task": "T364",
+    "status": "in_flight_0_rpc",
+    "pid": 88215
+  },
+  "cannot_conclude": [
+    "real would-send",
+    "realized profit",
+    "node keep/kill",
+    "optimal production deadline"
+  ]
+}

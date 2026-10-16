@@ -1,0 +1,100 @@
+{
+  "source_sha256": "d753b932faf43c99fc8329cb2074d44cdc0b0e397537ad4983b0c9c32d4b0c9a",
+  "n": 100,
+  "rows": [
+    {
+      "deadline_us": 3200,
+      "n_blocks": 100,
+      "truncated": 94,
+      "deadline_hit": 94,
+      "quote_cap": 0,
+      "candidate_count": 107,
+      "candidate_blocks": 45,
+      "positive_gross_count": 107,
+      "gross_sum_wei": "149068892202731",
+      "base_tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+      ],
+      "search_ms_p50": 3.207154,
+      "search_ms_p99_nearest_rank": 3.217486,
+      "unknown_state_quote_counter": 7470,
+      "added_vs_3200": 0,
+      "lost_vs_3200": 0,
+      "added_legs_distribution": {},
+      "added_gas_known": 0,
+      "added_gas_unknown": 0,
+      "gas_distribution": "UNKNOWN",
+      "positive_net_count": "UNKNOWN",
+      "net_sum": "UNKNOWN",
+      "head_to_candidate_p50_p99": "UNKNOWN"
+    },
+    {
+      "deadline_us": 6400,
+      "n_blocks": 100,
+      "truncated": 62,
+      "deadline_hit": 62,
+      "quote_cap": 0,
+      "candidate_count": 273,
+      "candidate_blocks": 62,
+      "positive_gross_count": 273,
+      "gross_sum_wei": "364138690932275",
+      "base_tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+      ],
+      "search_ms_p50": 6.403862999999999,
+      "search_ms_p99_nearest_rank": 6.518627,
+      "unknown_state_quote_counter": 17034,
+      "added_vs_3200": 180,
+      "lost_vs_3200": 14,
+      "added_legs_distribution": {
+        "2": 78,
+        "3": 60,
+        "4": 42
+      },
+      "added_gas_known": 0,
+      "added_gas_unknown": 180,
+      "gas_distribution": "UNKNOWN",
+      "positive_net_count": "UNKNOWN",
+      "net_sum": "UNKNOWN",
+      "head_to_candidate_p50_p99": "UNKNOWN"
+    },
+    {
+      "deadline_us": 12800,
+      "n_blocks": 100,
+      "truncated": 34,
+      "deadline_hit": 23,
+      "quote_cap": 2,
+      "candidate_count": 464,
+      "candidate_blocks": 67,
+      "positive_gross_count": 464,
+      "gross_sum_wei": "598033351816716",
+      "base_tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+      ],
+      "search_ms_p50": 8.315065,
+      "search_ms_p99_nearest_rank": 12.831558,
+      "unknown_state_quote_counter": 25939,
+      "added_vs_3200": 371,
+      "lost_vs_3200": 14,
+      "added_legs_distribution": {
+        "2": 144,
+        "3": 149,
+        "4": 78
+      },
+      "added_gas_known": 0,
+      "added_gas_unknown": 371,
+      "gas_distribution": "UNKNOWN",
+      "positive_net_count": "UNKNOWN",
+      "net_sum": "UNKNOWN",
+      "head_to_candidate_p50_p99": "UNKNOWN"
+    }
+  ],
+  "limits": {
+    "cycles": 1024,
+    "quote_points": 1600,
+    "word_radius": 2,
+    "max_ticks_per_pool": 1024,
+    "max_touched": "loaded_universe_len.max(64)"
+  },
+  "sample_type": "uniform fixed100 drawn only from truncated095907Z events; N-end bounded one-hop states; AMD offline"
+}

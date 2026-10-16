@@ -615,3 +615,7 @@
 - T364 [IN-PROGRESS] 2026-10-16T14:15:53.301495+00:00 tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID88215 retained85591/1200s双wake；首8费用缓存复用工具/候选清单，仅0RPC、后根按原帽。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t364-offline-fee-cache-prep-ye161rqx
 
 - T363 [RUNNING-32OF100-SAMPLED] 2026-10-16T14:17:10.305155+00:00 14:16:35只读进度首8+新24=32块，逻辑480383/2M/0stderr。根采集session99761；独立本地完成双wake session56367仅读根stdout，不新增节点RPC；结束后核全原件并离线三档。T363-POINTER.json已存，T364 88215仅0RPC仍在途。
+
+- T363 [DONE-100-CAPTURE/300-OFFLINE] 2026-10-16T14:30:58.401960+00:00 剩92 exit0/750.17s，100齐/1433528逻辑/1849批/0池失败/前缀同；三档纯离线300run rawd753b932，数表与缺口见T365，净利UNKNOWN。
+- T365 [DONE-FIRST100-PARTIAL-NET] 2026-10-16T14:30:58.401960+00:00 首版表94/62/34截断%、107/273/464候选；gas/net/head候选UNKNOWN，不外推。T364在途。
+- T366 [IN-PROGRESS] 2026-10-16T14:30:58.401960+00:00 非作者C tier1/agy2/gemini-3.8-flash/high/attempt1 PID98712 retained86409/600s双wake，≥3raw/从原数组算，不RPC/不改源。
