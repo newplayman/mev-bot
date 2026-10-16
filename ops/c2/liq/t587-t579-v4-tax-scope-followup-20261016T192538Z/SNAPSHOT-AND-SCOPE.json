@@ -1,0 +1,16 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z/candidate-v4/src/record_inputs.py",
+  "snapshot_sha256": "dbd703749f5dbcad427598dc37210379d38b6a44efec9af1de0925fa0880fdac",
+  "scope": "moving T579 v4片段快照，非最终审定",
+  "observed_from_user": "production qualification与逐token原件检查已存在；候选scope匹配缺口由T1K根核",
+  "required_scope_checks": [
+    "token/pool identity and codehash",
+    "direction",
+    "amount domain/exact amount",
+    "block/state hash scope",
+    "expiry/validity",
+    "trusted evidence provenance beyond primary ACCEPT label"
+  ],
+  "no_new_rpc_authorized": true,
+  "historical_two_points_may_not_cover_live": true
+}

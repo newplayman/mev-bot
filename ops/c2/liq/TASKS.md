@@ -2825,3 +2825,20 @@ controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t583-tax-predica
 本批summary报告原final14成功+6UNKNOWN；carry6128→6282/5505→5659，新154logical/原上限25000不变/3571161B；是流与原汇总进展不等C3最终PASS。原本地final-audit因tar缺inputs/POPULATION.jsonl中止，作者仍途补材料核验，不重做任何链调用。summary自报一处任务文字population literal错拼而实际文件hash709eb800正确，原件保留交独审核真实来源，不照错literal验收。
 
 T570、T578、T579、T583仍4模型在途；最终C3新独审需T578源/证据manifest冻毕且一槽空后派，0额外RPC/生产启停/签发。
+
+
+[ESCALATE] T587 T579 v4税资格谓词升级与剩余scope缺口已单独保全。
+
+证据 ops/c2/liq/t587-t579-v4-tax-scope-followup-20261016T192538Z，record_inputs v4 SHAdbd703749f5dbcad427598dc37210379d38b6a44efec9af1de0925fa0880fdac。此前T583定位T566旧baseline两个字段仅为旧源片段，不能用于概括当前v4。按T1K根核，v4已加production qualification/逐token PROVEN_ZERO_TAX原件；仍缺候选token/pool codehash、方向、金额、区块scope、有效期机器匹配，primary/ACCEPT+SHA本身不等真实税事实。超scope仍拒，不能将历史三币两点或观察false洗成生产资格。
+
+具体事实已queue T579 sol/high，并在已存在T583新ROOT追加独立事实文件供phase0核；均不把排队/文件存在冒成作者已消费。最终验收必须逐项看是否落到代码/方案，必要时同任务续作，不动旧原件。64读未批，0新增税RPC。
+
+
+[ESCALATE] T586 原final新14/20证据独审已实际起agy2 high PID60847。
+
+spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T586-ORIGINAL-FINAL-20-RAW-DATA-NONAUTHOR-HIGH-20261016T192434Z.md
+SHA256 9e4b29a17d453185f62b9ea62a70f5b65340de54b0e67a34c09b7db004651f0a
+ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z
+controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t586-final20-call-independent-20261016T192434Z
+
+核每份真实request.params[0].data==冻结原final bytes且SHA同源、原minProfit/原N/runtime/to/from/value/真实0x、完整20分母含6UNKNOWN与carry不重置，0RPC。旧T57662c8不复用；同长度CD0并重算伪ref仍拒、换N−1重算ref仍拒等原路径反例必须实际跑。原T578作者完整交付exit0仅状态，不凭退出放行；本轮使用bdde1d70原件archive+T569已冻人口组合，不要求全20成功/整批rc0。
