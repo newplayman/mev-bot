@@ -1,0 +1,18 @@
+{
+  "task": "T338",
+  "business_task": "T315/T333状态布局与append-only v3窄修",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-layout-luna-20261016T021614Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-layout-luna-20261016T021614Z/evidence-20261016T021614Z",
+  "remote_root": "/data2/liq-state-layout-luna-20261016T021614Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-layout-luna-20261016T021614Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T338-state-layout-append-only-luna-20261016T021614Z.md",
+  "spec_sha256": "7d5631e397651ae56be687c984be65c8ed4a3c482d131a725bb51cf8f9bb4c9f",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-layout-luna-20261016T021614Z/luna-high.log",
+  "actual_pid": 99692,
+  "start_utc": "2026-10-16T02:16:19.484157+00:00"
+}

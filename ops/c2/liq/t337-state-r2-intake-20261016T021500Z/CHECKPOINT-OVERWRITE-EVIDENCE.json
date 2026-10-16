@@ -1,0 +1,36 @@
+{
+  "id": "LIQ-MISSING37-CHECKPOINT-OVERWRITE-20261016",
+  "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z/evidence-20261016T015538Z/tools/safe_v4_collector.py",
+  "line": 201,
+  "operation": "open(self.checkpoint_path, 'w')",
+  "scope": "only this research worker test cursor, not production",
+  "provenance": {
+    "history_sha256": "8dcafe1f4aa19bd9157de3af0336e4e0fb3f6f8adc91e144ba5f878e461d8c61",
+    "history_records": [
+      {
+        "task": "T333",
+        "next_block": 200,
+        "timestamp": 1792116302.959413,
+        "total_calls": 1,
+        "total_bytes": 60
+      },
+      {
+        "task": "T333",
+        "next_block": 201,
+        "timestamp": 1792116302.9600089,
+        "total_calls": 2,
+        "total_bytes": 120
+      }
+    ],
+    "current_cursor_sha256": "c5ed849d063714cba9f6607f5125235fe244ff6c3973ba3701097ebac413c9ef",
+    "current_cursor": {
+      "task": "T333",
+      "next_block": 201,
+      "timestamp": 1792116302.9600089,
+      "total_calls": 2,
+      "total_bytes": 120
+    }
+  },
+  "effect": "same test cursor changed from next_block200 to201; history retained but primary is overwritten, contradicting append-only and worker zero-overwrite claim",
+  "action": "Original retained; collector not rerun by c2. TaskT338 must use append-only checkpoint, actual path tests and final nonauthor review."
+}

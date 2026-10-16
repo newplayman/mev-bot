@@ -1,0 +1,50 @@
+{
+  "schema": "manifest.v1",
+  "files": [
+    {
+      "path": "tools/collect_and_verify_r2.py",
+      "bytes": 15487,
+      "sha256": "9e3acfc3602983ab010da43db6f0d40623f2791c1f46dd822b0552e9620f32ce"
+    },
+    {
+      "path": "tools/safe_v4_collector.py",
+      "bytes": 9486,
+      "sha256": "4037768951a592ea5d56effe27bc84f74b6095bc646629116ba27f16e981d880"
+    },
+    {
+      "path": "tools/test_safe_collector.py",
+      "bytes": 9288,
+      "sha256": "807240b167489a07eb0c079ca91df606dc99ce266a13dee828c94960bf310343"
+    },
+    {
+      "path": "raw_cache/r2_raw_rpc_records.jsonl",
+      "bytes": 103509,
+      "sha256": "78df24c01395890e064fdad1fd27db96f19deda6dfef3a5525dec379f7b52391"
+    },
+    {
+      "path": "out/r2_37_readiness_matrix.json",
+      "bytes": 21278,
+      "sha256": "e8fcef11a2703b6b457199b3cc45ac41e3c3a2f0a4349958c333115a18759c16"
+    },
+    {
+      "path": "out/r2_pool_state_matrix.json",
+      "bytes": 5278,
+      "sha256": "b31c2042a75b28832c2df43313a6eff0221d9bdf4fba0d0d0f69fca77b74e3f5"
+    },
+    {
+      "path": "out/r2_remaining_v4_plan.json",
+      "bytes": 1734,
+      "sha256": "d7d39c8e62a8b686b3483aadf47424663cb84ccbfcf1e955d8ddd8fb077283fd"
+    },
+    {
+      "path": "out/r2_rpc_sample_verifications.json",
+      "bytes": 2468,
+      "sha256": "ffa731ac702ca5a20c6429449eb3f7886d1d54694ae9e50992a7a019ab443fad"
+    },
+    {
+      "path": "review.json",
+      "bytes": 1256,
+      "sha256": "7fe9178ca296dbb53227ecc92f44c3b509043c282fa7b23ee89de870a00550a6"
+    }
+  ]
+}

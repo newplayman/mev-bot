@@ -1,0 +1,40 @@
+{
+  "schema": "review.v1",
+  "task": "T333",
+  "business_task": "T315\u7f3a\u72b6\u6001\u7cbe\u786e\u6570\u636e\u8865\u9f50R2",
+  "author": {
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 84013,
+    "status": "RUNNING_OR_COMPLETED_FROM_DISPATCH"
+  },
+  "auditor": {
+    "prior_independent_auditor": "T329 (PID 73111)",
+    "current_auditor_repair": "T333 (PID 84013)"
+  },
+  "forbidden_deletion_scan": {
+    "scanned_directory": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z/evidence-20261016T015538Z/tools",
+    "findings_count": 0,
+    "findings": [],
+    "pass": true
+  },
+  "offline_tests": {
+    "test_script": "tools/test_safe_collector.py",
+    "ran_tests_count": 8,
+    "returncode": 0,
+    "status": "ALL_8_INVARIANTS_PASSED"
+  },
+  "readiness_summary": {
+    "total_tx_count": 37,
+    "state_complete_count": 5,
+    "tax_complete_count": 0,
+    "quote_executable_count": 0,
+    "verdict": "QUOTE_EXECUTABLE_0_OF_37",
+    "capital_release_decision": "REJECT_CAPITAL_RELEASE"
+  },
+  "rpc_audit": {
+    "raw_cache_records": 69,
+    "raw_cache_sha256": "78df24c01395890e064fdad1fd27db96f19deda6dfef3a5525dec379f7b52391",
+    "samples_verified_count": 4
+  }
+}

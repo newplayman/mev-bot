@@ -1,0 +1,21 @@
+首段硬线：禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/os.replace/apply_patch Delete File/覆盖重建；只能在本任务新唯一目录追加产物。禁宽 ps/args/cmdline/environ/pgrep-f 查询，只按已知 PID 查 pid/stat/comm/rss/lstart 安全字段。禁读取/搜索/转写密钥、签名交易原文；不签名不发送不部署不触钱包/锁/LIVE/停机文件，不改 AGENTS、agy2 或任何生产源/配置。不启停任何服务，不新开任何 feed 或 WS，不重启已停影子。临时目录 mkdtemp 只建不删。允许现有 SSH 安全引用，不复制 credential。
+执行器：codex exec gpt-6-luna reasoning_effort xhigh，v3第二档第1次（本业务两次agy交付未达数据/安全要求）；独立单模型，禁止转派子模型/后台 Agent。必须真正执行而非只出计划。新源码/测试/报告写本任务 ROOT，新 AMD 产物只在 /data2，nice10/单进程≤4GiB；Mac 单进程<300MB，流式读大 raw；不在 Ohio/live 编译或跑代码 agent。原件一律只读。20min 交实际材料或明确缺口，不先写结论。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+交付要求：REPORT≤60行；review.json(审查类)如实记录作者和复核者，实际模型 PID 从本任务 dispatch.json 读取，不用 shell/test 子进程代替，不要求模型仍活；全源/输入/原输出 SHA 清单；每条实际命令 stdout/stderr/exit 用 subprocess.returncode 原值，禁止finally覆盖真实rc；测试实际复跑到新目录。先扫描交付脚本中的禁止删除调用(命中写明，机械替换只可在新副本，不抹掉原件)；≥3条原始 req/resp 独立抽核SHA/id/参数/结果与报告数字。数值或缺输入不满足不得用worker自判ACCEPT放行资金。
+
+# T338 T315/T333状态布局与append-only窄修
+ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-layout-luna-20261016T021614Z/evidence-20261016T021614Z
+AMD_ROOT=/data2/liq-state-layout-luna-20261016T021614Z
+CONTROLLER=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-layout-luna-20261016T021614Z
+
+这是T315/T333补37历史状态业务两次agy2 high后按用户阶梯v3升级第二档codex gpt-6-luna xhigh第1次。只修纯研究数据解析/安全续采，0生产/0资金/0签发；不得修改实时Rust/已冻结sender/契约。原S影子v2由一级现有sonnet修，严禁重复写主引擎。
+输入ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z/evidence-20261016T015538Z，AMD /data2/liq-missing37-state-repair-r2-20261016T015538Z。原manifest9pin全部根核同，raw69条请求json.dumps默认可重构SHA同、响应compact JSON可重构SHA同、id69/69同。保留9receipt/6历史fee getter/13V4两槽原件，不能因报告误标把真raw废掉。根复核主树 ops/c2/liq/t337-state-r2-intake-20261016T021500Z/ROOT-T333-RAW-INTAKE.json。原T315 4V3窗口 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z；37原unknown在AMD /data2/liq-g2-m3-recall-20261016T001027Z/out/M3/unknown_blockers.json。你是数据修复作者，不是非作者审；本业务已独审T329一次，待你交付才做第二次末轮，禁止自己声称independent。
+必须一次性窄修/真实验证：
+1) V4布局：原compute_v4_slot_base返回keccak(pid.6),base+1，然后把base+1标liquidity；必须定位真实部署PM的StateLibrary/Pool.State布局原证（已有本地/AMD研究源cache优先，不新增外部网络）。常见v4 base+1是feeGrowth0，liquidity在base+3，但这是需验证的假设，不得凭此文本就硬编码“PROVEN”。先对13个已知PoolKey的准确N−1同时保留原+1原证、补正确候选槽+3/必要slot0，按源码SHA或独立已核Swap/liquidity/amount边界核布局，出原值与纠正值逐项对照。布局无法证则UNKNOWN，不把+1大数当liquidity。slot0/liq没有bitmap/ticks不是完整quote；位图tick和窗口金额边界未证都显式列缺项，不冒已完备。
+2) 安全续采源码：checkpoint绝不再open('w')。只append-only journal 或每次全新唯一文件，resume从最后合法提交读取；原safe_v4_collector把history append后主cursor覆盖，不合格，已有tests确实覆盖同一文件登记而保留现场。禁止rm/unlink/replace或删除旧测试目录；原文件只读，全部新ROOT，输出x创建/append，失败区间不advance、请求id/错误/长度验证、bounded response、socket只127.0.0.1:8547/no proxy no redirect、共享pacer不可fallback本地sleep；异常暂停每60s，连续2次正常恢复，>15min终止。
+3) readyness不能用硬编码5/37和adapter=True。保留分母37，已补9receipt真实N/hash/index/Swap emitter路径和SHA逐项绑定；每pool字段明确来源req/resp SHA+N−1、bitmap/tick覆盖、真实adapter支持与金额窗口是否跨界。数据收集完整/adapter完整/税完整独立，没跑数量路径窗口模拟不得称“未穿窗”。原UniversalV3Quoter合约回调与生产Rust adapter不是同物，不能据一个swap-revert callback就标Rust adapter ready。原out全部row receipt_rpc_sha挂整个raw文件没行号，也改出细粒度ref。fee动态getter是实际历史读取，但单位/模拟diff必须原响应+可复现公式算，不抄硬编码4.039e18；无法证明diff写UNKNOWN。4V3窗口可复用但先将全部需要字段/tick点/word及代码适配分列，状态数由判据变量计算，不保证5一定成立。
+4) 原raw只保存parsedresponse+SHA，此次为所读既有69可以重建且SHA已同；新采必须落原始req/resp bytes或base64+SHA+id+UTC/mono，丢过大错误响应也有cap元数据，不在错误时填0reserve/price/fee/liquidity。
+实际RPC只准AMD d3-111-claude 127.0.0.1:8547，用/shared /data2/liq-m3-four-gates-20261016T003232Z/rpc_pacer.py claim(T338)与其余任务合计≤5HTTP/s batch≤16logical；chainId0x1237/syncfalse/age≤30s，每response16MiB总64MiB/≤256logical，不新增官方feed/WS/远程RPC。先离线测试与安全扫描实际输出后再前台≤13小样本必要补采，不跑旧危险脚本，不启动后台daemon假交付。20min检查点可交已有原件+精确未完清单，25min内有完整窄修结果；长计算交root已审脚本另跑，不自行后台转派模型。
+本次不硬塞11未知PoolKey全历史长扫描；安全工具与已知13必要字段先修对。输出余11keys/全37精确缺状态表与安全续采命令草案（含预算/新路径），一级可据此决定后续范围。负数/UNKNOWN可接受，但不能以零可执行取代完成数据核验。tests真正调用新模块的实际路径：校验fee/price/liq的错布局负例、response错误不变0、checkpoint只追加/旧字节不变、错误id/截断、失败不advance、两正常恢复；每条stdout/stderr/rc真实记录，不复写原测试source。源码/数据/依赖pin+根SHA、报告≤60行、原错误与未决scope全部保留。

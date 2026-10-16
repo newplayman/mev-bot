@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Safe V4 collector implementing robust pacing, checkpointing, and error recovery."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+import urllib.request
+import urllib.error
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024  # 16 MiB
+MAX_TOTAL_BYTES = 128 * 1024 * 1024     # 128 MiB
+MAX_LOGICAL_CALLS = 600
+
+class CollectorSafetyError(Exception):
+    """Raised when safety limits or invariants are violated."""
+
+class CollectorNetworkError(Exception):
+    """Raised when an unrecoverable RPC error occurs."""
+
+class SafeV4Collector:
+    def __init__(
+        self,
+        rpc_url: str = "http://127.0.0.1:8547",
+        pacer_fn: Optional[Any] = None,
+        task_name: str = "T333",
+        checkpoint_path: Optional[Path] = None,
+        output_log_path: Optional[Path] = None,
+        max_response_bytes: int = MAX_RESPONSE_BYTES,
+        max_total_bytes: int = MAX_TOTAL_BYTES,
+        max_logical_calls: int = MAX_LOGICAL_CALLS,
+        max_retries_per_span: int = 3,
+    ):
+        self.rpc_url = rpc_url
+        self.pacer_fn = pacer_fn
+        self.task_name = task_name
+        self.checkpoint_path = checkpoint_path
+        self.output_log_path = output_log_path
+        self.max_response_bytes = max_response_bytes
+        self.max_total_bytes = max_total_bytes
+        self.max_logical_calls = max_logical_calls
+        self.max_retries_per_span = max_retries_per_span
+
+        self.total_bytes_read = 0
+        self.total_logical_calls = 0
+        self.current_span_retries = 0
+        self.req_counter = 0
+
+    def check_health(self) -> Tuple[bool, str]:
+        """Verify chainId 0x1237, syncing is False, and headage <= 30s."""
+        try:
+            cid_res = self._raw_rpc("eth_chainId", [])
+            cid = cid_res.get("result")
+            if cid != "0x1237":
+                return False, f"chain_id_mismatch:{cid}"
+
+            sync_res = self._raw_rpc("eth_syncing", [])
+            sync = sync_res.get("result")
+            if sync is not False:
+                return False, f"syncing_active:{sync}"
+
+            bn_res = self._raw_rpc("eth_blockNumber", [])
+            bn_hex = bn_res.get("result")
+            if not bn_hex:
+                return False, "missing_block_number"
+
+            block_res = self._raw_rpc("eth_getBlockByNumber", [bn_hex, False])
+            block = block_res.get("result")
+            if not block or "timestamp" not in block:
+                return False, "missing_block_timestamp"
+
+            b_ts = int(block["timestamp"], 16)
+            age = time.time() - b_ts
+            if age > 30.0:
+                return False, f"stale_head_age:{age:.2f}s"
+
+            return True, f"healthy:block={int(bn_hex, 16)}:age={age:.2f}s"
+        except Exception as exc:
+            return False, f"health_exception:{type(exc).__name__}:{str(exc)}"
+
+    def wait_for_healthy(self, poll_interval_s: float = 60.0, max_wait_s: float = 900.0) -> bool:
+        """Wait for 2 consecutive healthy checks; stop after max_wait_s (15 min)."""
+        consecutive_ok = 0
+        start_t = time.monotonic()
+        while time.monotonic() - start_t < max_wait_s:
+            ok, msg = self.check_health()
+            if ok:
+                consecutive_ok += 1
+                if consecutive_ok >= 2:
+                    return True
+            else:
+                consecutive_ok = 0
+            time.sleep(poll_interval_s)
+        return False
+
+    def _raw_rpc(self, method: str, params: List[Any], req_id: Optional[int] = None) -> Dict[str, Any]:
+        if self.total_logical_calls >= self.max_logical_calls:
+            raise CollectorSafetyError(
+                f"MAX_LOGICAL_CALLS reached: {self.total_logical_calls} >= {self.max_logical_calls}"
+            )
+
+        if self.pacer_fn:
+            self.pacer_fn(self.task_name)
+
+        if req_id is None:
+            self.req_counter += 1
+            req_id = self.req_counter
+
+        payload = {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "method": method,
+            "params": params,
+        }
+        data = json.dumps(payload).encode("utf-8")
+
+        req = urllib.request.Request(
+            self.rpc_url,
+            data=data,
+            headers={"Content-Type": "application/json"},
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
+                raw_bytes = resp.read(self.max_response_bytes + 1)
+                if len(raw_bytes) > self.max_response_bytes:
+                    raise CollectorSafetyError(
+                        f"RESPONSE_CAP_EXCEEDED: received > {self.max_response_bytes} bytes"
+                    )
+
+                self.total_bytes_read += len(raw_bytes)
+                if self.total_bytes_read > self.max_total_bytes:
+                    raise CollectorSafetyError(
+                        f"TOTAL_BYTES_CAP_EXCEEDED: {self.total_bytes_read} > {self.max_total_bytes}"
+                    )
+
+                self.total_logical_calls += 1
+                res = json.loads(raw_bytes.decode("utf-8"))
+        except urllib.error.URLError as exc:
+            raise CollectorNetworkError(f"HTTP_REQUEST_FAILED: {exc}") from exc
+
+        if not isinstance(res, dict):
+            raise CollectorSafetyError("RPC response is not a valid JSON dictionary")
+
+        if res.get("id") != req_id:
+            raise CollectorSafetyError(
+                f"ID_MISMATCH: expected {req_id}, got {res.get('id')}"
+            )
+
+        if "error" in res:
+            raise CollectorSafetyError(f"RPC_RETURNED_ERROR: {res['error']}")
+
+        if "result" not in res:
+            raise CollectorSafetyError("MISSING_RESULT: response has no result field")
+
+        return res
+
+    def init_output_log(self) -> None:
+        """Create output log file in append-only exclusive mode (refuse overwrite)."""
+        if self.output_log_path:
+            if self.output_log_path.exists():
+                raise CollectorSafetyError(
+                    f"REFUSE_OVERWRITE: output log {self.output_log_path} already exists"
+                )
+            self.output_log_path.parent.mkdir(parents=True, exist_ok=True)
+            # Create exclusively
+            fd = os.open(str(self.output_log_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            os.close(fd)
+
+    def load_checkpoint(self, fallback_start: int) -> int:
+        """Load checkpoint block cursor, or return fallback_start."""
+        if not self.checkpoint_path or not self.checkpoint_path.exists():
+            return fallback_start
+        try:
+            data = json.loads(self.checkpoint_path.read_text(encoding="utf-8"))
+            return int(data.get("next_block", fallback_start))
+        except Exception:
+            return fallback_start
+
+    def save_checkpoint(self, next_block: int) -> None:
+        """Append-only update of checkpoint."""
+        if not self.checkpoint_path:
+            return
+        self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+        record = {
+            "task": self.task_name,
+            "next_block": next_block,
+            "timestamp": time.time(),
+            "total_calls": self.total_logical_calls,
+            "total_bytes": self.total_bytes_read,
+        }
+        # write to new temp-like checkpoint without overwriting previous versions directly
+        chk_line = json.dumps(record) + "\n"
+        history_path = self.checkpoint_path.with_name(self.checkpoint_path.name + ".history.jsonl")
+        with open(history_path, "a", encoding="utf-8") as f:
+            f.write(chk_line)
+        # atomic write to primary cursor
+        with open(self.checkpoint_path, "w", encoding="utf-8") as f:
+            f.write(chk_line)
+
+    def scan_range(
+        self,
+        start_block: int,
+        end_block: int,
+        address: str,
+        topic0: str,
+        span: int = 50000,
+    ) -> List[Dict[str, Any]]:
+        """Safely scans a range of blocks for logs without advancing cursor on failure."""
+        current = self.load_checkpoint(start_block)
+        if current > end_block:
+            return []
+
+        all_logs: List[Dict[str, Any]] = []
+
+        while current <= end_block:
+            target_to = min(current + span - 1, end_block)
+            filter_param = {
+                "fromBlock": hex(current),
+                "toBlock": hex(target_to),
+                "address": address,
+                "topics": [topic0],
+            }
+
+            try:
+                res = self._raw_rpc("eth_getLogs", [filter_param])
+                logs = res.get("result", [])
+                all_logs.extend(logs)
+                self.current_span_retries = 0
+
+                # Advance cursor only on success!
+                current = target_to + 1
+                self.save_checkpoint(current)
+            except Exception as exc:
+                self.current_span_retries += 1
+                if self.current_span_retries > self.max_retries_per_span:
+                    # Failure - DO NOT ADVANCE! Stop and raise error.
+                    raise CollectorSafetyError(
+                        f"INTERVAL_FAILURE_NO_ADVANCE: failed at block {current}..{target_to} after "
+                        f"{self.current_span_retries} attempts: {exc}"
+                    ) from exc
+                # Otherwise, retry the exact same range (span remains, cursor does not advance)
+                time.sleep(1.0)
+
+        return all_logs

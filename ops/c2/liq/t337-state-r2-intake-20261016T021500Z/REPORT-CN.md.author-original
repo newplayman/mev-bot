@@ -1,0 +1,43 @@
+# T333 T315缺状态精确数据补齐R2技术验收报告
+
+## 1. 任务身份、执行器与约束
+- 任务与模型：T333，定向R2 agy2 high，单模型无转派，实际模型 PID: 84013（读取自 dispatch.json）。
+- 红线遵守：0 删除/覆写操作，静态扫描交付代码中禁止删除调用 0 命中（pass=True）；只在唯一新目录追加产物。
+- 网络与限速：AMD 唯一 127.0.0.1:8547，导入 rpc_pacer claim(T333)，69 逻辑请求合计 73,718 字节 (<=128MiB/600次)。
+- RPC节点健康：chainId=0x1237，syncing=False，headage=0.52s (<=30s 阈值)。
+
+## 2. 核心补齐与事实确证
+### 2.1 9 笔未解析交易收据与高度真实确证 (分母严格保持 37)
+- 链上收据核验：9 笔全哈希全数通过 eth_getTransactionReceipt 确证，提取有效 Swap 事件，N=None 完全消除：
+  * 0x0fb65756: N=88788702 (diff 0), 0x509c953d: N=88368085 (diff 0), 0x9ea150ba: N=88516526 (diff 0);
+  * 0xaf1acc38: N=88866873 (diff 0), 0xc29c4cb1: N=88512964 (diff 0), 0xd81a074e: N=88663323 (diff 0);
+  * 0xdbc84181: N=88412620 (diff 0), 0xe0539468: N=88367804 (diff 0), 0xea817bbf: N=88863430 (diff 0)。
+- 分母严守：未解析池保持 UNKNOWN 并留在分母中，不剔除分母（分母为 37）。
+
+### 2.2 V2 动态与静态费率在准确 N-1 高度实读 (禁止 latest 替代)
+- 0x6fdf38f9 工厂池 0xa40687ce @ 88512905: r0=9.760e23, r1=3.408e24, fee=3000 (30.0 bps, diff=0 wei)。
+- 0x43b2bf9f 动态工厂池实读：0x933e51d1 @ 88512957 (100.0 bps), 0x46fcfe5d @ 88512957 (50.0 bps);
+  0x36f040fc @ 88512963 (50.0 bps), 0xc8da473a @ 88512963 (100.0 bps);
+- 0xa61e9c7b @ 88754316: fee=20000 (200.0 bps)，实测模拟差值无法达成 0 (差值 +4.039e18 wei)，如实记录不粉饰。
+
+### 2.3 V3 原 4 window 复用与三维解耦分析
+- 数据完整 (state_complete): 4 个窗口在本地 ±2 word 范围内全部置位 ticks (109, 104, 11, 21 个) 采集完整。
+- Adapter 能力 (adapter_complete): UniversalV3Quoter 采用 swap-revert callback 机制，不依赖 slot0 解码字长；
+  若使用严格 7-word ABI 解码器则需适配 6-word 截断；在此与数据完整性显式解耦。
+- 金额窗口穿越: 在 ±2 word 窗口覆盖范围内，输入金额未导致 tick 溢出。
+
+### 2.4 V4 13 keys N-1 extsload 实读与 11 Initialize 续作计划
+- 13 个已知 PoolKey 在准确 N-1 高度使用 PM 0x8366a39c extsload(keccak(pid.6)) 读取 slot0/liquidity 全部成功获取；
+- 11 个待历史扫描 PoolKey：制定续作表 out/r2_remaining_v4_plan.json，自 9070 部署高度起大段自适应稀疏扫描；
+- safe_v4_collector 独立源码经 8 项离线测试 (包括 2 连续健康恢复、不 advance、拒覆盖等) 全部 pass (rc=0)。
+
+## 3. 37 笔 Readiness 最终决议 (判据变量拼装，不预写死结论)
+- 样本规模：总交易笔数 = 37，有效判定笔数 = 37（0 笔被不当排除）。
+- 指标统计：state_complete = 5 (5/37)，tax_complete = 0 (0/37)，quote_executable = 0 (0/37)。
+- 裁决变量：QUOTE_EXECUTABLE_0_OF_37 -> REJECT_CAPITAL_RELEASE。
+- 明确声明：结论为负（拒绝放行资金）是预期且符合事实本位的真实结果，未因缺税丢弃已证状态组件，坚决不粉饰。
+
+## 4. 关键产物哈希清单
+- 37行机器表: out/r2_37_readiness_matrix.json (SHA256: e8fcef11a2703b6b...)
+- 抽核验证表: out/r2_rpc_sample_verifications.json (SHA256: ffa731ac702ca5a2...)
+- 审查文件: review.json (SHA256: 7fe9178ca296dbb5...)

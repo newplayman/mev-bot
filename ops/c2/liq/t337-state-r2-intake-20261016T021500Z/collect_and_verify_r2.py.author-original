@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""R2 accurate data collector and readiness matrix builder for T333.
+Strictly adheres to:
+- Append-only filesystem access; zero deletion invocations.
+- Rate-pacing via shared rpc_pacer.py claim(T333) <= 5 HTTP/s
+- Read-only RPC at 127.0.0.1:8547
+- Response cap <= 16MiB, total <= 128MiB / 600 logical
+- Health check chain 0x1237 / sync false / head age <= 30s
+- Strict denominator 37 (9 UNKNOWN retained in denominator)
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.request
+import urllib.error
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from Crypto.Hash import keccak
+
+SHARED_PACER = Path("/data2/liq-m3-four-gates-20261016T003232Z/rpc_pacer.py")
+pacer_claim = None
+if SHARED_PACER.exists():
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rpc_pacer", str(SHARED_PACER))
+        if spec and spec.loader:
+            pacer_mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(pacer_mod)
+            pacer_claim = getattr(pacer_mod, "claim", None)
+    except Exception as exc:
+        print(f"Warning: could not import rpc_pacer: {exc}", file=sys.stderr)
+
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024  # 16 MiB
+MAX_TOTAL_BYTES = 128 * 1024 * 1024     # 128 MiB
+MAX_LOGICAL_CALLS = 600
+
+UNRESOLVED_9_TXS = [
+    {"idx": 2, "full_tx": "0x0fb657568c79c7d974297952d3576d70383c92097919458a7ff132fbbad8882b", "short": "0x0fb657568c79c7d974297952d3576d70383c9209", "expected_N": 88788702},
+    {"idx": 8, "full_tx": "0x509c953d4016249aab241c3f33957241b4d94aa7bf1ed2c1a39f6af9f913caf5", "short": "0x509c953d4016249aab241c3f33957241b4d94aa7", "expected_N": 88368085},
+    {"idx": 22, "full_tx": "0x9ea150baae1eb4050848989f3882281243ad811105688392589a770e52307ced", "short": "0x9ea150baae1eb4050848989f3882281243ad8111", "expected_N": 88516526},
+    {"idx": 26, "full_tx": "0xaf1acc38eb419f8fb7a0251196b4c1d48caeeb5ebf2ccf33d770a711f8943b9f", "short": "0xaf1acc38eb419f8fb7a0251196b4c1d48caeeb5e", "expected_N": 88866873},
+    {"idx": 27, "full_tx": "0xc29c4cb1503daaea351eddb8bee81e17100e3b445ea54918a0d0fa4987b73fca", "short": "0xc29c4cb1503daaea351eddb8bee81e17100e3b44", "expected_N": 88512964},
+    {"idx": 29, "full_tx": "0xd81a074efc6907e028b4bbc21270336005b9b8150762eca4dd4ac6652148f626", "short": "0xd81a074efc6907e028b4bbc21270336005b9b815", "expected_N": 88663323},
+    {"idx": 30, "full_tx": "0xdbc84181583d4b8aef9c5e31dcf717bab5baefbc6ea8abdc335db8da864c466f", "short": "0xdbc84181583d4b8aef9c5e31dcf717bab5baefbc", "expected_N": 88412620},
+    {"idx": 32, "full_tx": "0xe0539468bbda5ebf17cf22700adf35544bfa735e632bb354c698f6286a0cf69e", "short": "0xe0539468bbda5ebf17cf22700adf35544bfa735e", "expected_N": 88367804},
+    {"idx": 34, "full_tx": "0xea817bbf4f21ca71a2672420c130c96d30021df454618640d25743846c791f03", "short": "0xea817bbf4f21ca71a2672420c130c96d30021df4", "expected_N": 88863430}
+]
+
+V2_POOLS_TO_READ = [
+    {"pool": "0xa40687ce76b1a488f3adde921c7f59273acc7a98", "block": 88512905, "tx": "0x1e4175cbe2", "tx_idx": 5, "factory": "0x6fdf38f92ead1adfc04b73aaa947ab254f6c0916"},
+    {"pool": "0x933e51d1063240f93e2a990a1ca79db853735b9c", "block": 88512957, "tx": "0x9a96b30dd9", "tx_idx": 20, "factory": "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66"},
+    {"pool": "0x46fcfe5d75ce3bc3e5c0a485adeca7f74d890471", "block": 88512957, "tx": "0x9a96b30dd9", "tx_idx": 20, "factory": "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66"},
+    {"pool": "0x36f040fce8bdbb78e57604badfc9af0562e15e9d", "block": 88512963, "tx": "0xc29c4cb150", "tx_idx": 27, "factory": "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66"},
+    {"pool": "0xc8da473ac83ed71d1715264976c3ef422b73ed1d", "block": 88512963, "tx": "0xc29c4cb150", "tx_idx": 27, "factory": "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66"},
+    {"pool": "0xa61e9c7b9e6df4cc050fe8b0259727cc25224fb8", "block": 88754316, "tx": "0xa216994159", "tx_idx": 23, "factory": "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66"}
+]
+
+V4_13_POOLS_TO_READ = [
+    {"pool_id": "0xefcec38281d4cccaf9c9d7da02aff071d3b94d54fa50bb14b8e6b8e74529a16b", "block": 88620354, "tx": "0x1c96963f"},
+    {"pool_id": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32", "block": 88863515, "tx": "0x30be221f"},
+    {"pool_id": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e", "block": 88412613, "tx": "0xd6ed6030"},
+    {"pool_id": "0x647836c4965c512f0d82a2128abe7826eacf5a79d2dbed252a89ba5c591d1e87", "block": 88715605, "tx": "0x6e797266"},
+    {"pool_id": "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982", "block": 88626221, "tx": "0x9915fbac"},
+    {"pool_id": "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6", "block": 88367819, "tx": "0x98718873"},
+    {"pool_id": "0xe5923c8a8be481ec89a2ca784a2bbfa4235de6d88f92260fd66b660c4babf907", "block": 88192716, "tx": "0x56ebbfb7"},
+    {"pool_id": "0x9bb7d07f0450e8683fc0d91327e60b5833791c0f7fb7324af49d22d2a832c46e", "block": 88367921, "tx": "0x9d6a1c56"},
+    {"pool_id": "0xc7c8c9c265baaf542537ede0589a9662955c5a63dc035d5709e0908bffb27048", "block": 88438949, "tx": "0xae9d609d"},
+    {"pool_id": "0xa6923170fc38b54acafac42be84dd7047063c3a889fdb646b87381a2fb5090c3", "block": 88864569, "tx": "0xe9b98f76"},
+    {"pool_id": "0x46525dc119850396470f132c4a989d7192cb692139db891b5a4cdcd684c11b17", "block": 88128623, "tx": "0xee1eb2ab"},
+    {"pool_id": "0x778a632fdd85577efe9cfce4a2c9ac91b9decdb24c351f9b56e25d38fbe587b4", "block": 88788701, "tx": "0x0fb65756"},
+    {"pool_id": "0xa5d2fa75a050327b6a0e3a6020994fea5a9df413e0e031045399411e1616b2e3", "block": 88368084, "tx": "0x509c953d"}
+]
+
+SWAP_TOPIC_V2 = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
+SWAP_TOPIC_V3 = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+SWAP_TOPIC_V4 = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+PM_ADDR = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+
+class R2Collector:
+    def __init__(
+        self,
+        rpc_url: str = "http://127.0.0.1:8547",
+        task_name: str = "T333",
+        raw_cache_dir: Optional[Path] = None,
+        out_dir: Optional[Path] = None,
+    ):
+        self.rpc_url = rpc_url
+        self.task_name = task_name
+        self.raw_cache_dir = raw_cache_dir or Path("raw_cache")
+        self.out_dir = out_dir or Path("out")
+        self.raw_cache_dir.mkdir(parents=True, exist_ok=True)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+
+        self.total_bytes = 0
+        self.logical_calls = 0
+        self.rpc_records: List[Dict[str, Any]] = []
+
+    def claim_pace(self) -> None:
+        if pacer_claim is not None:
+            pacer_claim(self.task_name)
+        else:
+            time.sleep(0.205)
+
+    def rpc_call(self, method: str, params: List[Any], req_id: Optional[int] = None) -> Dict[str, Any]:
+        if self.logical_calls >= MAX_LOGICAL_CALLS:
+            raise RuntimeError(f"MAX_LOGICAL_CALLS reached: {self.logical_calls}")
+
+        self.claim_pace()
+        self.logical_calls += 1
+        if req_id is None:
+            req_id = self.logical_calls
+
+        payload = {"jsonrpc": "2.0", "id": req_id, "method": method, "params": params}
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(self.rpc_url, data=data, headers={"Content-Type": "application/json"})
+
+        t0 = time.time()
+        with urllib.request.urlopen(req, timeout=10.0) as resp:
+            raw_bytes = resp.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw_bytes) > MAX_RESPONSE_BYTES:
+                raise RuntimeError(f"RESPONSE_CAP_EXCEEDED: > {MAX_RESPONSE_BYTES} bytes")
+            self.total_bytes += len(raw_bytes)
+            if self.total_bytes > MAX_TOTAL_BYTES:
+                raise RuntimeError(f"MAX_TOTAL_BYTES reached: {self.total_bytes}")
+            res = json.loads(raw_bytes.decode("utf-8"))
+        dt = time.time() - t0
+
+        record = {
+            "req_id": req_id,
+            "method": method,
+            "params": params,
+            "request_sha256": hashlib.sha256(data).hexdigest(),
+            "response_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+            "bytes_received": len(raw_bytes),
+            "dt_s": dt,
+            "response": res,
+        }
+        self.rpc_records.append(record)
+        return res
+
+    def check_health(self) -> Tuple[bool, str]:
+        cid = self.rpc_call("eth_chainId", []).get("result")
+        sync = self.rpc_call("eth_syncing", []).get("result")
+        bn = self.rpc_call("eth_blockNumber", []).get("result")
+        if not bn:
+            return False, "no_block_number"
+        block = self.rpc_call("eth_getBlockByNumber", [bn, False]).get("result")
+        if not block:
+            return False, "no_block_data"
+        b_ts = int(block["timestamp"], 16)
+        age = time.time() - b_ts
+        is_healthy = (cid == "0x1237" and sync is False and age <= 30.0)
+        msg = f"chainId={cid},syncing={sync},block={int(bn, 16)},age={age:.2f}s"
+        return is_healthy, msg
+
+def compute_v4_slot_base(pool_id_hex: str) -> Tuple[int, int]:
+    pid_bytes = bytes.fromhex(pool_id_hex.removeprefix("0x"))
+    slot6_bytes = (6).to_bytes(32, "big")
+    k = keccak.new(digest_bits=256)
+    k.update(pid_bytes + slot6_bytes)
+    base_int = int.from_bytes(k.digest(), "big")
+    return base_int, base_int + 1
+
+def run_collection(collector: R2Collector) -> Dict[str, Any]:
+    print("[1/4] Checking RPC health...")
+    healthy, hmsg = collector.check_health()
+    if not healthy:
+        raise RuntimeError(f"RPC Unhealthy: {hmsg}")
+    print(f"Health verified: {hmsg}")
+
+    # 1. Collect receipts for 9 unresolved txs
+    print("\n[2/4] Collecting receipts for 9 unresolved txs...")
+    receipt_results = {}
+    for item in UNRESOLVED_9_TXS:
+        full_tx = item["full_tx"]
+        res = collector.rpc_call("eth_getTransactionReceipt", [full_tx])
+        receipt = res.get("result")
+        if not receipt:
+            print(f"Warning: receipt missing for {full_tx}")
+            continue
+
+        bn_hex = receipt.get("blockNumber")
+        bn = int(bn_hex, 16) if bn_hex else None
+        tx_idx_hex = receipt.get("transactionIndex")
+        tx_idx = int(tx_idx_hex, 16) if tx_idx_hex else None
+
+        # Filter logs for recognized Swap events
+        swaps = []
+        for log in receipt.get("logs", []):
+            topics = log.get("topics", [])
+            if not topics:
+                continue
+            t0 = topics[0].lower()
+            if t0 in (SWAP_TOPIC_V2, SWAP_TOPIC_V3, SWAP_TOPIC_V4):
+                swaps.append({
+                    "emitter": log.get("address", "").lower(),
+                    "logIndex": int(log.get("logIndex", "0"), 16),
+                    "topic0": t0,
+                    "topics": topics,
+                    "data": log.get("data"),
+                })
+
+        receipt_results[item["short"]] = {
+            "full_tx": full_tx,
+            "block_number": bn,
+            "transaction_index": tx_idx,
+            "state_block": bn - 1 if bn else None,
+            "swaps_count": len(swaps),
+            "swaps": swaps,
+            "status": "RECEIPT_PROVEN",
+        }
+        print(f"  TX {item['short'][:10]}: block={bn} (expected {item['expected_N']}), diff={bn - item['expected_N']}, swaps={len(swaps)}")
+
+    # 2. Collect V2 pool states at exact N-1
+    print("\n[3/4] Collecting V2 pool states at exact N-1 heights...")
+    v2_results = {}
+    for item in V2_POOLS_TO_READ:
+        pool = item["pool"]
+        block = item["block"]
+        block_hex = hex(block)
+
+        # Call getReserves (0x0902f1ac)
+        res_reserves = collector.rpc_call("eth_call", [{"to": pool, "data": "0x0902f1ac"}, block_hex])
+        # Call token0 (0x0dfe1681)
+        res_t0 = collector.rpc_call("eth_call", [{"to": pool, "data": "0x0dfe1681"}, block_hex])
+        # Call token1 (0xd21220a7)
+        res_t1 = collector.rpc_call("eth_call", [{"to": pool, "data": "0xd21220a7"}, block_hex])
+        # Call factory (0xc45a0155)
+        res_fac = collector.rpc_call("eth_call", [{"to": pool, "data": "0xc45a0155"}, block_hex])
+        # Call fee (0xddca3f43)
+        res_fee = collector.rpc_call("eth_call", [{"to": pool, "data": "0xddca3f43"}, block_hex])
+
+        raw_r = res_reserves.get("result", "")
+        r0, r1 = 0, 0
+        if len(raw_r) >= 130:
+            r0 = int(raw_r[2:66], 16)
+            r1 = int(raw_r[66:130], 16)
+
+        raw_fee = res_fee.get("result", "")
+        fee_val = int(raw_fee, 16) if len(raw_fee) > 2 else None
+
+        v2_results[f"{pool}@{block}"] = {
+            "pool": pool,
+            "state_block": block,
+            "factory": item["factory"],
+            "reserve0": str(r0),
+            "reserve1": str(r1),
+            "token0": "0x" + res_t0.get("result", "")[-40:].lower(),
+            "token1": "0x" + res_t1.get("result", "")[-40:].lower(),
+            "fee_raw": fee_val,
+            "fee_bps": (fee_val / 100.0) if fee_val is not None else None,
+            "status": "V2_STATE_COMPLETE",
+        }
+        print(f"  V2 Pool {pool[:10]} @ {block}: r0={r0}, r1={r1}, fee_raw={fee_val} ({fee_val/100 if fee_val else 'none'} bps)")
+
+    # 3. Collect V4 states at exact N-1 using extsload
+    print("\n[4/4] Collecting V4 slot0 & liquidity at exact N-1 heights via PM extsload...")
+    v4_results = {}
+    for item in V4_13_POOLS_TO_READ:
+        pid = item["pool_id"]
+        block = item["block"]
+        block_hex = hex(block)
+
+        base_slot, liq_slot = compute_v4_slot_base(pid)
+        base_slot_hex = (base_slot).to_bytes(32, "big").hex()
+        liq_slot_hex = (liq_slot).to_bytes(32, "big").hex()
+
+        # Call extsload(base_slot) (selector 0x1e2eaeaf)
+        call_slot0 = "0x1e2eaeaf" + base_slot_hex
+        res_slot0 = collector.rpc_call("eth_call", [{"to": PM_ADDR, "data": call_slot0}, block_hex])
+
+        # Call extsload(liq_slot)
+        call_liq = "0x1e2eaeaf" + liq_slot_hex
+        res_liq = collector.rpc_call("eth_call", [{"to": PM_ADDR, "data": call_liq}, block_hex])
+
+        s0_raw = res_slot0.get("result", "")
+        liq_raw = res_liq.get("result", "")
+
+        sqrt_price = int(s0_raw[-40:], 16) if len(s0_raw) >= 66 else 0
+        liquidity = int(liq_raw, 16) if len(liq_raw) >= 66 else 0
+
+        v4_results[f"{pid}@{block}"] = {
+            "pool_id": pid,
+            "state_block": block,
+            "slot_base": "0x" + base_slot_hex,
+            "raw_slot0": s0_raw,
+            "sqrtPriceX96": str(sqrt_price),
+            "raw_liquidity": liq_raw,
+            "liquidity": str(liquidity),
+            "status": "V4_EXTSLOAD_COMPLETE",
+        }
+        print(f"  V4 Pool {pid[:10]} @ {block}: sqrtPrice={sqrt_price}, liquidity={liquidity}")
+
+    return {
+        "receipt_results": receipt_results,
+        "v2_results": v2_results,
+        "v4_results": v4_results,
+    }
+
+def main() -> int:
+    collector = R2Collector()
+    data = run_collection(collector)
+
+    # Save raw RPC dump
+    rpc_dump_path = collector.raw_cache_dir / "r2_raw_rpc_records.jsonl"
+    with open(rpc_dump_path, "a", encoding="utf-8") as f:
+        for rec in collector.rpc_records:
+            f.write(json.dumps(rec) + "\n")
+
+    print(f"\nSaved {len(collector.rpc_records)} RPC records to {rpc_dump_path}")
+    print(f"Total logical calls: {collector.logical_calls}, total bytes: {collector.total_bytes}")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
