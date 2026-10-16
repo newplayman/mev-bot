@@ -1,0 +1,25 @@
+{
+  "argv": [
+    "tmux",
+    "new-session",
+    "-d",
+    "-s",
+    "c2liq-g31e-20261016T200108Z",
+    "env",
+    "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+    "bash",
+    "/home/ubuntu/ohio_research/g31e-20261016T200108Z/bin/start-live-shadow.sh"
+  ],
+  "shell": "tmux new-session -d -s c2liq-g31e-20261016T200108Z env G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31e-20261016T200108Z bash /home/ubuntu/ohio_research/g31e-20261016T200108Z/bin/start-live-shadow.sh",
+  "execute_now": false,
+  "requires": "separate T1K approval after preflight",
+  "base": "/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+  "conf_sha256": "4d03fb9cdd9f324b91caa2231d45e88a6ad9c561523627fc2a37efe9150af270",
+  "deployment_sums_sha256": "f7d6a02a86a2aff0fc5730b5f274063ad50b2ab548d7ba5954258991a257b579",
+  "inputs": {
+    "universe.json": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+    "layouts.json": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+    "observation_allowlist.json": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+    "evidence.jsonl": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"
+  }
+}

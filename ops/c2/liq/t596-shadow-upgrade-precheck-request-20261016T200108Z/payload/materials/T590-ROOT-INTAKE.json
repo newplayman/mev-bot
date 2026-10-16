@@ -1,0 +1,186 @@
+{
+  "task": "T590",
+  "original_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t590-t570-nodestate-final-audit-20261016T193258Z/evidence-t590-20261016T193258Z",
+  "review_sha256": "507e7273582114989089c77a6eb5492fcef67ed53e291db4a6bbcf65cbe8b7db",
+  "decision": "ACCEPT_COMPONENT_ONLY",
+  "production_restart_approved": false,
+  "all_declared_manifest_entries_match": true,
+  "files": [
+    {
+      "path": "T590-MANIFEST.sha256",
+      "sha256": "f1dc3657779f55e08d00bed3be4da34d4e4043f87bf18858bcd019142ed55aee",
+      "bytes": 3433
+    },
+    {
+      "path": "AUDIT_REPORT.md",
+      "sha256": "1cea910b37ca131b93fb34046ce439472d05af3aa4d9b4c8dba22b98d5ec9a36",
+      "bytes": 10930
+    },
+    {
+      "path": "review.json",
+      "sha256": "507e7273582114989089c77a6eb5492fcef67ed53e291db4a6bbcf65cbe8b7db",
+      "bytes": 7358
+    },
+    {
+      "path": "cli/summary.json",
+      "sha256": "12865e794de7abf2a1c301c41d410f12d24b836c642256cd3a8caf705bdf5f7a",
+      "bytes": 9279
+    },
+    {
+      "path": "cli/engine.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "cli/verification-v2.stdout",
+      "sha256": "a6a64caae0eb1bee84d7ef3f2833e569130fb603c8a162c39710f881f6e70322",
+      "bytes": 1609
+    },
+    {
+      "path": "cli/nodestate-would-send-journal.jsonl",
+      "sha256": "b3b6e2d454c89aae06660a3bfcda1bc0c9d5024dfde959169be60688e60981be",
+      "bytes": 11027
+    },
+    {
+      "path": "cli/engine.out",
+      "sha256": "3220d4e2fc8bd1df99ba4b9958dbac55e4eca2469fac19b2f01c57b095ed872c",
+      "bytes": 14151
+    },
+    {
+      "path": "cli/mock.log",
+      "sha256": "d7f7c5368c601c2f6c9d4631cbe13f5aba1320f4742ab1e9825ada44fe9c8f9c",
+      "bytes": 2041
+    },
+    {
+      "path": "cli/nodestate-events.jsonl",
+      "sha256": "7ad173b1987d0edee93c166c1777a6296665d2fd152c62e18c48b0e94509835c",
+      "bytes": 485690
+    },
+    {
+      "path": "cli/strace-network.txt",
+      "sha256": "8f14db16d24a895c4e3713819a32990dd76067c896f4de6ac28c533031b7c3dc",
+      "bytes": 229005
+    },
+    {
+      "path": "cli/verification.stdout",
+      "sha256": "6225f4dbdf7a0460f2ed19264e54df1ae8b8d7ecb63585ebf79da0fc1e57993e",
+      "bytes": 1213
+    },
+    {
+      "path": "cli/audit-verification-pass.json",
+      "sha256": "4a8dc9e882d48e3ac5deb133d8564424e216c82918685c0f401e37f106eda65a",
+      "bytes": 1835
+    },
+    {
+      "path": "cli/verification.json",
+      "sha256": "e8f446ef71674a26985dfe092cbbc338128c622fede0135c7c40e2722c436130",
+      "bytes": 1343
+    },
+    {
+      "path": "cli/mock-stats.json",
+      "sha256": "2804f4a13305fb1619bd4fa67ec7fb4474d589f991df21c64ddd94c8f8b62a0b",
+      "bytes": 1687
+    },
+    {
+      "path": "cli/verification-v2.json",
+      "sha256": "351284e2053489d75b184e93446ea8dde45a7172610a0922d170ba5a136749f5",
+      "bytes": 1659
+    },
+    {
+      "path": "cli/verification.rc",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "bytes": 2
+    },
+    {
+      "path": "cli/verification-v2.rc",
+      "sha256": "101770a4004c3406015d7e013e2729f1d23b7e8ceb486069d48f2693088cf7c4",
+      "bytes": 3
+    },
+    {
+      "path": "cli/run-record.json",
+      "sha256": "b2641cfe6cc0da8586bffaaee1bb501d7ffcb4a54e262a61397970d8d22bf0e2",
+      "bytes": 1453
+    },
+    {
+      "path": "harness/t570_nodestate_cli_short.py",
+      "sha256": "bae8aa39119d6d72f0c6b9651ed1b8c6c926bce5e0bd59577edf57b7ab72ff44",
+      "bytes": 5811
+    },
+    {
+      "path": "harness/verify_offline.py",
+      "sha256": "1e135cc4be00d2893b284e7b4f974c9ff9e5c3a850771c95e297aabaaff81d7a",
+      "bytes": 7855
+    },
+    {
+      "path": "harness/T570-CLI-ATTEMPT-001.py",
+      "sha256": "f35d80839d0cda379eac3a90d76bb2f3b6b76eac092b92e58298110d97979be5",
+      "bytes": 5605
+    },
+    {
+      "path": "harness/t570_nodestate_cli.py",
+      "sha256": "bae8aa39119d6d72f0c6b9651ed1b8c6c926bce5e0bd59577edf57b7ab72ff44",
+      "bytes": 5811
+    },
+    {
+      "path": "harness/verify_nodestate_record_v2.py",
+      "sha256": "7945061afe6fc76761364e8a3a275dfd6712d07140b25f639317ef6f4659458d",
+      "bytes": 7385
+    },
+    {
+      "path": "harness/verify_nodestate_record.py",
+      "sha256": "a4ee382a44cc882c209323ca69591515581493e794b38b28c959f1df68c6cf5f",
+      "bytes": 6582
+    },
+    {
+      "path": "negative-tests/neg1_tampered_hex/summary.json",
+      "sha256": "12865e794de7abf2a1c301c41d410f12d24b836c642256cd3a8caf705bdf5f7a",
+      "bytes": 9279
+    },
+    {
+      "path": "negative-tests/neg1_tampered_hex/nodestate-would-send-journal.jsonl",
+      "sha256": "b3b6e2d454c89aae06660a3bfcda1bc0c9d5024dfde959169be60688e60981be",
+      "bytes": 11027
+    },
+    {
+      "path": "negative-tests/neg1_tampered_hex/nodestate-events.jsonl",
+      "sha256": "8aea998bb0a417da747c1dbd84200f1b6c7b876de7817de72a07338df8e9a9e8",
+      "bytes": 514163
+    },
+    {
+      "path": "negative-tests/neg1_tampered_hex/strace-network.txt",
+      "sha256": "8f14db16d24a895c4e3713819a32990dd76067c896f4de6ac28c533031b7c3dc",
+      "bytes": 229005
+    },
+    {
+      "path": "negative-tests/neg1_tampered_hex/verification-neg1.json",
+      "sha256": "943d3396225dae1f3d35c12c276b8a01fbfd621807b2e0ad3a654d1f5f2d3484",
+      "bytes": 1895
+    },
+    {
+      "path": "negative-tests/neg2_broken_journal_timing/summary.json",
+      "sha256": "12865e794de7abf2a1c301c41d410f12d24b836c642256cd3a8caf705bdf5f7a",
+      "bytes": 9279
+    },
+    {
+      "path": "negative-tests/neg2_broken_journal_timing/nodestate-would-send-journal.jsonl",
+      "sha256": "a801c008edbf94b69ec8ad86d077afcd9c9e2ac588a864b14b7481ba29e7cd86",
+      "bytes": 10720
+    },
+    {
+      "path": "negative-tests/neg2_broken_journal_timing/verification-neg2.json",
+      "sha256": "6cd9e003f02f6dd337db33189b19f164cc0c116c7da3288f35be85a5a6dbae6f",
+      "bytes": 1914
+    },
+    {
+      "path": "negative-tests/neg2_broken_journal_timing/nodestate-events.jsonl",
+      "sha256": "aaf66d799bdc0c174fe86472d81b47f513e8bf2110f579b5aaf0c70e26de83fa",
+      "bytes": 514149
+    },
+    {
+      "path": "negative-tests/neg2_broken_journal_timing/strace-network.txt",
+      "sha256": "8f14db16d24a895c4e3713819a32990dd76067c896f4de6ac28c533031b7c3dc",
+      "bytes": 229005
+    }
+  ],
+  "intake_utc": "2026-10-16T20:03:02.226899+00:00"
+}

@@ -2904,3 +2904,6 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 证据 ops/c2/liq/t594-final-evidence-intake-20261016T194254Z，非作者review SHA973252a3b2a830020b98c95c8f4fe1614591a1f75699c27fa5fb6b18d5a7ef83/verdict ACCEPT。根抽脚本:132–133直接req_data_bytes==冻结calldata且sha同，不是旧T576只长度/ref自校验。原8负例/审计stdout与rc均保全(未据文件大小推rc)，原全14byte/originalminProfit/N/identity/carry核验由review声明，本级之前T585仅两原件抽核，不冒全14再重算。
 
 作为T588数据审定附加角色证据归档，固定14原final成功+6UNKNOWN、旧CD0不计，6282carry不增；0新RPC、不再收尾采集/为20成功续跑，不当资金/生产税许可。不能替代T579整包A审/readonly/一级首批终审。
+
+| T595 | 进行中 | codex gpt-6.1-sol/high，同作者UUID01a1461a…；actual81604/supervisor81603 | 2026-10-16T19:54:45Z | spec cce778c5；窄税scope收口；0新RPC；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t595-sender-candidate-scope-sol-high-20261016T195445Z |
+| T596 | 预检请求就绪，待一级下发 | 二级按用户明令自行拟精确argv，未另派模型 | 2026-10-16T20:01Z | ops/c2/liq/t596-shadow-upgrade-precheck-request-20261016T200108Z；old2463797/Base3696337在，9642/8548各1；只读账本11/b1a/nonce320/余额相符；0启停 |

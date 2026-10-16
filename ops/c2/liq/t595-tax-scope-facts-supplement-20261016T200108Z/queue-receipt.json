@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "codex",
+    "queue",
+    "--thread",
+    "01a1461a-1d22-7ca1-ad45-218870ea4215",
+    "--message",
+    "T595补充用户事实已落 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t595-tax-scope-facts-supplement-20261016T200108Z/FACTS.md SHA c8219c5efbcd36c69c9eee0df1b09c1383a9f367c3e7f16ef2d6a18cafaa5aa8。按地址记录proxy与CBOR；未有可信源码/编译匹配，不能外推零税；不新RPC/联网、不扩范围、不改原spec冻结SHA。请在交付边界说明引用。"
+  ],
+  "rc": 0,
+  "stdout": "Queued message 01a14653-e31d-7d13-9c41-2b6fb3297ee4 for thread 01a1461a-1d22-7ca1-ad45-218870ea4215.\n",
+  "stderr": "",
+  "delivery_semantics": "queued only; not proof author consumed"
+}

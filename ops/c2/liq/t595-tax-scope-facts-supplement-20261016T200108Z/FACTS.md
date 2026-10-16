@@ -1,0 +1,7 @@
+T595补充事实（用户在本会话提供，0新RPC；不扩实现/研究范围）
+
+旧代码主证据T416 collector-run-1792140483，N89948057：RH WETH 0x0bd7d308f8e1639fab988df18a8011f41eacad73 EIP1967实现0xc6b81b429797e0f555440b70cd99e032d7ae947e，6961B；token 0x5fc5360d0400a0fd4f2af552add042d716f1d168 实现0x68184c449e1a8f34fa18d289737129fd27b66f8f，18644B。不要给该币贴未经核实的USDC名称。aa07a0e9209e16ac99708c3ec70159c6ef3128a3 EIP1967槽0不能证明无其它代理。三池T440 code在N89768837，非source143的N90211074；proxy runtime hash不锁实现，旧点不能外推当前候选。
+
+用户从三现存runtime CBOR提取metadata CID：WETH实现c6b81…为QmNkyMVRrKYE6NN9fLs1Tr1B5fPestHRm6qeBDTv9ragq1(solc0.8.16)；token0x5fc536…实现68184…为QmfCXAisspsNn466DNSiJDkzaMoBm4qpfaSQjj8MfWh457(0.8.28)；aa07为Qmf6XvRCUrgRVy7jvZN6fzPXiJmCUD3VFyXtQh4qY1aBuo(0.8.35)。公开IPFS网关403、Sourcify不可读取，未取得可信源码/编译匹配。不据CID/币名/外观猜标准无税，不新联网、不新增RPC、不扩138币研究。
+
+仅记录已给的原证溯源和边界；生产tax缺口继续fail-closed。把scope机器约束落实；不能用primary/ACCEPT字符串或原件SHA代真实税事实，也不能将历史三币两点外推未来。

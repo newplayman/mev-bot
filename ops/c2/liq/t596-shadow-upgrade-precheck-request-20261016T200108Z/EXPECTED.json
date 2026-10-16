@@ -1,0 +1,39 @@
+{
+  "host": "18.188.1.151",
+  "base": "/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+  "old_base": "/home/ubuntu/ohio_research/g31d-20261016T095343Z",
+  "known_old_pid": 2463797,
+  "old_pid_start_ticks": "40567736",
+  "base_pid": 3696337,
+  "ledger_lines": 11,
+  "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "latest_pending_nonce": 320,
+  "balance_wei": 1797424455911195,
+  "old_connection_count": {
+    "9642": 1,
+    "8548": 1
+  },
+  "future_start_connection_count": {
+    "9642": 0,
+    "8548": 0
+  },
+  "four_inputs": {
+    "universe.json": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+    "layouts.json": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+    "observation_allowlist.json": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+    "evidence.jsonl": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"
+  },
+  "producer_source_manifest_sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+  "producer_evidence_manifest_sha256": "a0cc87692f74e4a56974db6b2c30b76de507101a94b178bdc9dcbd5ff034fc93",
+  "arm_binary_sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+  "original_arm_package_sums_sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd",
+  "staged_deployment_sums_sha256": "f7d6a02a86a2aff0fc5730b5f274063ad50b2ab548d7ba5954258991a257b579",
+  "config_sha256": "4d03fb9cdd9f324b91caa2231d45e88a6ad9c561523627fc2a37efe9150af270",
+  "independent_review_path": "ops/c2/liq/reviews/C2-T590-PRODUCER-NONAUTHOR-20261016T200108Z/originals/review.json",
+  "independent_review_sha256": "507e7273582114989089c77a6eb5492fcef67ed53e291db4a6bbcf65cbe8b7db",
+  "independent_review_commit": "e101108d92a2cfeed425487d789a4094cccbb65e",
+  "payload_tar": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t596-payload-20261016T200108Z.tar",
+  "payload_tar_sha256": "44307815edde6cca9bacb5537eabfa1f8e939d53254eb4607c45c7c9d61b9e7f",
+  "payload_tar_bytes": 20224000,
+  "authority": "request preparation only; no production stage/precheck/start/stop performed by c2"
+}

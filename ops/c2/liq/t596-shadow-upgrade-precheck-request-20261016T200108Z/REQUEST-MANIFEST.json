@@ -1,0 +1,201 @@
+{
+  "files": [
+    {
+      "path": "ASSEMBLY-NOTE.md",
+      "sha256": "09a969ad415b3c0de7bc8d3d63c45aeebe12306fa38287ffa39482493e9870cf",
+      "bytes": 284
+    },
+    {
+      "path": "DEPLOYMENT-SHA256SUMS",
+      "sha256": "f7d6a02a86a2aff0fc5730b5f274063ad50b2ab548d7ba5954258991a257b579",
+      "bytes": 1510
+    },
+    {
+      "path": "DRAFT-live-shadow.conf",
+      "sha256": "4d03fb9cdd9f324b91caa2231d45e88a6ad9c561523627fc2a37efe9150af270",
+      "bytes": 1068
+    },
+    {
+      "path": "EXACT-COMMANDS.json",
+      "sha256": "47b4e4cc539c167b4d64085883c9d482f15d79916d76a499d42538655e7abcae",
+      "bytes": 5189
+    },
+    {
+      "path": "EXPECTED.json",
+      "sha256": "bc86c97ba823da5feb546d82156588cbde04bb93a217d7b729f0eea3608ca981",
+      "bytes": 2167
+    },
+    {
+      "path": "LOCAL-VERIFICATION.json",
+      "sha256": "f4f6b377e2b4accc094749c9a53ea75769dd85ab4018e9f632c184f9badede3e",
+      "bytes": 724
+    },
+    {
+      "path": "PREPARED-START-COMMAND.json",
+      "sha256": "aca7ae7669e3764c85bdf48bc4d5c00aedf26941585cb8cd6d3f38cdce364c75",
+      "bytes": 1201
+    },
+    {
+      "path": "REMOTE-STAGE-ONLY.py",
+      "sha256": "674ba9e62f0591c5c322c2315daa19844e5faa3e42769ed26a6d5071773fe932",
+      "bytes": 551
+    },
+    {
+      "path": "REQUEST-T1K.md",
+      "sha256": "cb7c5e619bb78b02ad2d51ff49f9982f693d89e388506826c5bbb3e4ae98c455",
+      "bytes": 6262
+    },
+    {
+      "path": "WATCH-CONTRACT.json",
+      "sha256": "9c70a6e66e05a43d628558e179ddfdbba45612ed4e29f1a849085726c5db1d38",
+      "bytes": 1386
+    },
+    {
+      "path": "old-file-inventory.py",
+      "sha256": "a114d1f8efde61376ea3aee71c4c949f840ef30da575429a52f316a36aec0f8a",
+      "bytes": 1364
+    },
+    {
+      "path": "originals/live-readonly-retry.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "originals/live-readonly-retry.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "originals/live-readonly-retry.stdout.json",
+      "sha256": "653b2de04ef7ae51d612266ef669f983b6a6d02ab80078c9a660e55f26cc92e2",
+      "bytes": 20786
+    },
+    {
+      "path": "originals/live-readonly.rc",
+      "sha256": "ce8bafb38615aeb5d44ebbabe78ec14ac35a5de87bdc5ad5ea82a72656024ce4",
+      "bytes": 4
+    },
+    {
+      "path": "originals/live-readonly.stderr",
+      "sha256": "08bfd17a68e514b76524c99ed379afed22a749869f2e52fe31169653e76f03be",
+      "bytes": 72
+    },
+    {
+      "path": "originals/live-readonly.stdout.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "originals/old-file-inventory.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "originals/old-file-inventory.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "originals/old-file-inventory.stdout.json",
+      "sha256": "f6cc4be0efa9b83e994cdb1ee96bfc69e906b13349418e3171780de49c73c7c1",
+      "bytes": 2389
+    },
+    {
+      "path": "originals/old-start-live-shadow.sh",
+      "sha256": "ba802ee32d6e1d67057d9356bc7afbd4bd098f6833089d5abb3d1a1d0dedce8a",
+      "bytes": 12859
+    },
+    {
+      "path": "payload/SHA256SUMS",
+      "sha256": "f7d6a02a86a2aff0fc5730b5f274063ad50b2ab548d7ba5954258991a257b579",
+      "bytes": 1510
+    },
+    {
+      "path": "payload/bin/g2-live-shadow",
+      "sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+      "bytes": 7492864
+    },
+    {
+      "path": "payload/bin/start-live-shadow.sh",
+      "sha256": "ba802ee32d6e1d67057d9356bc7afbd4bd098f6833089d5abb3d1a1d0dedce8a",
+      "bytes": 12859
+    },
+    {
+      "path": "payload/config/evidence.jsonl",
+      "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+      "bytes": 11813379
+    },
+    {
+      "path": "payload/config/layouts.json",
+      "sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+      "bytes": 54202
+    },
+    {
+      "path": "payload/config/live-shadow.conf",
+      "sha256": "4d03fb9cdd9f324b91caa2231d45e88a6ad9c561523627fc2a37efe9150af270",
+      "bytes": 1068
+    },
+    {
+      "path": "payload/config/observation_allowlist.json",
+      "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+      "bytes": 105725
+    },
+    {
+      "path": "payload/config/universe.json",
+      "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+      "bytes": 602924
+    },
+    {
+      "path": "payload/config/v2_fee_table.toml",
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "bytes": 6444
+    },
+    {
+      "path": "payload/materials/T570-EVIDENCE-MANIFEST.sha256",
+      "sha256": "a0cc87692f74e4a56974db6b2c30b76de507101a94b178bdc9dcbd5ff034fc93",
+      "bytes": 37580
+    },
+    {
+      "path": "payload/materials/T570-PACKAGE-SHA256SUMS",
+      "sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd",
+      "bytes": 170
+    },
+    {
+      "path": "payload/materials/T570-SOURCE-MANIFEST.sha256",
+      "sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+      "bytes": 26830
+    },
+    {
+      "path": "payload/materials/T590-ROOT-INTAKE.json",
+      "sha256": "de46a5bda8a708fa43deda530b6d30c047dce2dd674906a5a4c724a7f874cacf",
+      "bytes": 6380
+    },
+    {
+      "path": "payload/materials/T590-review.json",
+      "sha256": "507e7273582114989089c77a6eb5492fcef67ed53e291db4a6bbcf65cbe8b7db",
+      "bytes": 7358
+    },
+    {
+      "path": "payload/materials/old-pid-identity-check.py",
+      "sha256": "efae150efcdebc25e0cbe4755fc5120b897bba64574f85a0fa8be328929c9056",
+      "bytes": 373
+    },
+    {
+      "path": "payload/materials/post-stop-zero-check.py",
+      "sha256": "936bb02ad766495049138551c685c5efbf11aac03baa22ab3f6750ec558ff632",
+      "bytes": 553
+    },
+    {
+      "path": "payload/materials/preflight.py",
+      "sha256": "da21fbc0c1da9bd6863a011919d7d973611d236f8cf45b3045e521e82717bb86",
+      "bytes": 8534
+    },
+    {
+      "path": "readonly-inventory.py",
+      "sha256": "5166219898334a6251a4810e60755fee323a8d878d92d03a9548dd20d2325099",
+      "bytes": 3932
+    }
+  ],
+  "payload_tar_sha256": "44307815edde6cca9bacb5537eabfa1f8e939d53254eb4607c45c7c9d61b9e7f",
+  "independent_commit": "e101108d92a2cfeed425487d789a4094cccbb65e"
+}

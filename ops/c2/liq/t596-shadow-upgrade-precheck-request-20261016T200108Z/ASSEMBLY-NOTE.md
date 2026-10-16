@@ -1,0 +1,1 @@
+本地组包脚本末尾读取旧WATCH键名6h_report时KeyError；包/命令/EXPECTED已创建且逐tar核对通过。错误仅在尚未创建的新WATCH请求文件，已按原six_hour_report/gate结构另建WATCH。未重跑组包、未覆盖任何原件、未执行远程stage。

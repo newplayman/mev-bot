@@ -1,0 +1,115 @@
+{
+  "execute_now": false,
+  "target": "ubuntu@18.188.1.151",
+  "new_base": "/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+  "base_bytes": 48,
+  "longest_uds_bytes": 96,
+  "staging_only": {
+    "argv": [
+      "ssh",
+      "-i",
+      "/Users/bendu/.ssh/aws-rh.pem",
+      "-o",
+      "IdentitiesOnly=yes",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=10",
+      "-o",
+      "ControlPath=\"/Volumes/My Passport/Local-Migrations/codex-t2/cm-cliq-rh2-20261016.sock\"",
+      "ubuntu@18.188.1.151",
+      "python3 -c 'import pathlib,tarfile,sys,os\nb=pathlib.Path('\"'\"'/home/ubuntu/ohio_research/g31e-20261016T200108Z'\"'\"');b.mkdir(mode=0o700)\nwith tarfile.open(fileobj=sys.stdin.buffer,mode='\"'\"'r|'\"'\"') as t:\n for m in t:\n  pth=pathlib.PurePosixPath(m.name);assert not pth.is_absolute() and '\"'\"'..'\"'\"' not in pth.parts and (m.isfile() or m.isdir())\n  p=b/m.name\n  if m.isdir():p.mkdir(mode=0o700)\n  else:\n   assert p.parent.is_dir()\n   with p.open('\"'\"'xb'\"'\"') as f:f.write(t.extractfile(m).read())\n   p.chmod(0o700 if m.name.startswith('\"'\"'bin/'\"'\"') else 0o600)\nprint('\"'\"'STAGED_NEW_UNIQUE_BASE_ONLY'\"'\"',b)\n'"
+    ],
+    "stdin_file": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t596-payload-20261016T200108Z.tar",
+    "stdin_sha256": "44307815edde6cca9bacb5537eabfa1f8e939d53254eb4607c45c7c9d61b9e7f",
+    "authorization": "T1K sends preflight request to t2; stage only new base; no runtime start"
+  },
+  "preflight_only": {
+    "argv": [
+      "ssh",
+      "-i",
+      "/Users/bendu/.ssh/aws-rh.pem",
+      "-o",
+      "IdentitiesOnly=yes",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=10",
+      "-o",
+      "ControlPath=\"/Volumes/My Passport/Local-Migrations/codex-t2/cm-cliq-rh2-20261016.sock\"",
+      "ubuntu@18.188.1.151",
+      "python3 /home/ubuntu/ohio_research/g31e-20261016T200108Z/materials/preflight.py"
+    ],
+    "stdout_capture": "new unique local file; exit must0; inspect result.json; old shadow intentionally remains running",
+    "authorization": "T1K sends request to t2"
+  },
+  "later_switch_NOT_APPROVED": {
+    "authorization": "separate T1K cutover approval after preflight PASS",
+    "steps": [
+      {
+        "argv": [
+          "python3",
+          "/home/ubuntu/ohio_research/g31e-20261016T200108Z/materials/old-pid-identity-check.py"
+        ],
+        "require": "exit0 immediately before stop; baseline/STOP/shared host-ledger checks still clear"
+      },
+      {
+        "argv": [
+          "/bin/kill",
+          "-TERM",
+          "2463797"
+        ],
+        "require": "known old PID only, no pkill/tmux kill/KILL escalation; no automatic retry"
+      },
+      {
+        "argv": [
+          "python3",
+          "/home/ubuntu/ohio_research/g31e-20261016T200108Z/materials/post-stop-zero-check.py"
+        ],
+        "require": "wait old exits; both port ESTABLISHED=0; Base3696337 alive; nonzero=no start"
+      },
+      {
+        "argv": [
+          "tmux",
+          "new-session",
+          "-d",
+          "-s",
+          "c2liq-g31e-20261016T200108Z",
+          "env",
+          "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+          "bash",
+          "/home/ubuntu/ohio_research/g31e-20261016T200108Z/bin/start-live-shadow.sh"
+        ],
+        "shell": "tmux new-session -d -s c2liq-g31e-20261016T200108Z env G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31e-20261016T200108Z bash /home/ubuntu/ohio_research/g31e-20261016T200108Z/bin/start-live-shadow.sh",
+        "require": "new run not present, original four inputs/config/package SHA exact, both connections0, shared ledger/STOP clear; one start only"
+      }
+    ]
+  },
+  "later_rollback_NOT_APPROVED": {
+    "authorization": "not automatic; separate T1K approval after recording upgrade failure",
+    "argv": [
+      "tmux",
+      "new-session",
+      "-d",
+      "-s",
+      "c2liq-g31d-rollback-t596-20261016T200108Z",
+      "env",
+      "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31d-20261016T095343Z",
+      "bash",
+      "/home/ubuntu/ohio_research/g31d-20261016T095343Z/bin/start-live-shadow.sh"
+    ],
+    "shell": "tmux new-session -d -s c2liq-g31d-rollback-t596-20261016T200108Z env G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31d-20261016T095343Z bash /home/ubuntu/ohio_research/g31d-20261016T095343Z/bin/start-live-shadow.sh",
+    "conditions": [
+      "new PID uniquely identified and exited under approved stop before old start; both port connections0",
+      "never remove/ignore PERMANENT_STOP on either base or shared host ledger",
+      "old launcher/binary/config/input hashes rechecked; new unique old runs/date output must not exist",
+      "Base3696337 remains alive; no ledger/STOP/key/live config edits; connection budgets carried, not reset"
+    ]
+  },
+  "differences_from_old": [
+    "new install base and tmux session only",
+    "new binary 8b4ee027, same exact old launcher ba802ee3, same v2 fee table 5595032f",
+    "config only four input path prefixes rebound; all other values identical; FULLEXEC=0/NODESTATE=1/receipts/REQUIRE_ELIGIBLE=0",
+    "shared connector ledger unchanged; no wallet ledger, key or sender accessed"
+  ]
+}

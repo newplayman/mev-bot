@@ -1,0 +1,3 @@
+[ESCALATE] T595 同一sol-high作者收紧候选税scope；在途，不是资金放行
+
+实际PID81604，supervisor81603非模型；gpt-6.1-sol/high，UUID 01a1461a-1d22-7ca1-ad45-218870ea4215。spec SHA cce778c5786e620c792151868dabafbc38720372ad59407003ea5f531f862a57，controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t595-sender-candidate-scope-sol-high-20261016T195445Z，新ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z。不重复派。补充proxy/CBOR事实见 ops/c2/liq/t595-tax-scope-facts-supplement-20261016T200108Z/FACTS.md（排队回执不当作已读）。0新RPC/0生产动作；只补候选scope，不把观察false翻为生产真。

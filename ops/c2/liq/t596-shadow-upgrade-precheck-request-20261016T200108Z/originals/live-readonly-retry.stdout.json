@@ -1,0 +1,221 @@
+{
+  "captured_utc": "2026-10-16T20:01:20.176641+00:00",
+  "host": "ip-172-31-17-139",
+  "production_mutations": false,
+  "key_read": false,
+  "ledger": {
+    "path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+    "lines": 11,
+    "sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a"
+  },
+  "known_pids": {
+    "2463797": {
+      "exists": true,
+      "status": {
+        "Name": "g2-live-shadow",
+        "State": "S (sleeping)",
+        "Pid": "2463797",
+        "PPid": "2463754",
+        "VmHWM": "448124 kB",
+        "VmRSS": "173876 kB",
+        "Threads": "12"
+      },
+      "exe": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/bin/g2-live-shadow",
+      "stat_start_ticks": "40567736",
+      "socket_inodes": [
+        "26298857",
+        "26298858",
+        "26297876",
+        "27864480",
+        "26297877",
+        "26297880",
+        "27869281",
+        "27851019",
+        "27869282",
+        "27869283",
+        "27811127",
+        "27830556",
+        "27854106",
+        "27849532",
+        "27835585",
+        "27854492",
+        "27858457",
+        "27846992",
+        "27849531",
+        "27858459"
+      ]
+    },
+    "3696337": {
+      "exists": true,
+      "status": {
+        "Name": "python",
+        "State": "S (sleeping)",
+        "Pid": "3696337",
+        "PPid": "1",
+        "VmHWM": "225536 kB",
+        "VmRSS": "188292 kB",
+        "Threads": "2"
+      },
+      "exe": "/usr/bin/python3.14",
+      "stat_start_ticks": "20533147",
+      "socket_inodes": []
+    }
+  },
+  "connections": [
+    {
+      "table": "tcp",
+      "remote_hex": "86141FAC:25AA",
+      "local_hex": "8B111FAC:D4BA",
+      "remote_port": 9642,
+      "state": "01",
+      "inode": "26297876",
+      "owned_by_known_old": true
+    },
+    {
+      "table": "tcp",
+      "remote_hex": "86141FAC:2164",
+      "local_hex": "8B111FAC:D898",
+      "remote_port": 8548,
+      "state": "01",
+      "inode": "26297880",
+      "owned_by_known_old": true
+    }
+  ],
+  "loadavg": "0.24 0.26 0.23 1/221 3434409",
+  "meminfo": {
+    "MemTotal": "        3915276 kB",
+    "MemAvailable": "    2855896 kB"
+  },
+  "rpc": [
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "eth_getBlockByNumber",
+        "params": [
+          "latest",
+          false
+        ]
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "baseFeePerGas": "0x1407710",
+          "difficulty": "0x1",
+          "extraData": "0xfae987124569138996be9b71d51e4c059c622ed82c1c4fc3290cf633cdb7c280",
+          "gasLimit": "0x4000000000000",
+          "gasUsed": "0xf265c",
+          "hash": "0x9b5dc2de1d8ffc71e45766a36a572db55aca2dce654febdb202e7c25fd6312f5",
+          "l1BlockNumber": "0x18fe47c",
+          "logsBloom": "0x05000080020000010000000200080000000400001004080000000100300000020000000006240004000080000000020080000008042018000000000010800200000020000400400000000408002000000001000000000028000020400000040000000000020000000200008001000a000080000000004001401002d6040082020014000000000000000000000020000009080004010004000202100000000000200000000000001204001120020001000000008200000000000000000804010800000402000000200000000000000000008000000020200108001000100020000000001000000000014240000100000100000100a08000004000000002050100",
+          "miner": "0xa4b000000000000000000073657175656e636572",
+          "mixHash": "0x0000000000000cc000000000018fe47c000000000000003d0000000000000000",
+          "nonce": "0x000000000005d137",
+          "number": "0x56298aa",
+          "parentHash": "0x5b5d855d795bf435dd5b3602bc3947bbba23a4be1bb3652bc989359b5dc97933",
+          "receiptsRoot": "0x2e2245287c3f6413eee121f1e338168c7a0d5bd66b30f9111cbe5250a3f162c8",
+          "sendCount": "0xcc0",
+          "sendRoot": "0xfae987124569138996be9b71d51e4c059c622ed82c1c4fc3290cf633cdb7c280",
+          "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+          "size": "0x1919",
+          "stateRoot": "0x0e61d020e208c9722cb17e15551cc5228b8119f54cddf246e5139852af24de1f",
+          "timestamp": "0x6ad28290",
+          "transactions": [
+            "0x0b886291de283fcbda9d49de5768deeecdae1c31614948e961a432752e203e16",
+            "0x5ea2c1b657e89df84a8c598662a2cc9b14290666b8b347e03c80b21ba4f1ebea",
+            "0x8e7ad4a8cf43861637579560e9644530585e20f243428b1cba0eadfd964b96de",
+            "0x6f5c61d5cfc26986b8ea0373a62563cb4d5ddc3eea487b9c1db6a78be0bfbfb0",
+            "0xd243f4b0081ab83c0e55fef4b47bc6d764e2106666ff2a6f82bf35fc95aaa04e",
+            "0x15b0f229cc0ba43f8d295e4c41f2fc34c13a2a16dbc4c0e738bfacadf8a41e4f",
+            "0x5319b69c30d8a715be67cef190708924589ed561f4f89d610920d06c08361d77",
+            "0x06ae8813ac58d9e8979188d3c72384ada96e02f472f93b6c1f2e8718b9fe3a6e",
+            "0x086399a894ead98a232e9d7946a810c7f01899d0be397597c87ffe33b9045e65",
+            "0x2e77b4e1fc71e61f05ece716e57c35629d9f7870e2bdc38fbd80b96433b00df1"
+          ],
+          "transactionsRoot": "0x7b1fa27973fd75a67b75f8afea67e722318498e7f9288f4d9b49a4f59a00d40a",
+          "uncles": []
+        }
+      },
+      "http_status": 200,
+      "response_sha256": "334aa1688994ad38fa1281380dca0bd82a18c492ae069e00641748b2ca7a2841",
+      "elapsed_ms": 3.0506199691444635
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "eth_getTransactionCount",
+        "params": [
+          "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "latest"
+        ]
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": "0x140"
+      },
+      "http_status": 200,
+      "response_sha256": "1626f267778719bd754c291da880dd75212395bcea538d3fd1a64b8b90843752",
+      "elapsed_ms": 1.2877819826826453
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "eth_getTransactionCount",
+        "params": [
+          "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "pending"
+        ]
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": "0x140"
+      },
+      "http_status": 200,
+      "response_sha256": "611904db180ab44f8af8f07dba0a8187e706155e14baa4f75496e1ddd8c240cf",
+      "elapsed_ms": 1.3284630258567631
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "eth_getBalance",
+        "params": [
+          "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "latest"
+        ]
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": "0x662bf7e34871b"
+      },
+      "http_status": 200,
+      "response_sha256": "e5fe945a1ae9301335a534d20ea5c185927c82717e2b205a2fe7cbb4a54df9b4",
+      "elapsed_ms": 1.3341400190256536
+    }
+  ],
+  "head_age_seconds": 0.1916513442993164,
+  "old_launcher": {
+    "path": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/bin/start-live-shadow.sh",
+    "sha256": "ba802ee32d6e1d67057d9356bc7afbd4bd098f6833089d5abb3d1a1d0dedce8a",
+    "text": "#!/bin/bash\n# G2 LIVE SHADOW (RECORD-ONLY) — MUST BE STARTED BY A HUMAN, in the foreground (tmux/screen). No systemd unit, no cron, no auto-restart.\n# It never submits, never loads a production key, never connects anywhere except 172.31.20.134:9642 (relay WS), 172.31.20.134:8547 (node RPC, read-only) and (v3 nodestate) 172.31.20.134:8548 (the own node newHeads WebSocket, ONE connection, own ledger).\nset -euo pipefail\nBASE=\"${G2_SHADOW_BASE:-/home/ubuntu/ohio_research/g2_live_shadow}\"   # install dir (bin/ config/ runs/ logs/ host-ledger/): must be created by a human beforehand; nothing is auto-created\nCONF=\"${G2_SHADOW_CONF:-$BASE/config/live-shadow.conf}\"\n[ -r \"$CONF\" ] || { echo \"missing config $CONF (copy config/live-shadow.conf.example and edit)\"; exit 2; }\n# shellcheck disable=SC1090\n. \"$CONF\"\n: \"${G2_HOST_LEDGER_DIR:?set G2_HOST_LEDGER_DIR (0700 dir, the SAME for every relay connector on this host)}\"\n: \"${G2_UNIVERSE_FILE:?set G2_UNIVERSE_FILE (pool universe registry JSON, schema g2-universe-v1, produced by tier-2 from the census)}\"\n: \"${G2_UNIVERSE_SHA256:?set G2_UNIVERSE_SHA256 (the sha256 tier-1 approved for that file)}\"\n: \"${G2_MAX_RSS_MB:=1200}\"     # live host: aarch64, 2 vCPU, 3.8 GB\n: \"${G2_NICE:=10}\"\n[ \"$(id -u)\" != \"0\" ] || { echo \"refusing to run as root\"; exit 2; }\n# fail-closed: every directory must already exist with owner=us and mode 0700 (the binary re-validates --allowed-root and the ledger dir itself)\nfor d in \"$BASE\" \"$BASE/runs\" \"$BASE/logs\" \"$G2_HOST_LEDGER_DIR\"; do\n  [ -d \"$d\" ] && [ ! -L \"$d\" ] || { echo \"missing/symlink directory $d — create it by hand first (checklist step 3), refusing to auto-create\"; exit 2; }\n  [ \"$(stat -c %a \"$d\")\" = \"700\" ] && [ \"$(stat -c %u \"$d\")\" = \"$(id -u)\" ] || { echo \"$d must be mode 700 and owned by $(id -un)\"; exit 2; }\ndone\n\n# ---- a previous permanent stop (4xx / challenge) blocks every start until a human removes the flag after tier-1 approval\nif [ -e \"$BASE/PERMANENT_STOP.flag\" ]; then echo \"PERMANENT_STOP.flag present ($(cat \"$BASE/PERMANENT_STOP.flag\")): not starting. Report to tier-1; only tier-1 may authorise removing it.\"; exit 6; fi\n# ---- single instance (flock held for the life of the process; fd 9 is inherited across exec)\nexec 9>\"$BASE/run.lock\"\nflock -n 9 || { echo \"another g2-live-shadow instance already holds $BASE/run.lock\"; exit 3; }\n# ---- optional extra guard: legacy feed lock used by the old R4 / r040-rust-feed process (path to be CONFIRMED read-only first)\nif [ -n \"${G2_LEGACY_FEED_LOCK:-}\" ]; then exec 8>>\"$G2_LEGACY_FEED_LOCK\"; flock -n 8 || { echo \"legacy feed lock $G2_LEGACY_FEED_LOCK is held: the old feed process owns the relay connection. STOP and report to tier-1.\"; exit 4; }; fi\n\n# ---- read-only preflight. No process-table scanning (V006): 9642 occupancy via `ss` WITHOUT -p; process existence only for KNOWN pid files.\nif ss -Htn state established '( dport = :9642 )' 2>/dev/null | grep -q .; then\n  echo \"an ESTABLISHED connection to :9642 already exists on this host (details intentionally not listed).\"\n  echo \"NOT starting (never open a second relay connection). Report to tier-1.\"; exit 4\nfi\nfor pf in \"$BASE/run.pid\" ${G2_KNOWN_PIDFILES:-}; do\n  [ -r \"$pf\" ] || continue\n  pid=\"$(tr -dc '0-9' < \"$pf\" | head -c 10)\"; [ -n \"$pid\" ] || continue\n  if [ -n \"$(ps -o pid= -p \"$pid\" 2>/dev/null)\" ]; then\n    echo \"PID $pid (from $pf) is alive: comm=$(ps -o comm= -p \"$pid\" 2>/dev/null). NOT starting. Report to tier-1.\"; exit 4\n  fi\ndone\n# ---- the universe file defines WHAT is watched: it must exist, be a regular file (no symlink) and match the approved sha256; the sha is written to the start record (binary: LIVE_SHADOW_START.universe + runs/<id>/universe-loaded.json)\n[ -f \"$G2_UNIVERSE_FILE\" ] && [ ! -L \"$G2_UNIVERSE_FILE\" ] || { echo \"universe file $G2_UNIVERSE_FILE missing or a symlink\"; exit 2; }\nUNI_SHA=\"$(sha256sum \"$G2_UNIVERSE_FILE\" | cut -d' ' -f1)\"\n[ \"$UNI_SHA\" = \"$G2_UNIVERSE_SHA256\" ] || { echo \"universe sha256 mismatch: file=$UNI_SHA approved=$G2_UNIVERSE_SHA256\"; exit 5; }\necho \"[start] universe $G2_UNIVERSE_FILE sha256=$UNI_SHA\"\n# ---- (v3.1b) registry schema decides what else is required. rh-pool-universe.v1 (R2 registry) = the registry file PLUS its evidence.jsonl: every pool field is re-checked against that evidence inside the binary,\n#      so the evidence file is pinned by sha256 too (G2_UNIVERSE_EVIDENCE_SHA256, REQUIRED, mismatch = refuse). g2-universe-v1 (hand-made/test format) has no evidence file.\nUNI_SCHEMA=\"$(grep -m1 -o '\"schema\"[[:space:]]*:[[:space:]]*\"[^\"]*\"' \"$G2_UNIVERSE_FILE\" | head -1 | sed 's/^.*:[[:space:]]*\"\\(.*\\)\"$/\\1/')\"\nEVARGS=()\ncase \"$UNI_SCHEMA\" in\n  rh-pool-universe.v1)\n    [ -n \"${G2_UNIVERSE_EVIDENCE_SHA256:-}\" ] || { echo \"set G2_UNIVERSE_EVIDENCE_SHA256 (sha256 of the registry evidence.jsonl that tier-1 approved; the universe schema is rh-pool-universe.v1)\"; exit 2; }\n    case \"$G2_UNIVERSE_EVIDENCE_SHA256\" in *[!0-9a-f]*|\"\") echo \"G2_UNIVERSE_EVIDENCE_SHA256 must be 64 lowercase hex\"; exit 2;; esac\n    [ \"${#G2_UNIVERSE_EVIDENCE_SHA256}\" = \"64\" ] || { echo \"G2_UNIVERSE_EVIDENCE_SHA256 must be 64 lowercase hex\"; exit 2; }\n    EV_FILE=\"${G2_UNIVERSE_EVIDENCE_FILE:-$(dirname \"$G2_UNIVERSE_FILE\")/evidence.jsonl}\"\n    [ -f \"$EV_FILE\" ] && [ ! -L \"$EV_FILE\" ] || { echo \"universe evidence file $EV_FILE missing or a symlink (rh-pool-universe.v1 needs it; set G2_UNIVERSE_EVIDENCE_FILE or put evidence.jsonl next to the universe file)\"; exit 2; }\n    EV_SHA=\"$(sha256sum \"$EV_FILE\" | cut -d' ' -f1)\"\n    [ \"$EV_SHA\" = \"$G2_UNIVERSE_EVIDENCE_SHA256\" ] || { echo \"universe evidence sha256 mismatch: file=$EV_SHA approved=$G2_UNIVERSE_EVIDENCE_SHA256\"; exit 5; }\n    EVARGS=(--universe-evidence \"$EV_FILE\")\n    echo \"[start] universe evidence $EV_FILE sha256=$EV_SHA (schema $UNI_SCHEMA)\"\n    # (v3.1c) V3 storage layouts differ per pool implementation: the per-implementation layout table is REQUIRED for this schema and pinned by sha256 (pools of unknown layout are not loaded; there is no default layout)\n    [ -n \"${G2_UNIVERSE_LAYOUT_SHA256:-}\" ] || { echo \"set G2_UNIVERSE_LAYOUT_SHA256 (sha256 of layouts.json that tier-1 approved; schema rh-pool-universe.v1 has no default V3 layout)\"; exit 2; }\n    case \"$G2_UNIVERSE_LAYOUT_SHA256\" in *[!0-9a-f]*) echo \"G2_UNIVERSE_LAYOUT_SHA256 must be 64 lowercase hex\"; exit 2;; esac\n    [ \"${#G2_UNIVERSE_LAYOUT_SHA256}\" = \"64\" ] || { echo \"G2_UNIVERSE_LAYOUT_SHA256 must be 64 lowercase hex\"; exit 2; }\n    LAY_FILE=\"${G2_UNIVERSE_LAYOUT_FILE:-$(dirname \"$G2_UNIVERSE_FILE\")/layouts.json}\"\n    [ -f \"$LAY_FILE\" ] && [ ! -L \"$LAY_FILE\" ] || { echo \"layout table $LAY_FILE missing or a symlink\"; exit 2; }\n    LAY_SHA=\"$(sha256sum \"$LAY_FILE\" | cut -d' ' -f1)\"\n    [ \"$LAY_SHA\" = \"$G2_UNIVERSE_LAYOUT_SHA256\" ] || { echo \"layout table sha256 mismatch: file=$LAY_SHA approved=$G2_UNIVERSE_LAYOUT_SHA256\"; exit 5; }\n    EVARGS+=(--universe-layouts \"$LAY_FILE\")\n    echo \"[start] V3 layout table $LAY_FILE sha256=$LAY_SHA\"\n    # (v3.1d) per-token transfer-tax table (TAX GATE): REQUIRED for this schema, pinned by sha256. Pools with a TAXED / UNKNOWN-tax token never enter a candidate (shadow AND production).\n    [ -n \"${G2_UNIVERSE_TOKEN_TAX_SHA256:-}\" ] || { echo \"set G2_UNIVERSE_TOKEN_TAX_SHA256 (sha256 of token-tax.json that tier-1 approved; schema rh-pool-universe.v1 has no default tax assumption)\"; exit 2; }\n    case \"$G2_UNIVERSE_TOKEN_TAX_SHA256\" in *[!0-9a-f]*) echo \"G2_UNIVERSE_TOKEN_TAX_SHA256 must be 64 lowercase hex\"; exit 2;; esac\n    [ \"${#G2_UNIVERSE_TOKEN_TAX_SHA256}\" = \"64\" ] || { echo \"G2_UNIVERSE_TOKEN_TAX_SHA256 must be 64 lowercase hex\"; exit 2; }\n    TAX_FILE=\"${G2_UNIVERSE_TOKEN_TAX_FILE:-$(dirname \"$G2_UNIVERSE_FILE\")/token-tax.json}\"\n    [ -f \"$TAX_FILE\" ] && [ ! -L \"$TAX_FILE\" ] || { echo \"token tax table $TAX_FILE missing or a symlink\"; exit 2; }\n    TAX_SHA=\"$(sha256sum \"$TAX_FILE\" | cut -d' ' -f1)\"\n    [ \"$TAX_SHA\" = \"$G2_UNIVERSE_TOKEN_TAX_SHA256\" ] || { echo \"token tax table sha256 mismatch: file=$TAX_SHA approved=$G2_UNIVERSE_TOKEN_TAX_SHA256\"; exit 5; }\n    EVARGS+=(--universe-token-tax \"$TAX_FILE\")\n    echo \"[start] token tax table $TAX_FILE sha256=$TAX_SHA\";;\n  g2-universe-v1)\n    [ -z \"${G2_UNIVERSE_EVIDENCE_SHA256:-}\" ] || echo \"[start] NOTE: G2_UNIVERSE_EVIDENCE_SHA256 ignored (schema g2-universe-v1 has no evidence file)\"\n    [ -z \"${G2_UNIVERSE_LAYOUT_SHA256:-}\" ] || echo \"[start] NOTE: G2_UNIVERSE_LAYOUT_SHA256 ignored (schema g2-universe-v1 = synthetic/test format, standard V3 layout)\"\n    [ -z \"${G2_UNIVERSE_TOKEN_TAX_SHA256:-}\" ] || echo \"[start] NOTE: G2_UNIVERSE_TOKEN_TAX_SHA256 ignored (schema g2-universe-v1 uses the per-pool tax_free flag)\";;\n  *) echo \"universe schema '$UNI_SCHEMA' not recognised (expected rh-pool-universe.v1 or g2-universe-v1)\"; exit 2;;\nesac\n# production hard gate: only pools the registry marks production_eligible=true are loaded; the process refuses to start if none is. Default 0 = shadow (loads all, RECORDS eligibility per candidate leg).\ncase \"${G2_REQUIRE_ELIGIBLE:-0}\" in 0) RQARGS=();; 1) RQARGS=(--require-eligible); echo \"[start] --require-eligible ON (production gate)\";; *) echo \"G2_REQUIRE_ELIGIBLE must be 0 or 1\"; exit 2;; esac\n[ -x \"$BASE/bin/g2-live-shadow\" ] || { echo \"missing $BASE/bin/g2-live-shadow\"; exit 2; }\n( cd \"$BASE\" && grep -v -e DEPLOY-CHECKLIST -e AARCH64-BUILD-ONLY SHA256SUMS | sha256sum -c - ) || { echo \"SHA256SUMS mismatch\"; exit 5; }   # binary, scripts, config only\n\nRUN_ID=\"$(date -u +%Y%m%dT%H%M%SZ)\"\nWD=\"$BASE/runs/$RUN_ID\"                                   # created by the binary (0700); must not exist\nNSARGS=()\nif [ \"${G2_NODESTATE:-1}\" = \"1\" ]; then NSARGS=(--node-ws-url \"${G2_NODE_WS_URL:-ws://172.31.20.134:8548}\" --nodestate-read-mode \"${G2_NODESTATE_READ_MODE:-receipts}\"); echo \"[start] nodestate ENABLED: node newHeads WS ${G2_NODE_WS_URL:-ws://172.31.20.134:8548}, read mode ${G2_NODESTATE_READ_MODE:-receipts}\"; else echo \"[start] nodestate DISABLED (G2_NODESTATE=0)\"; fi\n# informational only (the node may legitimately serve other clients): does this host already hold a WS to the node newHeads port? details intentionally not listed\nif ss -Htn state established '( dport = :8548 )' 2>/dev/null | grep -q .; then echo \"[start] NOTE: an ESTABLISHED connection to :8548 already exists on this host (maybe another client). The nodestate connector still opens ONE connection, gated by its own ledger.\"; fi\nFXARGS=(--fullexec \"${G2_FULLEXEC:-1}\" --fullexec-diff-quarantine \"${G2_FULLEXEC_DIFF_QUARANTINE:-3}\")\n[ \"${G2_FULLEXEC:-1}\" = \"1\" ] || [ \"${G2_NODESTATE:-1}\" = \"1\" ] || { echo \"G2_FULLEXEC=0 requires G2_NODESTATE=1 (nothing would run)\"; exit 2; }\necho \"[start] fullexec=${G2_FULLEXEC:-1} (0 = nodestate-only; the relay feed is still read for the lag measurement), diff-quarantine=${G2_FULLEXEC_DIFF_QUARANTINE:-3}\"\nOFF=()\n[ -n \"${G2_L2_BLOCK_OFFSET:-}\" ] && OFF=(--l2-block-offset \"$G2_L2_BLOCK_OFFSET\")\n# ---- (v3.1b) the Stage-A budget sockets live at $WD/uds/budget.sock and $WD/nodestate/uds/budget.sock; sockaddr_un.sun_path holds 107 bytes + NUL (the binary refuses >=108: \"UDS path exceeds Linux sockaddr_un limit\")\nUDS_LONGEST=\"$WD/nodestate/uds/budget.sock\"; UDS_LEN=\"$(printf '%s' \"$UDS_LONGEST\" | LC_ALL=C wc -c | tr -d ' ')\"\n[ \"$UDS_LEN\" -le 107 ] || { echo \"UDS path would be $UDS_LEN bytes (limit 107): $UDS_LONGEST -- shorten G2_SHADOW_BASE (/runs/RUN_ID adds 22 bytes, the socket suffix 26; default install dir = 89 bytes). Refusing to start.\"; exit 2; }\necho \"[start] longest UDS path $UDS_LEN bytes (<=107 ok)\"\necho \"$WD\" > \"$BASE/run.workdir\"\necho \"[start] $RUN_ID record-only, nice=$G2_NICE, rss_cap=${G2_MAX_RSS_MB}MB, ledger=$G2_HOST_LEDGER_DIR, work_dir=$WD\"\nulimit -c 0\n# env -i: no inherited environment (the binary also refuses any key-like variable NAME). Run as a child (no exec) so the exit code can be inspected; NO restart loop exists.\nenv -i HOME=\"$HOME\" PATH=/usr/bin:/bin LANG=C \\\n  nice -n \"$G2_NICE\" \"$BASE/bin/g2-live-shadow\" \\\n  --allowed-root \"$BASE/runs\" --work-dir \"$WD\" --ledger-dir \"$G2_HOST_LEDGER_DIR\" --v2-fees \"$BASE/config/v2_fee_table.toml\" \\\n  --relay-url \"${G2_RELAY_URL:-ws://172.31.20.134:9642}\" --rpc-url \"${G2_RPC_URL:-http://172.31.20.134:8547}\" \\\n  \"${OFF[@]}\" \"${NSARGS[@]}\" \"${FXARGS[@]}\" --universe \"$G2_UNIVERSE_FILE\" \"${EVARGS[@]}\" \"${RQARGS[@]}\" --word-radius \"${G2_WORD_RADIUS:-2}\" --max-rss-mb \"$G2_MAX_RSS_MB\" --rollup-secs \"${G2_ROLLUP_SECS:-3600}\" --mode shadow \\\n  >>\"$BASE/logs/$RUN_ID.out\" 2>>\"$BASE/logs/$RUN_ID.err\" &\nCHILD=$!\necho \"$CHILD\" > \"$BASE/run.pid\"\nRC=0; wait \"$CHILD\" || RC=$?\necho \"[exit] $RUN_ID rc=$RC\"\nif [ \"$RC\" = \"4\" ]; then\n  echo \"$RUN_ID $(date -u +%FT%TZ) rc=4 PERMANENT_STOP\" > \"$BASE/PERMANENT_STOP.flag\"\n  echo \"PERMANENT STOP (4xx/challenge/ledger). Wrote $BASE/PERMANENT_STOP.flag. DO NOT restart. Report to tier-1.\"\nfi\nexit \"$RC\"\n"
+  },
+  "old_config": {
+    "path": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/config/live-shadow.conf",
+    "exists": true,
+    "sha256": "232f88fac4f71129a1e94596c9796b8851a235c3aa1232d9d32ce0ba64c15125"
+  },
+  "expected_matches": {
+    "ledger": true,
+    "pids": true,
+    "nonce_latest": true,
+    "nonce_pending": true,
+    "balance": true
+  },
+  "all_requested_baseline_matches": true
+}

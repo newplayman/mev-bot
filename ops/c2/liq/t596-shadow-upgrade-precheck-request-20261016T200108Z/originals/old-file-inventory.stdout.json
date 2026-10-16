@@ -1,0 +1,77 @@
+{
+  "new_base_absent": true,
+  "old_files": {
+    "bin/g2-live-shadow": {
+      "sha256": "4b8eee4d4e14ca524ac8cc3312e198bb5e3fe3cc2d4c2db3dbcb5a2db3ee1ef2",
+      "mode": "0o700",
+      "nonsymlink": true
+    },
+    "bin/start-live-shadow.sh": {
+      "sha256": "ba802ee32d6e1d67057d9356bc7afbd4bd098f6833089d5abb3d1a1d0dedce8a",
+      "mode": "0o700",
+      "nonsymlink": true
+    },
+    "config/live-shadow.conf": {
+      "sha256": "232f88fac4f71129a1e94596c9796b8851a235c3aa1232d9d32ce0ba64c15125",
+      "mode": "0o600",
+      "nonsymlink": true
+    },
+    "config/v2_fee_table.toml": {
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "mode": "0o600",
+      "nonsymlink": true
+    },
+    "config/universe.json": {
+      "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+      "mode": "0o600",
+      "nonsymlink": true
+    },
+    "config/layouts.json": {
+      "sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+      "mode": "0o600",
+      "nonsymlink": true
+    },
+    "config/evidence.jsonl": {
+      "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+      "mode": "0o600",
+      "nonsymlink": true
+    },
+    "config/observation_allowlist.json": {
+      "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+      "mode": "0o600",
+      "nonsymlink": true
+    },
+    "run.pid": {
+      "sha256": "b93b90a79724d4dfe6c6f7220afa123278d5e892ac251364413a6ac9d4dc9e6b",
+      "mode": "0o664",
+      "nonsymlink": true,
+      "text": "2463797\n"
+    },
+    "run.workdir": {
+      "sha256": "5eddc1450db6346e3833ce0133d9a08703d3bbb452ace101f4ad54e7ccb9bd5a",
+      "mode": "0o664",
+      "nonsymlink": true,
+      "text": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/runs/20261016T095907Z\n"
+    }
+  },
+  "permanent_stop": false,
+  "host_ledger": {
+    "host-connect.jsonl": {
+      "exists": true,
+      "rows": 9,
+      "sha256": "671619117f9d585838c59e72246926703dfb99b9f08270e929af9eebb1956eca",
+      "permanent_stop_rows": 0
+    },
+    "host-connect-nodews-8548.jsonl": {
+      "exists": true,
+      "rows": 6,
+      "sha256": "e4bca4c24d1117bf012ef99c2da67f3916c3a41a97594d6fd5e145b248ed9015",
+      "permanent_stop_rows": 0
+    }
+  },
+  "disk": {
+    "total": 50884108288,
+    "used": 41321312256,
+    "free": 9546018816
+  }
+}

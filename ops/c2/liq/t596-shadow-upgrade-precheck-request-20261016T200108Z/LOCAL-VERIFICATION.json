@@ -1,0 +1,18 @@
+{
+  "scope": "local packaging verification only; remote preflight/stage not run",
+  "python_ast_parsed": [
+    "readonly-inventory.py",
+    "old-file-inventory.py",
+    "REMOTE-STAGE-ONLY.py",
+    "payload/materials/post-stop-zero-check.py",
+    "payload/materials/old-pid-identity-check.py",
+    "payload/materials/preflight.py"
+  ],
+  "payload_entries_verified": 16,
+  "tar_all_files_match_payload": true,
+  "four_input_sha_vs_actual_live_old": true,
+  "live_baseline_utc": "2026-10-16T20:01:20.176641+00:00",
+  "actual_remote_new_base_absent": true,
+  "no_production_mutations": true,
+  "first_ssh_parse_error_preserved": "originals/live-readonly.stderr; no remote command executed; quoted ControlPath retry succeeded"
+}
