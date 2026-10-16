@@ -475,3 +475,6 @@
 - T297 [DONE-CORRECTED-SAMPLES-COST-PROPOSAL] 2026-10-16T02:25:58.783743+00:00 T295实379s/exit0/4raw绑定+AST成本24/480/$.000144核同；仅提案/当前header仍阻，0新RPC。纠正T294误称嵌入字节错(实际四条同raw)。T296一级裁A+原sonnet fix4在途75min，本线不派；T298生产接线只读SPEC备好待实际PID。
 
 - T298 [IN-PROGRESS-READONLY-WIRING] 2026-10-16T02:26:57.831313+00:00 实9411/retained29275/1200s双wake，model=gemini-3.8-flash effort=high/首轮；新机固定路径/精确PID只读，SSH≤4/远端≤60s，0RPC/key/生产写，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t298-prod-wiring-readonly-4bzjkq8i。fix4原sonnet由一级持有，本线不重复派。
+
+- T299 [IN-PROGRESS-FIX4-NEW-B-FIRST-REVIEW] 2026-10-16T02:37:31.674127+00:00 实际15458/retained99895/1200s双wake；档1/model=gemini-3.8-flash/effort=high/新bridge首轮，独立WT0e2fcae2c，120固定/两真consumer/20+30拒/历史3raw；不是旧T293第三轮，不派作者。
+- T300 [DONE-PARTIAL-READONLY-WIRING] 同时T298实422s，12路径raw事实接受/原部署manifest假SHA与旧fix4状态和自造阈值拒；root新路径纠正，不复跑会覆写旧producer，不启动生产/0RPC。

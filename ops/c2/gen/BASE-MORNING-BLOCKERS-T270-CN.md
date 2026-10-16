@@ -63,3 +63,7 @@ T294：T291矩阵268/268字段核同，独立计30市场/25oracle/12proxy/12aggr
 T296：t2两轮B独审按实际部分收口，不第三派。23局部tests保留，root固定模块来源后真实finalize→template→candidate到严格consumer被schema/block/source三层拒；完整合同不兼容尚未修。六静态差异不是六个全量实跑，trace synthetic局部非完整预飞。A gen真证据bridge范围待一级裁，不碰t2/生产/资金。
 
 T297/298：T295四corrected raw样本与24call/480CU/$0.000144本地模型预算提案已根验，未获窗口执行许可、双源L头仍UNKNOWN。T294误称嵌入原JSON字节也错已撤回，实际只两decoded数值错。一级T296已裁A由原sonnet fix4接完整真实证据桥，gen三业务三测试，c2不重复派；T298独立只读补生产启动脚本/保护路径manifest，未启动任何新生产进程。
+
+T299 fix4：一级已抽核0e2fcae2ca8e8950ae45a667fb2a683fa812492d/120-0-0/5文件+574，bridge已有合成链真实consumer完整接受+20/30负例；非作者首B审待实核。新版仍不是可运行钱码：①SCALE_FACTOR单常量填多槽语义待t2属主确认；②多非零feed无完整round证据暂UNKNOWN，不外推30全准入；③真实unsigned_tx provider未实现，属t2钱码须用户在t2-c112本人授权，没provider必须UNKNOWN。t2两消费者SHA仍1a3c2d7e/32aa1a78，不改sender/continuous；生产启停/真钱不在本次独审范围。
+
+T300：T298只读元数据12路径及已知PID实核，生产watchlist仍cbec/candidate仍627；启动script及offset路径可作为部署前重核基线。原manifest假1ed完整SHA/旧fix4未交状态/自造>=63/120秒阈值不采，root更正清单只草案。配置/cwd/保护语义仍UNKNOWN；新0e2 gen portable组件也尚未重封，旧T287只1ed。T299 fix4独审实际15458在途，三项t2残余不自动消失。
