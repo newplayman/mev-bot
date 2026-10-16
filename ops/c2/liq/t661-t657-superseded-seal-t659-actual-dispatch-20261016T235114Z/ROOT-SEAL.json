@@ -1,0 +1,20 @@
+{
+  "task": "T661",
+  "T657_status": "SUPERSEDED_DIRECTION_RETAINED_NOT_FINAL_STAGING_ACCEPTANCE",
+  "manifest_members_checked": 28,
+  "sha_errors": [],
+  "original_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z/evidence",
+  "no_retest_of_superseded_implementation": true,
+  "old_exit": {
+    "actual_pid": 26482,
+    "rc": 0,
+    "log_bytes": 116235,
+    "end_utc": "2026-10-16T23:50:05.498582+00:00"
+  },
+  "next_actual_pid": 29951,
+  "next_start_utc": "2026-10-16T23:50:09.342498+00:00",
+  "no_concurrent_writers": true,
+  "next_spec_sha256": "f9d11b6650af119140eebec46446ce5f8bf644461e2cccc1eecdc2f42ddd02dc",
+  "next_scope": "T628 minimal two-helper adaptation only; max3 code/test files",
+  "no_remote_rpc_production": true
+}

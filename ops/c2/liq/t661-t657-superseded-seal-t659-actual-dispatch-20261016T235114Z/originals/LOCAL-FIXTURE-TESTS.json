@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-B",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z/evidence/local_fixture_tests.py"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z/tmp",
+  "environment": {
+    "PYTHONPYCACHEPREFIX": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z/tmp/pycache"
+  },
+  "initial_fixture_author_error_retained": "tests/initial-attempt/",
+  "latest_prior_pass_retained": "tests/attempt3/",
+  "outputs": [
+    {
+      "bytes": 0,
+      "path": "tests/stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 977,
+      "path": "tests/stderr.txt",
+      "sha256": "152288e4d4763b954785c7e878efb9c934f179b0098c6e0c0dfc3156e1e63854"
+    },
+    {
+      "bytes": 2,
+      "path": "tests/rc.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  ],
+  "rc": "0",
+  "schema": "T657_LOCAL_FIXTURE_TESTS/v1",
+  "temp_fixture_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z/tmp",
+  "test_count": 12,
+  "tests": [
+    "test_absolute_path_rejected",
+    "test_corrupt_archive_payload_fails_fixed_archive_sha",
+    "test_duplicate_name_rejected",
+    "test_existing_stage_refused_without_overwrite",
+    "test_existing_symlink_stage_refused_without_following",
+    "test_main_rejects_path_arguments_and_ignores_destination_env",
+    "test_member_payload_sha_rejected",
+    "test_parent_traversal_rejected",
+    "test_real_tar_29_members_full_hash_and_stage_bytes",
+    "test_second_call_after_success_refused",
+    "test_symlink_member_rejected",
+    "test_wrong_member_sha_manifest_rejected"
+  ]
+}
