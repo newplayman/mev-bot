@@ -1,0 +1,35 @@
+{
+  "cases": [
+    {
+      "case": "settled_positive",
+      "result": "PASS"
+    },
+    {
+      "case": "L1_absent_remains_UNKNOWN",
+      "result": "UNKNOWN_NOT_IN_RECEIPT"
+    },
+    {
+      "case": "canonical_mismatch",
+      "result": "REJECT",
+      "reason": "NONCANONICAL"
+    },
+    {
+      "case": "balance_fee_mismatch",
+      "result": "REJECT",
+      "reason": "BALANCE_FEE_MISMATCH"
+    },
+    {
+      "case": "pending_ledger",
+      "result": "REJECT",
+      "reason": "LEDGER_SETTLEMENT_PENDING_OR_MISMATCH"
+    },
+    {
+      "case": "nonce_drift",
+      "result": "REJECT",
+      "reason": "NONCE_NOT_EXACTLY_PLUS_ONE"
+    }
+  ],
+  "count": 6,
+  "network_requests": 0,
+  "fixtures": "synthetic only; no actual signature"
+}

@@ -1721,3 +1721,19 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - readonly后本线只lstat key：ubuntu/0600/regular/65B/nlink1/非链接，未打开内容；t2原报告同口径。生产账本6行81020cf0与readonly副本一致，永久artifact可由冻结_load重载；本线未写账。
 - 新原件ops/c2/liq/t466-smoke-readonly-final-intake-20261016T111440Z，COLLECTION-METADATA/ROOT-RPC33-CHECK/原stdout stderr exit/每RPC raw/result全文齐；未来live完整命令在EXACT-COMMANDS，readonly/live恰四差mode/out/ledger/lock。t2报告已原样附。
 - 独审1c6de080b、level1 b77ae6cb1、专项e62816a1f及用户v3已贴A不变；请最终终审。终审前0签发。bootstrap10/17 00Z到期后须重做。此请求不是向t2下执行指令。
+
+## T467/T468 2026-10-16T11:25:02.674728+00:00
+[DONE] T467 只读冒烟收尾脚本已备，未因无tx而伪运行。
+
+- 脚本ops/c2/liq/t467-smoke-closeout-readonly-20261016T111931Z/verify_smoke_readonly.py SHAc7efc7d1514aaf4506dbc1abfebe534557d5ea97442077fb468b7406c67dfb04，只读自家8547/最多9RPC/≤2rps；核chain/sync/headage≤30、canonical深度≥15、预期revert、nonce+1、gasUsed×effectiveGasPrice=余额差、reserve→唯一settle/累计/无UNKNOWN。
+- 仅从已知txhash开始；无回执/账本未settle/对账不一致PENDING_OR_UNKNOWN，不轮询、不补账、不取生产锁、无key读/签发；onchain tx签名r/s/v也排除不落盘，gasUsedForL1缺失明确UNKNOWN。
+- 6离线例证：合成正例、缺L1仍UNKNOWN、canonical错/余额错/账本pending/nonce漂移拒绝，0RPC。未运行生产脚本，当前无txhash且新UNKNOWN，应保留现场。
+
+[ESCALATE] T468 新授权段已起草交T1J逐SHA审，用户贴前0改码0写账0重试。
+
+- USER-AUTH-DRAFT.txt SHA20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4，目录ops/c2/liq/t468-smoke-finalgate-newscope-draft-20261016T112420Z。仅费用闸实际签名字段口径+签名器后移/key_read真实+新rid最窄终态+完整自闸后再1次smoke，帽/累计/底线/熔断/窗口全不扩。
+- 新rid rh-smoke-26553611c0af462da7698afc7af0ae60，reserve9454536000000，nonce319，8行a479103b；旧3e5ddb06终态可读必须保留，新永久证据目录不复用旧目录，不通用释放，不删旧行或证据。
+- 同轮nonce319/余额1798090000727195、无final-sign-gate/submit-audit/任何上链痕迹及ledgerSHA全一致才准单次追加；旧末轮唯一live已消耗。先独审/新18键/专项审，再持锁追加，再readonly/stat/最终终审，才再1次。
+- 11:20根只读证：账本8行a479103b/seq7未知、final-sign-gate与submit-audit均不存在，未知不能自行清。T2日志FINAL_SIGN_COST_CAP_BOUNDARY与T1J11:22成本误拦结论一致。
+- key口径更正：冻结early_smoke先构造signer再final_gate，故本次key确已读、未签出、未提交；stdout的false不能采。本线未读key，已将该事实报T1J。
+- 原生重建程序/签名提交原语/冻结合约及未列闸仍不改；必要source/material pin/gas审核绑定允许更新但规则金额不变。bootstrap10/17 00Z到期后须重做。当日proof和旧readonly不能成为本次新改版永久资格。
