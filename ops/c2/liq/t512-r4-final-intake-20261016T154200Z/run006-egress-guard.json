@@ -1,0 +1,1 @@
+{"allowed_loopback_socket_ops": [{"host": "127.0.0.1", "op": "connect"}, {"host": "127.0.0.1", "op": "connect"}], "blocked_external_attempts": [], "external_attempt_count": 0, "policy": "loopback-only"}

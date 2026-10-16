@@ -1,0 +1,528 @@
+# T506 R4 相对 T500 候选逐文件差异
+
+基线 T500 SOURCE-MANIFEST SHA256：`0e042112788e1c828e215f01bdd33bf06f03f89b5398cbe413311f05fa97e7f7`。冻结文件和其他基线文件保留原字节。新增 T499 fixture 原字节 SHA256：`bd744c6672f31a0241d16547318507309403e96efb7a84dfd4b892b2dd0e3175`，9,786 bytes；T459 fixture 原字节 SHA256：`3957c0b70b0078221487382b31ecb8ac08903b94131c19732a4bbd98be668645`，14,433 bytes。
+
+变更清单：
+
+- `src/arb_runtime_adapter.py`：桥输出只在原始 BOUND 校验后生成 unsigned N+1 maxBlock 变体；签前重验 transformed SHA；回滚计数/日费重放与状态规则。
+- `src/frozen_bridge_binding.py`：新增单词 maxBlock 原位收紧函数，调用同一冻结 builder/decoder；原始 BOUND 不转移给变换字节。
+- `src/tests/test_runtime_bridge_adapter.py`：把旧 N+8 直接拒绝断言更新为“未变换的原字节不可进入 R4 intent”。
+- `src/tests/test_t506_r4_policy_and_tightening.py`：新增 16 项真实样本、负例和账本策略测试。
+- `fixtures/bridge/five_samples_output_1792163373.json`：从 T499 原字节新增。
+- `SOURCE-MANIFEST.json`：38 项候选源码/fixture manifest；旧 T500 manifest 另存为 `SOURCE-MANIFEST-T500.json`。
+
+以下是全部文本代码差异；新增 raw fixture 和 manifest 以文件 hash 清单核对。
+
+```diff
+--- T500/src/arb_runtime_adapter.py
++++ T506/src/arb_runtime_adapter.py
+@@ -25,7 +25,8 @@
+ import arb_candidate as ac
+ from eth_utils import keccak, to_checksum_address
+ from sender_primitive import R2Submitter, build_signing_dict, official_submit_post
+-from frozen_bridge_binding import BridgeBindingError, bind_sender_record, verify_posthoc_records
++from frozen_bridge_binding import (BridgeBindingError, bind_sender_record, bind_sender_record_tightened,
++                                   verify_posthoc_records)
+ 
+ 
+ CONFIG_SCHEMA = "t434-arb-runtime-config/v1"
+@@ -505,6 +506,7 @@
+     attempts: dict[str, int]
+     last_proof_day: str
+     proof_covered_through_nonce: int
++    consecutive_reverts: int
+ 
+ 
+ def verify_native_ledger(path_value: str | Path, *, expected_owner: str,
+@@ -652,7 +654,7 @@
+     state = LedgerState(sha256(raw), previous or "", len(events), daily, int(cumulative), nonce,
+                         tuple(sorted(used | set(imported_attempts["nonces"]))), tuple(pending.values()),
+                         unknown, stopped, rollbacks, dict(imported_attempts["counts"]),
+-                        str(last_day), int(proof_covered_nonce))
++                        str(last_day), int(proof_covered_nonce), consecutive_reverts)
+     return events, state, imported_attempts
+ 
+ 
+@@ -678,6 +680,30 @@
+         "attempt_counts": state.attempts,
+         "attempt_history_sha256": attempts_sha,
+     }
++
++
++def approved_rollback_cap_wei(usd_rollback_cap_wei: int | None) -> int:
++    """Legacy approval field is an already-approved wei cap; no price conversion here."""
++    if type(usd_rollback_cap_wei) is not int or usd_rollback_cap_wei < 0:
++        raise GateFailure("USD_APPROVED_ROLLBACK_CAP_REQUIRED")
++    return min(usd_rollback_cap_wei, ac.NATIVE_WEI.REVERT_DAY_CAP)
++
++
++def _apply_rollback_settlement(state: dict[str, Any], *, day: str, fee: int, reverted: bool,
++                               net_profit_wei: int, rollback_cap_wei: int) -> None:
++    if (type(fee) is not int or fee < 0 or type(reverted) is not bool
++            or type(net_profit_wei) is not int or type(rollback_cap_wei) is not int or rollback_cap_wei < 0):
++        raise GateFailure("ROLLBACK_SETTLEMENT_FIELDS_INVALID")
++    if reverted:
++        day_total = state["rollback_by_day"].get(day, 0) + fee
++        state["rollback_by_day"][day] = day_total
++        state["consecutive_reverts"] += 1
++        if state["consecutive_reverts"] >= 10 or (day_total > 0 and day_total >= rollback_cap_wei):
++            state["stopped"] = True
++    elif net_profit_wei <= 0:
++        state["stopped"] = True
++    else:
++        state["consecutive_reverts"] = 0
+ 
+ 
+ def _chain_event(event: dict[str, Any], previous: str | None, seq: int) -> dict[str, Any]:
+@@ -740,7 +766,8 @@
+         return event
+ 
+     def load(self, *, config: RuntimeConfig, native_state: LedgerState,
+-             attempts: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
++             attempts: dict[str, Any], rollback_cap_wei: int | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
++        rollback_limit = approved_rollback_cap_wei(rollback_cap_wei)
+         _, raw = read_regular(self.path)
+         if not raw.endswith(b"\n") or not raw:
+             raise GateFailure("ARB_EXTENSION_TORN_OR_EMPTY")
+@@ -776,6 +803,7 @@
+             "pending": {}, "unknown": native_state.unknown,
+             "stopped": native_state.stopped,
+             "rollback_by_day": dict(native_state.rollback_by_day),
++            "consecutive_reverts": native_state.consecutive_reverts,
+             "last_event_sha256": prev,
+             "events": events,
+         }
+@@ -840,13 +868,20 @@
+                 state["daily_spent_wei"][day] += delta
+                 state["cumulative_spent_wei"] += delta
+                 state["next_nonce"] = max(state["next_nonce"], int(reserve["nonce"]) + 1)
+-                state["rollback_by_day"][day] = state["rollback_by_day"].get(day, 0) + (fee if event.get("reverted") is True else 0)
+-                if event.get("net_loss") is True or event.get("reverted") is True:
+-                    state["stopped"] = True
++                reverted = event.get("reverted")
++                net_profit = event.get("net_profit_wei")
++                status = event.get("status", 0 if reverted is True else 1)
++                if (type(reverted) is not bool or type(net_profit) is not int
++                        or type(status) is not int or status not in (0, 1) or (status == 0) != reverted):
++                    raise GateFailure("ARB_EXTENSION_SETTLEMENT_POLICY_FIELDS_INVALID")
++                _apply_rollback_settlement(state, day=day, fee=fee, reverted=reverted,
++                                           net_profit_wei=net_profit, rollback_cap_wei=rollback_limit)
+             elif typ == "stop":
+                 state["stopped"] = True
+             else:
+                 raise GateFailure("ARB_EXTENSION_EVENT_UNKNOWN")
++        if any(total > 0 and total >= rollback_limit for total in state["rollback_by_day"].values()):
++            state["stopped"] = True
+         if native_state.pending or native_state.unknown or native_state.stopped:
+             state["stopped"] = True
+         return events, state
+@@ -1070,6 +1105,8 @@
+     bridge_final_sha256: str
+     bridge_min_profit_wei: int
+     bridge_max_block: int
++    bridge_original_sha256: str | None = None
++    bridge_observed_head: int | None = None
+ 
+     @classmethod
+     def load(cls, path_value: str | Path) -> "RuntimeIntent":
+@@ -1082,8 +1119,8 @@
+             raise GateFailure("INTENT_BRIDGE_BINDING_REQUIRED")
+         try:
+             prepared_block = doc["prepared_block"]
+-            proof = bind_sender_record(bridge_input, prepared_block=prepared_block, now_epoch=int(time.time()),
+-                                       provided_calldata=doc.get("calldata"))
++            proof = bind_sender_record_tightened(bridge_input, observed_head=prepared_block, now_epoch=int(time.time()),
++                                                  provided_original_calldata=doc.get("calldata"))
+             target = doc["to"]
+             owner = doc["owner"]
+             value_wei = doc["value_wei"]
+@@ -1095,14 +1132,15 @@
+                 raise GateFailure("INTENT_BRIDGE_VALUE_NOT_ZERO")
+             return cls(
+                 chain_id=doc["chain_id"], to=target, owner=owner, value_wei=value_wei,
+-                calldata=proof["calldata"], prepared_block=prepared_block,
++                calldata=proof["transformed_calldata"], prepared_block=prepared_block,
+                 prepared_block_hash=doc["prepared_block_hash"], prepared_unix_ns=doc["prepared_unix_ns"],
+                 prepared_max_fee_per_gas_wei=doc["prepared_max_fee_per_gas_wei"], measured_gas=doc["measured_gas"],
+                 gas_evidence_path=Path(doc["gas_evidence_path"]), gas_evidence_sha256=doc["gas_evidence_sha256"],
+                 tax_evidence_path=Path(doc["tax_evidence_path"]), tax_evidence_sha256=doc["tax_evidence_sha256"],
+                 kind=doc["kind"], tax_state=doc["tax_state"], gas_includes_l1=doc["gas_includes_l1"],
+-                bridge_binding=bridge_input, bridge_final_sha256=proof["sha256"],
+-                bridge_min_profit_wei=proof["min_profit_wei"], bridge_max_block=proof["max_block"],
++                bridge_binding=bridge_input, bridge_final_sha256=proof["transformed_sha256"],
++                bridge_min_profit_wei=proof["min_profit_wei"], bridge_max_block=proof["transformed_max_block"],
++                bridge_original_sha256=proof["original_sha256"], bridge_observed_head=proof["observed_head"],
+             )
+         except GateFailure:
+             raise
+@@ -1116,13 +1154,15 @@
+     if type(intent.chain_id) is not int or intent.chain_id != config.chain_id:
+         raise GateFailure("INTENT_CHAIN_ID_MISMATCH")
+     try:
+-        bridge_proof = bind_sender_record(intent.bridge_binding, prepared_block=intent.prepared_block,
+-                                          now_epoch=now_epoch, provided_calldata=intent.calldata)
++        bridge_proof = bind_sender_record_tightened(intent.bridge_binding, observed_head=intent.prepared_block,
++            now_epoch=now_epoch, provided_transformed_calldata=intent.calldata)
+     except BridgeBindingError as exc:
+         raise GateFailure(exc.code) from None
+-    if (bridge_proof["sha256"] != intent.bridge_final_sha256
++    if (bridge_proof["transformed_sha256"] != intent.bridge_final_sha256
++            or bridge_proof["original_sha256"] != intent.bridge_original_sha256
++            or bridge_proof["observed_head"] != intent.bridge_observed_head
+             or bridge_proof["min_profit_wei"] != intent.bridge_min_profit_wei
+-            or bridge_proof["max_block"] != intent.bridge_max_block):
++            or bridge_proof["transformed_max_block"] != intent.bridge_max_block):
+         raise GateFailure("INTENT_BRIDGE_PROOF_MISMATCH")
+     to = _strict_checksum(intent.to, "INTENT_TO_NOT_EIP55")
+     owner = _strict_checksum(intent.owner, "INTENT_FROM_NOT_EIP55")
+@@ -1152,7 +1192,7 @@
+              for leg in plan.legs]
+     expected_tokens = sorted({plan.token_quote, *[leg.token_in for leg in plan.legs], *[leg.token_out for leg in plan.legs]})
+     if (gas.get("measured_gas") != intent.measured_gas or gas.get("l1_included") is not True
+-            or gas.get("calldata_sha256") != sha256(bytes.fromhex(intent.calldata[2:]))
++            or gas.get("calldata_sha256") != intent.bridge_original_sha256
+             or gas.get("route_sha256") != sha256(canonical_json(route))
+             or tax.get("state") != "known_zero_tax" or tax.get("covered_tokens") != expected_tokens):
+         raise GateFailure("INTENT_GAS_OR_TAX_SOURCE_BINDING_INVALID")
+@@ -1266,9 +1306,9 @@
+     day_remaining = day_limit - day_paid_and_reserved
+     cumulative_remaining = ENVELOPE_CAP_WEI - cumulative_paid_and_reserved
+     floor_remaining = balance_wei - FLOOR_WEI
+-    rollback_limit = min(usd_rollback_cap_wei, ac.NATIVE_WEI.REVERT_DAY_CAP)
+-    if rollback_today_wei > rollback_limit:
+-        raise GateFailure("ROLLBACK_APPROVED_CAP_EXCEEDED")
++    rollback_limit = approved_rollback_cap_wei(usd_rollback_cap_wei)
++    if rollback_today_wei > 0 and rollback_today_wei >= rollback_limit:
++        raise GateFailure("ROLLBACK_APPROVED_CAP_REACHED")
+     effective = min(one_attempt, day_remaining, cumulative_remaining, floor_remaining)
+     if worst_case_cost_wei > effective or effective < 0:
+         raise GateFailure("NATIVE_WEI_BUDGET_CAP_EXCEEDED", cost=worst_case_cost_wei, cap=max(0, effective),
+@@ -1322,7 +1362,8 @@
+                                                      attempt_history_path=config.attempt_history_path)
+     _validate_approval_matches_ledger(bundle, native_state, config)
+     extension = ArbExtensionLedger(config.extension_ledger_path)
+-    events, state = extension.load(config=config, native_state=native_state, attempts=attempts)
++    events, state = extension.load(config=config, native_state=native_state, attempts=attempts,
++                                   rollback_cap_wei=approved_rollback_cap_wei(bundle.usd_rollback_cap_wei))
+     if events[0].get("schema_approval_sha256") != bundle.document_hashes["arb_ledger_extension_approval"]:
+         raise GateFailure("ARB_EXTENSION_SCHEMA_APPROVAL_HASH_MISMATCH")
+     state["source_ledger_sha256"] = native_state.source_sha256
+@@ -1611,12 +1652,29 @@
+                                 "effective_gas_price_wei": settlement["effective_gas_price_wei"],
+                                 "actual_profit_wei": settlement["actual_profit_wei"],
+                                 "net_profit_wei": settlement["net_profit_wei"],
++                                "status": settlement["status"],
+                                 "reverted": settlement["reverted"],
+                                 "confirmations": closeout["confirmations"],
+                                 "balance_delta_wei": snapshot.balance_wei - balance_after}, lock=lock)
+-            if settlement["reverted"] or settlement["net_profit_wei"] <= 0:
+-                self.ledger.append({"event": "stop", "reason": "NET_LOSS_OR_REVERT", "attempt_id": attempt_id}, lock=lock)
++            if settlement["status"] == 1 and settlement["net_profit_wei"] <= 0:
++                self.ledger.append({"event": "stop", "reason": "STATUS_1_NET_PROFIT_NONPOSITIVE",
++                                    "attempt_id": attempt_id}, lock=lock)
+                 raise GateFailure("NET_LOSS_OR_REVERT_PERMANENT_STOP")
++            if settlement["status"] == 0:
++                policy_state = {"rollback_by_day": dict(state["rollback_by_day"]),
++                                "consecutive_reverts": state["consecutive_reverts"], "stopped": False}
++                _apply_rollback_settlement(policy_state, day=day, fee=settlement["actual_fee_wei"],
++                    reverted=True, net_profit_wei=settlement["net_profit_wei"],
++                    rollback_cap_wei=approved_rollback_cap_wei(self.bundle.usd_rollback_cap_wei))
++                if policy_state["stopped"]:
++                    self.ledger.append({"event": "stop", "reason": "ROLLBACK_CAP_OR_TEN_CONSECUTIVE",
++                                        "attempt_id": attempt_id}, lock=lock)
++                    raise GateFailure("ROLLBACK_LIMIT_REACHED_PERMANENT_STOP")
++                return {"status": "settled_rollback", "tx_hash": tx_hash, "attempt_id": attempt_id,
++                        "submit_calls": submitter.calls, "confirmations": closeout["confirmations"],
++                        "settlement": settlement, "budget": budget,
++                        "consecutive_reverts": policy_state["consecutive_reverts"],
++                        "rollback_today_wei": policy_state["rollback_by_day"].get(day, 0)}
+             return {"status": "settled", "tx_hash": tx_hash, "attempt_id": attempt_id,
+                     "submit_calls": submitter.calls, "confirmations": closeout["confirmations"],
+                     "settlement": settlement, "budget": budget}
+```
+
+```diff
+--- T500/src/frozen_bridge_binding.py
++++ T506/src/frozen_bridge_binding.py
+@@ -195,3 +195,49 @@
+     if proof["max_block"] != block + 1:
+         _fail("BRIDGE_MAX_BLOCK_NOT_N_PLUS_ONE")
+     return proof
++
++
++MAX_BLOCK_WORD_OFFSET = 4 + 32 * 6
++
++def bind_sender_record_tightened(item: Any, *, observed_head: Any, now_epoch: Any,
++                                 provided_original_calldata: Any = None,
++                                 provided_transformed_calldata: Any = None) -> dict[str, Any]:
++    """Prove original BOUND bytes, then reduce only maxBlock to observed_head + 1."""
++    proof = bind_posthoc_record(item)
++    head = _int(observed_head, "BRIDGE_OBSERVED_HEAD_INVALID")
++    now = _int(now_epoch, "BRIDGE_NOW_INVALID")
++    if head < proof["block"]:
++        _fail("BRIDGE_OBSERVED_HEAD_BEFORE_SOURCE_BLOCK")
++    if proof["deadline"] <= now:
++        _fail("BRIDGE_DEADLINE_EXPIRED")
++    if provided_original_calldata is not None and (not isinstance(provided_original_calldata, str)
++            or provided_original_calldata.lower() != proof["calldata"].lower()):
++        _fail("BRIDGE_ORIGINAL_CALLDATA_MISMATCH")
++    tightened_max = head + 1
++    if tightened_max > proof["max_block"]:
++        _fail("BRIDGE_MAX_BLOCK_CANNOT_BE_TIGHTENED_WITHIN_SOURCE_BOUND")
++    original_raw = bytes.fromhex(proof["calldata"][2:])
++    if len(original_raw) < MAX_BLOCK_WORD_OFFSET + 32:
++        _fail("BRIDGE_MAX_BLOCK_WORD_MISSING")
++    before = frozen_decode_plan(proof["calldata"])
++    if int(before["max_block_number"]) != proof["max_block"]:
++        _fail("BRIDGE_ORIGINAL_MAX_BLOCK_DECODE_MISMATCH")
++    transformed_raw = bytearray(original_raw)
++    transformed_raw[MAX_BLOCK_WORD_OFFSET:MAX_BLOCK_WORD_OFFSET + 32] = tightened_max.to_bytes(32, "big")
++    transformed = "0x" + bytes(transformed_raw).hex()
++    after = frozen_decode_plan(transformed)
++    if after != dict(before, max_block_number=tightened_max) or transformed_raw[:4] != original_raw[:4]:
++        _fail("BRIDGE_TRANSFORM_CHANGED_PROTECTED_FIELD")
++    transformed_sha = hashlib.sha256(bytes(transformed_raw)).hexdigest()
++    if provided_transformed_calldata is not None and (not isinstance(provided_transformed_calldata, str)
++            or provided_transformed_calldata.lower() != transformed.lower()):
++        _fail("BRIDGE_TRANSFORMED_CALLDATA_MISMATCH")
++    return {**proof, "observed_head": head, "original_calldata": proof["calldata"],
++        "original_sha256": proof["sha256"], "original_bytes": proof["bytes"],
++        "transformed_calldata": transformed, "transformed_sha256": transformed_sha,
++        "transformed_bytes": len(transformed_raw), "transformed_max_block": tightened_max,
++        "field_diff": {"max_block_number": {"before": proof["max_block"], "after": tightened_max}},
++        "deadline_before": proof["deadline"], "deadline_after": int(after["deadline"]),
++        "selector_before": original_raw[:4].hex(), "selector_after": bytes(transformed_raw[:4]).hex(),
++        "decoded_fields_before": before, "decoded_fields_after": after,
++        "bound_status": "ORIGINAL_BOUND_TRANSFORMED_UNSIGNED"}
+```
+
+```diff
+--- T500/src/tests/test_runtime_bridge_adapter.py
++++ T506/src/tests/test_runtime_bridge_adapter.py
+@@ -7,7 +7,7 @@
+ from unittest import mock
+ 
+ import arb_runtime_adapter as runtime
+-from frozen_bridge_binding import bind_posthoc_record
++from frozen_bridge_binding import bind_posthoc_record, bind_sender_record_tightened
+ 
+ CANDIDATE = Path(__file__).resolve().parents[2]
+ FIXTURES = CANDIDATE / "fixtures" / "bridge"
+@@ -46,22 +46,24 @@
+                 runtime.RuntimeIntent.load("in-memory")
+         self.assertEqual(error_code(caught.exception), "BRIDGE_DEADLINE_EXPIRED")
+ 
+-    def test_direct_runtime_intent_validation_enforces_n_plus_one(self):
++    def test_direct_runtime_intent_rejects_untransformed_legacy_bytes(self):
+         deadline = self.proof["deadline"]
+-        intent = runtime.RuntimeIntent(
+-            chain_id=runtime.CHAIN_ID, to=self.proof["target"], owner=self.proof["owner"], value_wei=0,
+-            calldata=self.proof["calldata"], prepared_block=self.proof["block"],
+-            prepared_block_hash="0x" + "00" * 32, prepared_unix_ns=1,
+-            prepared_max_fee_per_gas_wei=1, measured_gas=1,
++        tightened = bind_sender_record_tightened(self.items[0], observed_head=self.proof["block"],
++            now_epoch=deadline - 1, provided_original_calldata=self.proof["calldata"])
++        self.assertEqual(tightened["transformed_max_block"], self.proof["block"] + 1)
++        self.assertEqual(tightened["max_block"], self.proof["block"] + 8)
++        intent = runtime.RuntimeIntent(chain_id=runtime.CHAIN_ID, to=self.proof["target"], owner=self.proof["owner"],
++            value_wei=0, calldata=self.proof["calldata"], prepared_block=self.proof["block"],
++            prepared_block_hash="0x" + "00" * 32, prepared_unix_ns=1, prepared_max_fee_per_gas_wei=1, measured_gas=1,
+             gas_evidence_path=Path("unused-gas"), gas_evidence_sha256="0" * 64,
+             tax_evidence_path=Path("unused-tax"), tax_evidence_sha256="0" * 64,
+-            kind="arb", tax_state="known_zero_tax", gas_includes_l1=True,
+-            bridge_binding=self.items[0], bridge_final_sha256=self.proof["sha256"],
+-            bridge_min_profit_wei=self.proof["min_profit_wei"], bridge_max_block=self.proof["max_block"],
+-        )
++            kind="arb", tax_state="known_zero_tax", gas_includes_l1=True, bridge_binding=self.items[0],
++            bridge_final_sha256=tightened["transformed_sha256"], bridge_min_profit_wei=self.proof["min_profit_wei"],
++            bridge_max_block=tightened["transformed_max_block"], bridge_original_sha256=tightened["original_sha256"],
++            bridge_observed_head=self.proof["block"])
+         with self.assertRaises(runtime.GateFailure) as caught:
+             runtime.validate_intent(intent, SimpleNamespace(chain_id=runtime.CHAIN_ID), now_epoch=deadline - 1)
+-        self.assertEqual(error_code(caught.exception), "BRIDGE_MAX_BLOCK_NOT_N_PLUS_ONE")
++        self.assertEqual(error_code(caught.exception), "BRIDGE_TRANSFORMED_CALLDATA_MISMATCH")
+ 
+     def test_posthoc_gate_rebuilds_every_would_record_with_frozen_bridge(self):
+         doc = {
+```
+
+```diff
+--- (new)
++++ T506/src/tests/test_t506_r4_policy_and_tightening.py
+@@ -0,0 +1,174 @@
++from __future__ import annotations
++import copy,hashlib,json,os,tempfile,unittest
++from pathlib import Path
++from types import SimpleNamespace
++import arb_runtime_adapter as runtime
++import frozen_bridge_binding as binding
++from frozen_bridge import build as frozen_build, decode_plan
++CANDIDATE=Path(__file__).resolve().parents[2]
++FIXTURES=CANDIDATE/"fixtures"/"bridge"
++TEST_ARTIFACTS=CANDIDATE/"test-artifacts"
++T506_EVIDENCE=CANDIDATE.parent/"evidence"
++EXPECTED_T499_SHA="bd744c6672f31a0241d16547318507309403e96efb7a84dfd4b892b2dd0e3175"
++EXPECTED_T459_SHA="3957c0b70b0078221487382b31ecb8ac08903b94131c19732a4bbd98be668645"
++EXPECTED_BOUND={89990566:("a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",1572),89991226:("f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",932)}
++def write_exclusive(path,data):
++ fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
++ with os.fdopen(fd,"wb") as stream: stream.write(data); stream.flush(); os.fsync(stream.fileno())
++def load_items():
++ outputs=json.loads((FIXTURES/"bridge_verified_output.json").read_bytes())
++ journals=[json.loads(x) for x in (FIXTURES/"nodestate-would-send-journal.jsonl").read_bytes().splitlines() if x]
++ events=[json.loads(x) for x in (FIXTURES/"nodestate-events-would-send-selected.jsonl").read_bytes().splitlines() if x]
++ by_id={x["event_id"]:x for x in journals}; by_block={x["event"]["block"]:x for x in events}
++ return [{"bridge_output":o,"journal_record":by_id[o["event_id"]],"event_record":by_block[o["block"]]} for o in outputs]
++def mutate_word(calldata,offset,value):
++ raw=bytearray.fromhex(calldata[2:]); raw[offset:offset+32]=value.to_bytes(32,"big"); return "0x"+bytes(raw).hex()
++def synthetic_native_state():
++ return SimpleNamespace(source_sha256="1"*64,source_last_event_sha256="2"*64,source_events=1,
++  daily_spent_wei={"2026-10-16":0},cumulative_spent_wei=0,next_nonce=1,used_nonces=(),pending=(),
++  unknown=False,stopped=False,rollback_by_day={},consecutive_reverts=0,attempts={"arb":0,"probe":0},
++  last_proof_day="2026-10-16",proof_covered_through_nonce=1)
++def synthetic_attempts(): return {"sha256":"3"*64,"counts":{"arb":0,"probe":0},"nonces":()}
++def initial_extension_events(native,attempts):
++ summary=runtime._state_summary(native,attempts["sha256"])
++ return [runtime._chain_event({"event":"import","created_utc":"2026-10-16T00:00:00Z",
++  "source_native_schema":runtime.ac.NATIVE_WEI.LEDGER_SCHEMA,"source_ledger_sha256":native.source_sha256,
++  "source_native_ledger_sha256":native.source_sha256,"source_last_event_sha256":native.source_last_event_sha256,
++  "source_summary_sha256":runtime.sha256(runtime.canonical_json(summary)),"attempt_history_sha256":attempts["sha256"],
++  "attempt_counts":attempts["counts"],"daily_spent_wei":native.daily_spent_wei,
++  "cumulative_spent_wei":native.cumulative_spent_wei,"next_nonce":native.next_nonce,
++  "used_nonces":list(native.used_nonces),"schema_approval_sha256":"4"*64},None,0)]
++def transaction_events(nonce,index,*,reverted,fee,net_profit,day="2026-10-16"):
++ rid=f"synthetic-{index}"
++ return [{"event":"reserve","attempt_id":rid,"kind":"arb","nonce":nonce,"max_cost_wei":100,
++          "utc_day":day,"registered_unix_ns":index,"state":"reserved"},
++         {"event":"signed","attempt_id":rid,"signed_tx_sha256":"5"*64,"signed_tx_bytes":1},
++         {"event":"submit_started","attempt_id":rid,"started_unix_ns":index},
++         {"event":"submitted","attempt_id":rid,"tx_hash":"0x"+f"{index:064x}","accepted_unix_ns":index},
++         {"event":"settled","attempt_id":rid,"actual_fee_wei":fee,"net_profit_wei":net_profit,
++          "status":0 if reverted else 1,"reverted":reverted,"confirmations":15}]
++def write_initial_extension(path,*,reverts=0,first_fee=10,success_after=False,net_loss=False,unknown=False):
++ native=synthetic_native_state(); attempts=synthetic_attempts(); rows=initial_extension_events(native,attempts); nonce=1
++ for i in range(1,reverts+1):
++  for event in transaction_events(nonce,i,reverted=True,fee=first_fee,net_profit=-first_fee): rows.append(runtime._chain_event(event,rows[-1]["event_sha256"],len(rows)))
++  nonce+=1
++ if success_after:
++  for event in transaction_events(nonce,100,reverted=False,fee=30,net_profit=(0 if net_loss else 20)): rows.append(runtime._chain_event(event,rows[-1]["event_sha256"],len(rows)))
++ elif net_loss:
++  for event in transaction_events(nonce,101,reverted=False,fee=10,net_profit=0): rows.append(runtime._chain_event(event,rows[-1]["event_sha256"],len(rows)))
++ if unknown:
++  rid="unknown-once"
++  extra=[{"event":"reserve","attempt_id":rid,"kind":"arb","nonce":nonce,"max_cost_wei":100,"utc_day":"2026-10-16","registered_unix_ns":999,"state":"reserved"},
++         {"event":"signed","attempt_id":rid,"signed_tx_sha256":"6"*64,"signed_tx_bytes":1},
++         {"event":"submit_started","attempt_id":rid,"started_unix_ns":999},
++         {"event":"unknown","attempt_id":rid,"error_type":"SyntheticUnknown"}]
++  for event in extra: rows.append(runtime._chain_event(event,rows[-1]["event_sha256"],len(rows)))
++ write_exclusive(path,b"".join(runtime.canonical_json(row)+b"\n" for row in rows)); return native,attempts
++class FrozenBridgeTighteningR4Tests(unittest.TestCase):
++ @classmethod
++ def setUpClass(cls): cls.items=load_items(); cls.t499=json.loads((FIXTURES/"five_samples_output_1792163373.json").read_bytes())
++ def test_01_real_t499_t459_bound_bytes_transform_and_unsigned_proof(self):
++  raw499=(FIXTURES/"five_samples_output_1792163373.json").read_bytes(); raw459=(FIXTURES/"bridge_verified_output.json").read_bytes()
++  self.assertEqual(hashlib.sha256(raw499).hexdigest(),EXPECTED_T499_SHA); self.assertEqual(hashlib.sha256(raw459).hexdigest(),EXPECTED_T459_SHA)
++  good=[x for x in self.t499 if x.get("status")=="BOUND_AND_VERIFIED_SUCCESS"]; self.assertEqual(len(good),2)
++  self.assertEqual(len(binding.verify_posthoc_records(self.items)),2); by_block={x["bridge_output"]["block"]:x for x in self.items}; saved=[]
++  for sample in good:
++   block=sample["block"]; self.assertEqual((sample["final_calldata_sha256"],sample["final_calldata_bytes"]),EXPECTED_BOUND[block])
++   item=by_block[block]; source=binding.bind_posthoc_record(item); self.assertEqual((source["sha256"],source["bytes"]),EXPECTED_BOUND[block])
++   result=binding.bind_sender_record_tightened(item,observed_head=block,now_epoch=source["deadline"]-1,provided_original_calldata=source["calldata"])
++   self.assertEqual(source["max_block"],block+8); self.assertEqual(result["transformed_max_block"],block+1)
++   self.assertEqual(result["original_sha256"],source["sha256"]); self.assertEqual(result["transformed_bytes"],source["bytes"])
++   self.assertNotEqual(result["transformed_sha256"],source["sha256"])
++   before=decode_plan(result["original_calldata"]); after=decode_plan(result["transformed_calldata"])
++   self.assertEqual(after,dict(before,max_block_number=block+1)); self.assertEqual(result["deadline_before"],result["deadline_after"])
++   self.assertEqual(result["selector_before"],result["selector_after"])
++   self.assertEqual(result["field_diff"],{"max_block_number":{"before":block+8,"after":block+1}})
++   saved.append({"event_id":source["event_id"],"observed_head":block,"source_block":block,"original_bound_status":"BOUND",
++    "transformed_status":"ORIGINAL_BOUND_TRANSFORMED_UNSIGNED","original_bytes":source["bytes"],"original_sha256":source["sha256"],
++    "original_unsigned_calldata_hex":source["calldata"],"transformed_bytes":result["transformed_bytes"],
++    "transformed_sha256":result["transformed_sha256"],"transformed_unsigned_calldata_hex":result["transformed_calldata"],
++    "deadline_before":result["deadline_before"],"deadline_after":result["deadline_after"],"max_block_before":source["max_block"],
++    "max_block_after":result["transformed_max_block"],"decoded_before":before,"decoded_after":after,
++    "t499_row_sha256":sample["final_calldata_sha256"],"t459_output_sha256":hashlib.sha256(raw459).hexdigest(),
++    "bridge_sha256":binding.FROZEN_BRIDGE_SHA256})
++  write_exclusive(T506_EVIDENCE/"bridge-tightening-unsigned-proof.json",json.dumps({"schema":"t506-bridge-tightening-proof/v1",
++   "fixture_only":True,"signed_transaction_bytes_written":False,"samples":saved},sort_keys=True,separators=(",",":" )).encode()+b"\n")
++ def test_02_repeat_same_observed_block_is_identical(self):
++  item=self.items[0]; p=binding.bind_posthoc_record(item); a=binding.bind_sender_record_tightened(item,observed_head=p["block"],now_epoch=p["deadline"]-1)
++  b=binding.bind_sender_record_tightened(item,observed_head=p["block"],now_epoch=p["deadline"]-1)
++  self.assertEqual(a["transformed_max_block"],b["transformed_max_block"]); self.assertEqual(a["transformed_sha256"],b["transformed_sha256"])
++  self.assertEqual(a["transformed_calldata"],b["transformed_calldata"])
++ def test_03_expired_source_rejected(self):
++  p=binding.bind_posthoc_record(self.items[0])
++  with self.assertRaises(binding.BridgeBindingError) as c: binding.bind_sender_record_tightened(self.items[0],observed_head=p["block"],now_epoch=p["deadline"])
++  self.assertEqual(c.exception.code,"BRIDGE_DEADLINE_EXPIRED")
++ def test_04_source_max_cannot_be_widened_or_unbounded(self):
++  p=binding.bind_posthoc_record(self.items[0])
++  with self.assertRaises(binding.BridgeBindingError) as c: binding.bind_sender_record_tightened(self.items[0],observed_head=p["max_block"],now_epoch=p["deadline"]-1)
++  self.assertEqual(c.exception.code,"BRIDGE_MAX_BLOCK_CANNOT_BE_TIGHTENED_WITHIN_SOURCE_BOUND")
++ def test_05_min_profit_decrease_rejected(self):
++  p=binding.bind_posthoc_record(self.items[0]); bad=mutate_word(p["calldata"],132,1)
++  with self.assertRaises(binding.BridgeBindingError) as c: binding.bind_sender_record_tightened(self.items[0],observed_head=p["block"],now_epoch=p["deadline"]-1,provided_transformed_calldata=bad)
++  self.assertEqual(c.exception.code,"BRIDGE_TRANSFORMED_CALLDATA_MISMATCH")
++ def test_06_token_change_rejected(self):
++  p=binding.bind_posthoc_record(self.items[0]); bad=mutate_word(p["calldata"],68,0)
++  with self.assertRaises(binding.BridgeBindingError) as c: binding.bind_sender_record_tightened(self.items[0],observed_head=p["block"],now_epoch=p["deadline"]-1,provided_transformed_calldata=bad)
++  self.assertEqual(c.exception.code,"BRIDGE_TRANSFORMED_CALLDATA_MISMATCH")
++ def test_07_leg_min_out_change_rejected(self):
++  p=binding.bind_posthoc_record(self.items[0]); route=copy.deepcopy(self.items[0]["bridge_output"]["route"])
++  route[0]["min_out_wei"]=str(int(route[0]["min_out_wei"])+1)
++  bad=frozen_build({"event_id":p["event_id"],"block":p["block"],"route":route,"amount":str(p["amount_wei"]),
++   "minProfit":str(p["min_profit_wei"]),"deadline":p["deadline"],"maxBlock":p["max_block"]})["final_calldata_hex"]
++  with self.assertRaises(binding.BridgeBindingError): binding.bind_sender_record_tightened(self.items[0],observed_head=p["block"],now_epoch=p["deadline"]-1,provided_transformed_calldata=bad)
++  item=copy.deepcopy(self.items[0]); item["bridge_output"]["route"][0]["min_out_wei"]=route[0]["min_out_wei"]
++  with self.assertRaises(binding.BridgeBindingError): binding.bind_posthoc_record(item)
++ def test_08_deadline_and_max_block_amplification_rejected(self):
++  p=binding.bind_posthoc_record(self.items[0]); bads=(mutate_word(p["calldata"],196,p["max_block"]+1),mutate_word(p["calldata"],164,p["deadline"]+1))
++  for bad in bads:
++   with self.assertRaises(binding.BridgeBindingError) as c: binding.bind_sender_record_tightened(self.items[0],observed_head=p["block"],now_epoch=p["deadline"]-1,provided_transformed_calldata=bad)
++   self.assertEqual(c.exception.code,"BRIDGE_TRANSFORMED_CALLDATA_MISMATCH")
++ def test_09_wrong_journal_hash_and_selected_length_rejected(self):
++  bad_hash=copy.deepcopy(self.items[0]); bad_hash["journal_record"]["calldata_sha256"]="0"*64
++  with self.assertRaises(binding.BridgeBindingError): binding.bind_sender_record_tightened(bad_hash,observed_head=bad_hash["bridge_output"]["block"],now_epoch=bad_hash["bridge_output"]["deadline"]-1)
++  bad_selected=copy.deepcopy(self.items[0]); bad_selected["event_record"]["event"]["would_send"]["calldata_bytes"]=1
++  with self.assertRaises(binding.BridgeBindingError): binding.bind_sender_record_tightened(bad_selected,observed_head=bad_selected["bridge_output"]["block"],now_epoch=bad_selected["bridge_output"]["deadline"]-1)
++  bad_output=copy.deepcopy(self.items[0]); bad_output["bridge_output"]["bytes"]=1
++  with self.assertRaises(binding.BridgeBindingError): binding.bind_sender_record_tightened(bad_output,observed_head=bad_output["bridge_output"]["block"],now_epoch=bad_output["bridge_output"]["deadline"]-1)
++ def test_10_unbound_claim_and_cd0_minprofit1_rejected(self):
++  item=copy.deepcopy(self.items[0]); item["bridge_output"]["bound_status"]="UNKNOWN"
++  with self.assertRaises(binding.BridgeBindingError): binding.bind_sender_record_tightened(item,observed_head=item["bridge_output"]["block"],now_epoch=item["bridge_output"]["deadline"]-1)
++  cd0=copy.deepcopy(self.items[0]); cd0["bridge_output"]["final_calldata_hex"]=cd0["bridge_output"]["cd0_hex"]
++  with self.assertRaises(binding.BridgeBindingError): binding.bind_sender_record_tightened(cd0,observed_head=cd0["bridge_output"]["block"],now_epoch=cd0["bridge_output"]["deadline"]-1)
++class RollbackLedgerR4Tests(unittest.TestCase):
++ def load_state(self,path,native,attempts,cap): return runtime.ArbExtensionLedger(path).load(config=SimpleNamespace(),native_state=native,attempts=attempts,rollback_cap_wei=cap)[1]
++ def new_history(self,**kwargs):
++  folder=Path(tempfile.mkdtemp(prefix="r4-ledger-",dir=str(TEST_ARTIFACTS))); path=folder/"extension.jsonl"
++  native,attempts=write_initial_extension(path,**kwargs); return folder,path,native,attempts
++ def append_events(self,path,events):
++  ledger=runtime.ArbExtensionLedger(path)
++  class TestLock: held=True
++  for event in events: ledger.append(event,lock=TestLock())
++ def test_11_nine_reverts_restart_tenth_stops(self):
++  _,path,native,attempts=self.new_history(reverts=9,first_fee=10); state=self.load_state(path,native,attempts,1000)
++  self.assertEqual(state["consecutive_reverts"],9); self.assertFalse(state["stopped"])
++  self.append_events(path,transaction_events(10,10,reverted=True,fee=10,net_profit=-10))
++  state=self.load_state(path,native,attempts,1000); self.assertEqual(state["consecutive_reverts"],10); self.assertTrue(state["stopped"])
++ def test_12_utc_daily_rollback_fee_below_then_at_cap(self):
++  _,path,native,attempts=self.new_history(reverts=1,first_fee=99); state=self.load_state(path,native,attempts,100)
++  self.assertEqual(state["rollback_by_day"]["2026-10-16"],99); self.assertFalse(state["stopped"])
++  self.append_events(path,transaction_events(2,2,reverted=True,fee=1,net_profit=-1))
++  state=self.load_state(path,native,attempts,100); self.assertEqual(state["rollback_by_day"]["2026-10-16"],100); self.assertTrue(state["stopped"])
++ def test_13_success_resets_count_without_clearing_day_fee(self):
++  _,path,native,attempts=self.new_history(reverts=1,first_fee=20,success_after=True); state=self.load_state(path,native,attempts,1000)
++  self.assertEqual(state["consecutive_reverts"],0); self.assertEqual(state["rollback_by_day"]["2026-10-16"],20); self.assertFalse(state["stopped"])
++ def test_14_status1_nonpositive_net_stops_after_one(self):
++  _,path,native,attempts=self.new_history(net_loss=True); state=self.load_state(path,native,attempts,1000)
++  self.assertTrue(state["stopped"]); self.assertEqual(state["consecutive_reverts"],0)
++ def test_15_unknown_stops_once(self):
++  _,path,native,attempts=self.new_history(unknown=True); state=self.load_state(path,native,attempts,1000)
++  self.assertTrue(state["stopped"]); self.assertTrue(state["unknown"])
++ def test_16_missing_or_reached_approved_wei_cap_fails_closed(self):
++  with self.assertRaises(runtime.GateFailure): runtime.approved_rollback_cap_wei(None)
++  with self.assertRaises(runtime.GateFailure): runtime.budget_ceiling(kind="arb",usd_daily_cap_wei=runtime.DAY_CAP_WEI,
++   day_spent_wei=0,cumulative_spent_wei=0,balance_wei=runtime.FLOOR_WEI+runtime.ARB_SINGLE_CAP_WEI,
++   worst_case_cost_wei=1,rollback_today_wei=100,usd_rollback_cap_wei=100)
+```
+

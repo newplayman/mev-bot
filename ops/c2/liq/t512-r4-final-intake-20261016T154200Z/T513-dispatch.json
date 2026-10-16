@@ -1,0 +1,17 @@
+{
+  "task": "T513",
+  "business_task": "six-hour source capture UTC versus collector receipt elapsed spec correction",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "spec clock-domain correction not quality failure",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t513-sixhour-time-domain-correction-20261016T154416Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T513-SIXHOUR-CAPTURE-VS-RECEIPT-CORRECTION-20261016T154416Z.md",
+  "spec_sha256": "ee35df4c2ae9a1890c74cf0df77159cc2883215385424f49d9f0f5c857897b40",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t513-sixhour-time-domain-correction-20261016T154416Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 58225,
+  "start_utc": "2026-10-16T15:44:19.667761+00:00"
+}

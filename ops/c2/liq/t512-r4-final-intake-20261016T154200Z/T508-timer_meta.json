@@ -1,0 +1,27 @@
+{
+  "aggregator_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t508-sixhour-semantic-r3-20261016T152436Z/evidence-t508-20261016T152436Z/tools/sixhour_semantic_r3.py",
+  "aggregator_sha256": "906e95218c7542bd6876e6b280f4193e9e59050ba07c532bae4d578fca24e4a8",
+  "allowlist_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t503-sixhour-r2-20261016T150748Z/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json",
+  "allowlist_sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+  "argv": [
+    "evidence-t508-20261016T152436Z/tools/scheduled_cutoff_runner.py",
+    "--action",
+    "timer",
+    "--monitor-dir",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z",
+    "--allowlist",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t503-sixhour-r2-20261016T150748Z/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json"
+  ],
+  "final_report_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t508-sixhour-semantic-r3-20261016T152436Z/evidence-t508-20261016T152436Z/cutoff",
+  "final_source_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t508-sixhour-semantic-r3-20261016T152436Z/evidence-t508-20261016T152436Z/sources/cutoff",
+  "monitor_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z",
+  "notification_policy": "none",
+  "pid": 52180,
+  "runner_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t508-sixhour-semantic-r3-20261016T152436Z/evidence-t508-20261016T152436Z/tools/scheduled_cutoff_runner.py",
+  "runner_sha256": "1ef6b4dc9c222843f8fdefb6378e9e87520e7513582c1dedd49c92470d870147",
+  "socket_policy": "socket.socket/create_connection/socketpair/fromfd raise PermissionError",
+  "started_utc": "2026-10-16T15:37:31.919058+00:00",
+  "target_epoch": 1792166380.0,
+  "target_utc": "2026-10-16T15:59:40+00:00",
+  "task": "T508"
+}

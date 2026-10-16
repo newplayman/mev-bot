@@ -1,0 +1,23 @@
+{
+  "OUT": {
+    "count": 227,
+    "diff": []
+  },
+  "SOURCE": {
+    "count": 38,
+    "diff": []
+  },
+  "COMPLETE": {
+    "count": 44,
+    "diff": []
+  },
+  "root_manifest_sha256": "9bc76f5818c79e9cf50bb24c8136154d07dc0b3c56016a361522ef0b542e56be",
+  "source_manifest_sha256": "c1f1c8a51efea75cc78cd9585a1868e041e850f56a6827b44a09ff933f964d89",
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t506-20261016T152311Z/candidate-r4-tighten-revert-t506-20261016T152311Z-v4",
+  "src/native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+  "src/base/native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+  "src/base/early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+  "src/frozen_bridge.py": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+  "src/frozen_bridge_binding.py": "dbe0452de71e0df3e2f1a8a4a460bd9752cbc721ddc8ecc64e1f7805aad02b7c",
+  "src/arb_runtime_adapter.py": "c10d4c95c54dc24e16282971baba2db2c0f7293f933f0c65ad1a725ed95e50f6"
+}

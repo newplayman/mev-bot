@@ -2190,3 +2190,15 @@ UTC 2026-10-16T15:15:20.279069+00:00。agy2 gemini-3.8-flash/native effort high�
 
 ## T511 2026-10-16T15:33:12.678055+00:00
 [ESCALATE] T507 actual40459仅8873B计划/ROOT不存在/0真实重放tests，原件保全不收；连T499三新未重放为同任务两次不达标，按v3升gpt-6-luna/xhigh档2第1次actual48137。controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t511-posthoc-replay-luna-xhigh1-20261016T153241Z`；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t511-20261016T153241Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T511-POSTHOC-REAL-EXECUTION-LUNA1-20261016T153241Z.md` SHA44f1f3b25137be86a4a70e7da1bc4c873ca2bf1595a7199d6fab227f775e88e9。检查/退出守护齐；0生产动作，6h正式含UNKNOWN人口与>=70%口径不变。
+
+
+## T512 2026-10-16T15:45:12.007838+00:00
+[ESCALATE] R4组件与原始测试已根收，新增非作者定向审已实际起，审过后最终源整体A审交一级一次；未达6h/POSTHOC等前置不交用户稿。
+
+执行器gemini-3.8-flash/high档1第1次，actual57023，ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t512-r4-transform-review-20261016T154241Z/evidence-t512-20261016T154241Z`，controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t512-r4-transform-nonauthor-high-20261016T154241Z`；spec SHA6c49cc51ac24c1a1584bf81b0d0494e2b5ad5677844c3e1cc86bbf525432837c。检查/退出守护齐，0生产动作，前置未齐NOT_READY。
+
+
+## T513 2026-10-16T15:45:12.007838+00:00
+[ESCALATE] T508纠正了税假BOUND与事件交集，18原tests0；但将remote capture UTC与Mac receipt elapsed要求1ms相等，1950快照全拒。根读monitor.py:40/50/118与read-snapshot.py:6证为不同采样/机器时刻，原spec写错，非生产时钟故障、非执行器质量失败。补派同档纠偏，严格以远端UTC筛窗，receipt elapsed仅诊断，右界不放宽，最后几秒缺口LOWER_BOUND。
+
+执行器gpt-6-luna/xhigh档2第spec clock-domain correction not quality failure次，actual58225，ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z`，controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t513-sixhour-time-domain-correction-20261016T154416Z`；spec SHAee35df4c2ae9a1890c74cf0df77159cc2883215385424f49d9f0f5c857897b40。检查/退出守护齐，0生产动作，前置未齐NOT_READY。
