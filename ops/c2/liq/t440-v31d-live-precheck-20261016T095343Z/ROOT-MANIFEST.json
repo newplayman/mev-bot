@@ -1,0 +1,127 @@
+[
+  {
+    "path": "EXPECTED-INPUTS.json",
+    "sha256": "6df7a3d5585ac8c53497cbbff851e7177a9143adc0f431e811b1ddeb13caf1b5",
+    "bytes": 364
+  },
+  {
+    "path": "META.json",
+    "sha256": "2b4c370aafc65b48e05d6baa09c06dd72bb3ecf759f702f1291563f1605e232a",
+    "bytes": 187
+  },
+  {
+    "path": "PREPARED-START-COMMAND.json",
+    "sha256": "4889306bd521ad8a8bd2c60ea00e7cdf59281360fb1aaad708f47776764848d6",
+    "bytes": 1173
+  },
+  {
+    "path": "REQUEST-T1J.md",
+    "sha256": "fc361f772504ce91f99d5d7b4ab55e9676c57f4403ab3a99f9f7a5b7425ee607",
+    "bytes": 1388
+  },
+  {
+    "path": "ROOT-GATES.json",
+    "sha256": "a0ce84ee513c8650345960078ef557126bf18c72b3baeb76c3b562414f58ff16",
+    "bytes": 408
+  },
+  {
+    "path": "WATCH-CONTRACT.json",
+    "sha256": "9375c5165e31cf92893351451428ae1413bc2a797e089066768554511aa0a565",
+    "bytes": 1158
+  },
+  {
+    "path": "active-conf.txt",
+    "sha256": "232f88fac4f71129a1e94596c9796b8851a235c3aa1232d9d32ce0ba64c15125",
+    "bytes": 1068
+  },
+  {
+    "path": "evidence.jsonl",
+    "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+    "bytes": 11813379
+  },
+  {
+    "path": "layouts.json",
+    "sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+    "bytes": 54202
+  },
+  {
+    "path": "live-originals/preflight/health-request.json",
+    "sha256": "1d8b30b574645588ac9b300f8689980047e5175acb8cd4a26c147646d3ee555f",
+    "bytes": 204
+  },
+  {
+    "path": "live-originals/preflight/health-response.json",
+    "sha256": "d59021dfb6c0db3fce0d19fd32d97b58358aeccd6d0f8483b810d157bf13762f",
+    "bytes": 2251
+  },
+  {
+    "path": "live-originals/preflight/help-strace.txt",
+    "sha256": "0fa82cca8a919e7e4ef681b04822e2b02339fcf2179642c906f6025670159696",
+    "bytes": 213
+  },
+  {
+    "path": "live-originals/preflight/help.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "live-originals/preflight/help.stdout",
+    "sha256": "64df2abe5b130e086a36b52e9af001502b9df4e5f37f1f8ba235c032241eab98",
+    "bytes": 6277
+  },
+  {
+    "path": "live-originals/preflight/precheck.json",
+    "sha256": "bfe6666b23c71ff1ea0d723efd3f8616705be0615f8a825abc870a94e62298ca",
+    "bytes": 6024
+  },
+  {
+    "path": "live-preflight-v31d.py",
+    "sha256": "32302207bb97ef021f8c7ecab9e49e46916fd0ce6442ef08ec2b6eb38f2f890d",
+    "bytes": 5934
+  },
+  {
+    "path": "observation_allowlist.json",
+    "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+    "bytes": 105725
+  },
+  {
+    "path": "preflight.exit",
+    "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "bytes": 1
+  },
+  {
+    "path": "preflight.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "preflight.stdout",
+    "sha256": "c6061c8c65d272bf42f26b3cae573d40069e2c8f48059bea1a43abb98a653d34",
+    "bytes": 4861
+  },
+  {
+    "path": "stage-and-check.py",
+    "sha256": "483730424c0b07b08b7fad12babb33585e27a51cae0df2514cb0a6138d696627",
+    "bytes": 7753
+  },
+  {
+    "path": "stage.exit",
+    "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "bytes": 1
+  },
+  {
+    "path": "stage.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "stage.stdout",
+    "sha256": "952ee7dba33577cfd11750a74ee71b76a2e77262ce2aef5e80d8f291c17d7464",
+    "bytes": 75
+  },
+  {
+    "path": "universe.json",
+    "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+    "bytes": 602924
+  }
+]

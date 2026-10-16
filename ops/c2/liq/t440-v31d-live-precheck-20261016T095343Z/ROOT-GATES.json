@@ -1,0 +1,19 @@
+{
+  "gates": {
+    "package6": true,
+    "sums": true,
+    "four_input_hashes": true,
+    "aarch64": true,
+    "short_paths": true,
+    "dirs0700": true,
+    "help": true,
+    "help_no_network_key": true,
+    "connections0": true,
+    "shared_ledger_retained": true,
+    "healthy_node": true,
+    "resources": true,
+    "not_started": true
+  },
+  "verdict": "PASS_PRESTART_REQUEST_T1J",
+  "started": false
+}

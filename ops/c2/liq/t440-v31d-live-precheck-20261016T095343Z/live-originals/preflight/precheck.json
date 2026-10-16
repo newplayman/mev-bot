@@ -1,0 +1,183 @@
+{
+  "base": "/home/ubuntu/ohio_research/g31d-20261016T095343Z",
+  "base_bytes": 48,
+  "checked_utc": "2026-10-16T09:54:42Z",
+  "mode": "PRECHECK_ONLY_NOT_STARTED",
+  "package_checks": [
+    {
+      "path": "bin/g2-live-shadow",
+      "sha256": "4b8eee4d4e14ca524ac8cc3312e198bb5e3fe3cc2d4c2db3dbcb5a2db3ee1ef2",
+      "match": true
+    },
+    {
+      "path": "bin/start-live-shadow.sh",
+      "sha256": "ba802ee32d6e1d67057d9356bc7afbd4bd098f6833089d5abb3d1a1d0dedce8a",
+      "match": true
+    },
+    {
+      "path": "bin/stop-live-shadow.sh",
+      "sha256": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3",
+      "match": true
+    },
+    {
+      "path": "config/live-shadow.conf.example",
+      "sha256": "d7f5d6faf2d54b12bcc721f822d8e52680593bd09ff2b5197598ebcb3e82a03b",
+      "match": true
+    },
+    {
+      "path": "config/v2_fee_table.toml",
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "match": true
+    },
+    {
+      "path": "DEPLOY-CHECKLIST.md",
+      "sha256": "6722b26eec5027545b159a58937ba19c51234b8c9b3b065ef8c5b934e8ed54e1",
+      "match": true
+    }
+  ],
+  "sums_sha256": "12661501e82bc97a9b1940f395cca4fa053ebdf0edec3f74efb2d30f1ec1f263",
+  "universe_sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+  "evidence_sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+  "layout_sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+  "active_conf_sha256": "232f88fac4f71129a1e94596c9796b8851a235c3aa1232d9d32ce0ba64c15125",
+  "modes": {
+    "/home/ubuntu/ohio_research/g31d-20261016T095343Z": "0o700",
+    "/home/ubuntu/ohio_research/g31d-20261016T095343Z/bin": "0o700",
+    "/home/ubuntu/ohio_research/g31d-20261016T095343Z/config": "0o700",
+    "/home/ubuntu/ohio_research/g31d-20261016T095343Z/runs": "0o700",
+    "/home/ubuntu/ohio_research/g31d-20261016T095343Z/logs": "0o700",
+    "/home/ubuntu/ohio_research/g31d-20261016T095343Z/preflight": "0o700"
+  },
+  "ordinary_nonsymlink": true,
+  "uds_bytes": 96,
+  "run_directory_exists": false,
+  "arch": {
+    "returncode": 0,
+    "stdout": "aarch64\n",
+    "stderr": ""
+  },
+  "file": {
+    "returncode": 0,
+    "stdout": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/bin/g2-live-shadow: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped\n",
+    "stderr": ""
+  },
+  "memory": {
+    "returncode": 0,
+    "stdout": "               total        used        free      shared  buff/cache   available\nMem:            3823         779         602           4        2636        3043\nSwap:              0           0           0\n",
+    "stderr": ""
+  },
+  "disk": {
+    "returncode": 0,
+    "stdout": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/root        48G   38G  9.7G  80% /\n",
+    "stderr": ""
+  },
+  "uptime": {
+    "returncode": 0,
+    "stdout": " 09:54:42 up 4 days, 16:36,  4 users,  load average: 0.21, 0.08, 0.02\n",
+    "stderr": ""
+  },
+  "relay_connections": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "newhead_connections": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "r4_safe_pid": {
+    "returncode": 1,
+    "stdout": "",
+    "stderr": ""
+  },
+  "shared_ledger_exists": true,
+  "shared_ledger_mode": "0o700",
+  "shared_ledger_summary": {
+    "host-connect.jsonl": {
+      "rows": 7,
+      "parse_errors": 0,
+      "permanent_rows": [],
+      "last_public_rows": [
+        {
+          "host": "172.31.20.134:9642",
+          "at_ms": 384887602,
+          "kind": "success",
+          "status": null
+        },
+        {
+          "host": "172.31.20.134:9642",
+          "at_ms": 396641101,
+          "kind": "connect_start",
+          "status": null
+        },
+        {
+          "host": "172.31.20.134:9642",
+          "at_ms": 396641101,
+          "kind": "success",
+          "status": null
+        }
+      ]
+    },
+    "host-connect-nodews-8548.jsonl": {
+      "rows": 4,
+      "parse_errors": 0,
+      "permanent_rows": [],
+      "last_public_rows": [
+        {
+          "host": "172.31.20.134:8548",
+          "at_ms": 384887606,
+          "kind": "success",
+          "status": null
+        },
+        {
+          "host": "172.31.20.134:8548",
+          "at_ms": 396641106,
+          "kind": "connect_start",
+          "status": null
+        },
+        {
+          "host": "172.31.20.134:8548",
+          "at_ms": 396641106,
+          "kind": "success",
+          "status": null
+        }
+      ]
+    }
+  },
+  "health_batch_rtt_ms": 13.041644997429103,
+  "health_batch_ids": [
+    1,
+    2,
+    3
+  ],
+  "chain_id": "0x1237",
+  "syncing": false,
+  "head_number": "0x55d18bb",
+  "head_hash": "0xa226df6fa7262f7b15238e468782430b94e23751babae5125752c7486bb0e788",
+  "head_age_seconds": 0.9231042861938477,
+  "help_returncode": 0,
+  "help_output_sha256": "64df2abe5b130e086a36b52e9af001502b9df4e5f37f1f8ba235c032241eab98",
+  "strace_scope": "actual ARM --help only; no runtime/feed started",
+  "network_connect_lines": [],
+  "key_file_open_hits": [],
+  "key_content_read": false,
+  "submit_observed": 0,
+  "runtime_submit_count": "NOT_RUNNING",
+  "layout_check": "REUSE_T392_OHIO_15_OF_15; three input SHAs unchanged as authorized by T1I 09:48Z",
+  "ws_probe_performed": false,
+  "installed_only_not_started": true,
+  "token_tax_sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+  "load1": 0.20556640625,
+  "available_memory_bytes": 3186561024,
+  "disk_free_bytes": 10332254208,
+  "base_permanent_stop_flag": false,
+  "old_v31c_pid": "",
+  "expected_input_hashes": {
+    "universe.json": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+    "layouts.json": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+    "observation_allowlist.json": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+    "evidence.jsonl": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"
+  },
+  "all_input_hashes_match": true
+}

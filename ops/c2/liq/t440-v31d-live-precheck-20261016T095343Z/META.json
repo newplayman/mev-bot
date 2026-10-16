@@ -1,0 +1,6 @@
+{
+  "task": "T440",
+  "stamp": "20261016T095343Z",
+  "base": "/home/ubuntu/ohio_research/g31d-20261016T095343Z",
+  "scope": "STAGE_PRECHECK_ONLY; T1J approval required before starting"
+}

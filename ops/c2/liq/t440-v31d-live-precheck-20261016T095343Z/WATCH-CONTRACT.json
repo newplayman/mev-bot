@@ -1,0 +1,36 @@
+{
+  "scope": "PREPARED_ONLY; install/start after T1J startup approval",
+  "rss": {
+    "sample_seconds": 20,
+    "first_window_seconds": 600,
+    "report": [
+      "first/last/min/max RSS MiB",
+      "OLS RSS MiB/min slope plus endpoint slope",
+      "sample_n",
+      "aarch64 mimalloc empirical only"
+    ]
+  },
+  "six_hour_report": [
+    "non-tax would_send n",
+    "POSTHOC verified success/all would_send ratio; UNKNOWN retained",
+    "estimated net after real executor gas, no realized profit claim",
+    "tax blocked counts by token/pool",
+    "truncation and deadline rates",
+    "stage p50/p99",
+    "touched_pools_without_state",
+    "slot0_tick_inconsistent_with_sqrt",
+    "RSS/load/drop"
+  ],
+  "stop": [
+    "submit nonzero",
+    "connections per port >1",
+    "RSS>1200MiB",
+    "load>1.8 at three consecutive 20s samples",
+    "PERMANENT_STOP",
+    "node pause>60s"
+  ],
+  "no_restart": true,
+  "fullexec_DIFF": "record only; FULLEXEC=0",
+  "gate": "6h>=3 non-tax would-send net>0 AND truncation<50%; POSTHOC binding required before profitability/admission",
+  "data_limit": "TRANSFER_SCREEN is shadow-only, never production tax clearance"
+}

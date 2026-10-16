@@ -1,0 +1,89 @@
+Usage: g2-live-shadow [OPTIONS] --work-dir <WORK_DIR> --allowed-root <ALLOWED_ROOT> --ledger-dir <LEDGER_DIR> --v2-fees <V2_FEES> --universe <UNIVERSE>
+
+Options:
+      --work-dir <WORK_DIR>
+          
+      --allowed-root <ALLOWED_ROOT>
+          Explicit authorized root for work dirs (no hard-coded path in the binary). Must exist, be a real directory owned by us and not group/world writable; work_dir must be strictly inside and not exist yet. Missing/invalid => exit before creating anything
+      --quarantine-blocks <QUARANTINE_BLOCKS>
+          Blocks whose candidates are quarantined (listed separately, excluded from would-send counts), e.g. 88770401 [default: 88770401]
+      --ledger-dir <LEDGER_DIR>
+          Host-shared connection ledger directory (0700). MUST be the same directory for every process on the host that connects to the relay
+      --v2-fees <V2_FEES>
+          
+      --relay-url <RELAY_URL>
+          [default: ws://172.31.20.134:9642]
+      --rpc-url <RPC_URL>
+          [default: http://172.31.20.134:8547]
+      --l2-block-offset <L2_BLOCK_OFFSET>
+          L2 block number = feed sequenceNumber + offset. Verified against the node (block hash == feed blockHash) before use; if absent it is calibrated
+      --min-profit-wei <MIN_PROFIT_WEI>
+          [default: 1000000000000]
+      --duration-secs <DURATION_SECS>
+          
+      --rollup-secs <ROLLUP_SECS>
+          [default: 3600]
+      --queue-cap <QUEUE_CAP>
+          [default: 256]
+      --cold-wait-ms <COLD_WAIT_MS>
+          [default: 3000]
+      --max-cache-entries <MAX_CACHE_ENTRIES>
+          [default: 1500000]
+      --max-rss-mb <MAX_RSS_MB>
+          [default: 3584]
+      --events-max-mb <EVENTS_MAX_MB>
+          [default: 2048]
+      --audit-every <AUDIT_EVERY>
+          [default: 1]
+      --node-lag-pause-secs <NODE_LAG_PAUSE_SECS>
+          [default: 30]
+      --idle-reconnect-secs <IDLE_RECONNECT_SECS>
+          [default: 120]
+      --test-engine-delay-ms <TEST_ENGINE_DELAY_MS>
+          TEST ONLY: sleep per event to emulate a slow consumer (default 0) [default: 0]
+      --executor <EXECUTOR>
+          deployed ArbExecutorV3 (calldata target of the would-send; used for the REVM execution estimate) [default: 0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe]
+      --max-block-slack <MAX_BLOCK_SLACK>
+          executeArbN.maxBlockNumber = event block + this slack (a tx lands in a LATER block; the old encoder used the event block itself => BLOCK_TOO_HIGH) [default: 8]
+      --safety-margin-bps <SAFETY_MARGIN_BPS>
+          safety margin deducted from the profit, bps of the (min of local quote / REVM) gross [default: 1000]
+      --forensics-max <FORENSICS_MAX>
+          max DIFF forensic single-block replays per run [default: 40]
+      --universe <UNIVERSE>
+          v3.1 REQUIRED universe registry (JSON, schema g2-universe-v1; see g2_universe.rs). Missing / unparsable / empty / zero loadable pools => refuse to start. Its sha256 and loaded/skipped counts are written to the start record
+      --universe-evidence <UNIVERSE_EVIDENCE>
+          evidence.jsonl for a `rh-pool-universe.v1` registry (default: evidence.jsonl next to the universe file; REQUIRED for that schema and verified record by record)
+      --universe-layouts <UNIVERSE_LAYOUTS>
+          per-implementation V3 storage layout table (`g2-v3-layouts-v1`), REQUIRED for a `rh-pool-universe.v1` registry; bound to that registry + evidence by sha256. Pools of unknown layout are not loaded
+      --universe-token-tax <UNIVERSE_TOKEN_TAX>
+          per-token transfer-tax table (`g2-token-tax-v1`), REQUIRED for a `rh-pool-universe.v1` registry: pools with a TAXED / UNKNOWN-tax token never enter a candidate (shadow and production)
+      --require-eligible [<REQUIRE_ELIGIBLE>]
+          production gate: load ONLY pools with registry `production_eligible=true`. Default off = shadow mode loads every supported pool and merely RECORDS eligibility on each candidate leg [default: false] [possible values: true, false]
+      --word-radius <WORD_RADIUS>
+          +-N tick-bitmap words around the current tick's word are read for every V3/V4 pool (word = 256 compressed ticks); a swap leaving the window is NOT quoted (STATE_RANGE_INCOMPLETE) [default: 2]
+      --max-ticks-per-pool <MAX_TICKS_PER_POOL>
+          a pool with more initialized ticks than this inside its window is UNKNOWN (no state) [default: 1024]
+      --search-max-cycles <SEARCH_MAX_CYCLES>
+          [default: 1024]
+      --search-max-quote-points <SEARCH_MAX_QUOTE_POINTS>
+          [default: 1600]
+      --search-max-cpu-us <SEARCH_MAX_CPU_US>
+          [default: 3200]
+      --node-ws-url <NODE_WS_URL>
+          v3 nodestate fast path: the own node's newHeads WebSocket (live: ws://172.31.20.134:8548, loopback in tests). ABSENT => the nodestate path and the head-lag measurement are disabled
+      --nodestate-read-mode <NODESTATE_READ_MODE>
+          nodestate read mode: `all` = read every universe pool on every head; `receipts` = eth_getBlockReceipts first (timed separately), read only pools that emitted a log [default: receipts]
+      --pair-wait-ms <PAIR_WAIT_MS>
+          feed/node-head entries without a counterpart for this long become UNKNOWN pairing rows [default: 10000]
+      --test-fake-exec-sim
+          TEST ONLY (loopback mocks have no deployed executor): replace the REVM execution estimate by a fixed gasUsed=260000 / profit=local quote, labelled TEST_FAKE_NOT_REAL in every record. Never set live
+      --fullexec [<FULLEXEC>]
+          v3.1: the full-execution path (REVM over every feed tx). `--fullexec=0` runs ONLY the nodestate path (requires --node-ws-url); the relay feed is still read for the feed->node-head lag measurement, its frames are not executed [default: true] [possible values: true, false]
+      --fullexec-diff-quarantine <FULLEXEC_DIFF_QUARANTINE>
+          v3.1: after this many CONSECUTIVE audit DIFFs the FULL-EXECUTION path quarantines itself (its events become UNKNOWN fullexec_quarantined_after_audit_diff until restart). The nodestate path is NOT affected. 0 = never [default: 3]
+      --key-file <KEY_FILE>
+          Always refused: this build cannot load any externally supplied key
+      --mode <MODE>
+          [default: shadow]
+  -h, --help
+          Print help

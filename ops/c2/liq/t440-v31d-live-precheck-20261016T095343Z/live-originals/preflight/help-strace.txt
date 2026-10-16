@@ -1,0 +1,3 @@
+2461199 openat(AT_FDCWD, "/proc/sys/vm/overcommit_memory", O_RDONLY|O_LARGEFILE) = 3
+2461199 openat(AT_FDCWD, "/sys/kernel/mm/transparent_hugepage/enabled", O_RDONLY|O_LARGEFILE) = 3
+2461199 +++ exited with 0 +++
