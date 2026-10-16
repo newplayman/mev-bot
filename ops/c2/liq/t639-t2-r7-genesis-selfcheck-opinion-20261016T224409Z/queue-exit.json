@@ -1,0 +1,1 @@
+{"rc": 0, "note": "queued success != consumed; require worker acknowledgement or final-intake enforcement"}

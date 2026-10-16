@@ -1,0 +1,14 @@
+{
+  "evidence_kind": "T2_SELF_CHECK_OPINION_RELAYED_BY_T1K",
+  "new_user_authorization": false,
+  "original_permission_references": [
+    "既有7d/16ef帖，以T2窗口原文为准"
+  ],
+  "known_R7_file_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e",
+  "claim_of_rechecking_16ef_original_in_this_task": false,
+  "special_review_role": "具体代码/配置/argv审定职责，非R7新加用户条款/非新增粘贴门",
+  "prior_to_final_funds_record": "T2自核意见认为原R7覆盖一次arb扩展初始化；不等于当前审查齐备或本轮执行许可",
+  "actual_production_actions_now": 0,
+  "opinion_sha256": "c90cb4f0c007fa2a07b2a1086ec80ef28b2e9744d20b297524f47471251c54e8",
+  "worker_session": "01a146e1-325f-78d0-b92a-6e83ecea33b1"
+}
