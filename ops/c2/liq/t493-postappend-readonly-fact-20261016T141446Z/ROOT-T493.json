@@ -1,0 +1,18 @@
+{
+  "source": "C2 actual SSH fixed-path read-only spotcheck",
+  "captured_utc": "2026-10-16T14:14:50.877201+00:00",
+  "ledger": {
+    "path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+    "sha256": "1094b19c3dc96e9707f36b4008859c69ad7abf5b835d79563466618cc58546a2",
+    "row_count": 9,
+    "last_event": "not_submitted",
+    "last_seq": 8,
+    "last_event_sha256": "d77a1299856a370393220ee251b8bbc213c853d9c716e0d5c087252d26204d8e",
+    "read_only": true
+  },
+  "rpc": 0,
+  "production_writes": 0,
+  "production_lock": false,
+  "key_read": false,
+  "no_cli_executed": true
+}
