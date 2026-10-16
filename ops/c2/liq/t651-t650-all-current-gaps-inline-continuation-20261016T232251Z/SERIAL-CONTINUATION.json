@@ -1,0 +1,35 @@
+{
+  "task": "T651",
+  "parent_task": "T650",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "session_uuid": "01a146e1-325f-78d0-b92a-6e83ecea33b1",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t650-t641-three-missing-contracts-same-author-20261016T231909Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t651-t650-merged-capacity-linux-c4-clock-same-author-20261016T232251Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T651-T650-SAME-AUTHOR-ALL-CURRENT-GAPS-INLINE-20261016T232251Z.md",
+  "spec_sha256": "a4dc852b0f276e7c56be246b33d8fa6a1a48d94005ec470f5fcb16ce0390ef93",
+  "inlined_addenda": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t644-t641-real-prefix-100mb-capacity-addon-20261016T230009Z/T1K-100MB-PREFIX-ADDENDUM.txt",
+      "sha256": "acbfe66ae8fdb1803e8a5fe62cecda3e2087fb57393b0b043467723d50fa7ffd"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t645-t641-linux-art-readonly-mirror-addon-20261016T230535Z/T1K-LINUX-ART-BOUNDARY-ADDENDUM.txt",
+      "sha256": "848893a3ac0107fc428c7f4477666c124b1f57967bddf414a709380f3fd73119"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t648-final-sender-freeze-before-single-genesis-order-20261016T231032Z/T1K-SINGLE-GENESIS-DEPENDENCY-ORDER.txt",
+      "sha256": "5638b01fc0c5d7bfe547abfb1e9ce30d2d2510afb02217659b79a832905a22e3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t649-t641-c4-readonly-real-checks-contract-20261016T231437Z/T1K-C4-READONLY-CONTRACT.txt",
+      "sha256": "5c00685d5a137d2430c26fd667e82d15ad5e75785e2b6d56b85d992d16c5193c"
+    }
+  ],
+  "stage": "WAIT_FOR_CURRENT_T650_WRITER_NATURAL_EXIT",
+  "no_rpc_ssh_production": true,
+  "includes_wallclock_failclosed": true,
+  "corrects_false_100MB_already_solved_premise": true,
+  "guard_pid_non_model": 11888
+}

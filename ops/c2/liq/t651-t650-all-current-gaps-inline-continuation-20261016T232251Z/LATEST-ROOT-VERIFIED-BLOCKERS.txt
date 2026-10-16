@@ -1,0 +1,5 @@
+T1K最新独审确定事实与收口要求（覆盖旧T650错误前提）：
+T641 r7_batch.py:379仍max_prefix_bytes64MiB；100087011B真实stat规模必拒，不是仅漏报告。first10 10.97MB/6671行/68.8ms不证明100MB。实际修非资金扫描资源帽/有限byte-line-time策略并按>=100087011B规模离线计时。没有完整生产100MB本地原件就用原真行结构明确合成扩展，不能冒实际生产prefix/Ohio性能。不RPC/SSH取新文件。
+其它cursor布局/同FD/原300ms/空等NOT_READY/20次停已见fixture覆盖，可按未改源码/原证SHA复用，不重包这些已解项。
+新增：live follow当前只有wall-clock UTC stop，无mono截止/回拨拒绝，墙钟回拨会延长等待。只做不改既有截止值的最小fail-closed：从原UTC截止建立对应monotonic有限截止，轮询核wall/mono倒退/回拨，任一异常拒，不延长窗口/不重设300ms。测真实main/follow在wall回拨/mono异常/正常到截止能退出，旧截止值与R7额度不变。
+所有缺项必须由当前T650任务同作者下一次实际续作直接消费本提示并在源码/报告逐项承接，不得把“排队已送”当实现，也不得再将64MiB/11MB称100MB已解决。当前任何稿非生产/非最终component ACCEPT。

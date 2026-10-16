@@ -3001,3 +3001,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T649 | T641 C4真实readonly报告/flags/static-key要求归档补送，非C4通过 | root核runtime1918–1978/交接C4；同作者session已排队未冒消费 | 2026-10-16T23:14:38.289446+00:00 | ops/c2/liq/t649-t641-c4-readonly-real-checks-contract-20261016T231437Z；实际checks vs资金pending分字段，runtime改动须先提最小diff，0生产 |
 
 | T650 | T641退后同作者下一实际resume已编排，三原文内嵌不靠queue | 原sol/high session01a146e1；guard9230非模型/未冒实际新PID | 2026-10-16T23:19:09.069829+00:00 | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t650-t641-three-missing-contracts-same-author-20261016T231909Z；spec9183e7f5，只Linux镜像/一次genesis顺序/C4三缺项，复用已解布局规模，0生产 |
+
+| T651(T650续作) | 全部当前5缺项直接内嵌，待9233自然退后同作者实际resume | sol/high原session01a146e1；guard11888非模型 | 2026-10-16T23:22:51.936078+00:00 | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t651-t650-merged-capacity-linux-c4-clock-same-author-20261016T232251Z；speca4dc852b，纠正100MB已解错误、修64M资源门/真规模+Linux+C4+顺序+wall/mono；0生产 |
