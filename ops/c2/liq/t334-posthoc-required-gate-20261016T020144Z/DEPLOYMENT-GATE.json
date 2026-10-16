@@ -1,0 +1,33 @@
+{
+  "schema": "c2-liq-real-contract-posthoc-deployment-gate-v1",
+  "recorded_utc": "2026-10-16T02:04:01.054869+00:00",
+  "authority": "一级T326裁决（本轮用户消息）",
+  "status": "BLOCKED",
+  "applies_to": "G2后续版本部署前与真实套利发送准入；不自动修改任何已冻结发送组件或生产配置",
+  "invalidated_claims": {
+    "scope": "G2阶段A/B/C此前全部would-send可成交性、收益和资金准入结论",
+    "reason": "原仅签名→桩ACK性能测试，未验证实际合约calldata；T326四条900B calldata V2 poolKey length0，实际合约模拟四条均回滚；固定100000 gas假设不足",
+    "retained_scope": "签名/桩ACK/已证性能原始数据可保留，不代表真实合约执行通过"
+  },
+  "must_pass_before_deployment": [
+    "最终冻结release二进制的同一路径产calldata，绑定源/依赖/配置/ABI/runtime SHA；禁止只用独立手写encoder替代真实入口",
+    "真实合约runtime或其逐字节同SHA离线虚拟执行，精确自己身份、value0、实际金额、路线/动态字段；V2 poolKey必须有正确32B uint24费率及历史语义原证",
+    "原块前缀、N−1/头/canonical/receipt/系统语义均绑定；缺项UNKNOWN且fail-closed，不能靠改label洗成PASS",
+    "目标调用真实成功且严格核验执行器地址/事件/逐资产净流；空return/REVERT不填毛利0；本地quote与exactgross同状态对账误差中位≤1%、无>10%未解释离群，税证齐",
+    "gas闸使用同路径成功执行实测/精确估算及RH含L1语义，不能保留固定100000；回滚gas只作否决和成本下界，不冒成功路径gas",
+    "利润按已定gasLimit/maxFee/wei余量与实测费用核验；gas/code/quote/税任何UNKNOWN不产合格would-send、不进入资金放行",
+    "独立非作者复核与root原始req/resp SHA/id/样本抽核，包含编码错误/错误事件/回滚/gas不足等负例；原始材料只追加保留",
+    "部署/真钱执行仍只按用户本人t2原话与信封，不由此gate自动授予新权限"
+  ],
+  "baseline_evidence": {
+    "T326_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-four-would-real-simulation-20261016T014008Z/evidence-20261016T014008Z",
+    "manifest_sha256": "98e72c7287e61758dc10bf1f1ed8553fc13b871e6937410f8e801599f888e58e",
+    "raw_audit_sha256": "27e7b58008012345247f38ff996684a1b7da10c3f39c655a91422a5d338ca126",
+    "root_check_authoritative": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t334-posthoc-required-gate-20261016T020144Z/ROOT-T326-RAW-CHECK-v2.json"
+  },
+  "safety_state": "旧影子保持STOP，不重启；影子v2编码/gas/真实字节码验证由一级既有sonnet作者负责，本线不重复派",
+  "open_items": [
+    "L1费用与修正后成功调用gas仍UNKNOWN",
+    "真实未签发，净亏是本地报价扣模拟gas的反证，不是实盘亏损或已获利润"
+  ]
+}

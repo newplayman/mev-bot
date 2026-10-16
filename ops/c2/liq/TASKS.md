@@ -1234,3 +1234,5 @@
 - 2026-10-16T01:57:49.790560+00:00 T333：同任务第一档第2次agy2 gemini-3.8-flash effort high actual84013，specSHAca2643eb3540ba0c3c5a33af69b6fe4b59763655cb18cdd3109a4b6316b7e9ae，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z/evidence-20261016T015538Z；T315缺状态精确数据补齐R2。前轮真实组件留存，独审准入不齐定向修；禁止删/宽ps/socket越界/官方feed/签发。共享家庭5HTTP/s与health两正常恢复，20min检查点/守护84000。
 
 - 2026-10-16T01:57:49.790560+00:00 T330/331：T328/329全14/15源SHA和962raw核，税实际上下文/37完整仍不收，review静态误断已根剔除；T327离线组件222哈希引用0差、3raw事件同、15tests原0，准确度n0不放行。退出码长度误读已追加更正。T32673089+R2税84006/状态84013实际3在途，0签发，影子保持STOP。
+
+- 2026-10-16T02:04:01.054869+00:00 T334一级T326裁登记：G2 A/B/C此前would-send可成交性/收益/准入全部INVALIDATED（签名到桩ACK未验真实calldata）；4条V2 poolKey空，8次前缀模拟全回滚。18pin/23raw SHA根同，302507–302532模拟gas已约3倍100k，报价扣basefee执行成本均负。新增部署前硬闸=冻结runtime/实际二进制calldata/同状态前缀eth_simulateV1成功+真实gas利润+税/准确度+非作者核，缺项BLOCKED。作者exactgross0/error100%撤用；第4trigger MIN_OUT单列。影子v2编码/gas修复由一级现S负责，本线不重启不重复派。

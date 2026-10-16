@@ -1,0 +1,42 @@
+{
+  "time": "2026-10-16T02:04:01.054869+00:00",
+  "scope": {
+    "scope": "G2阶段A/B/C此前全部would-send可成交性、收益和资金准入结论",
+    "reason": "原仅签名→桩ACK性能测试，未验证实际合约calldata；T326四条900B calldata V2 poolKey length0，实际合约模拟四条均回滚；固定100000 gas假设不足",
+    "retained_scope": "签名/桩ACK/已证性能原始数据可保留，不代表真实合约执行通过"
+  },
+  "events": [
+    {
+      "block": 89679511,
+      "calldata_sha256": "38dcc0c333c5462d2a732eb8000a6dc23789c26047c22045c28bf81c1a436b6c",
+      "status": "INVALIDATED_NOT_EXECUTABLE",
+      "reason": "REVERT_AND_EMPTY_V2_POOLKEY",
+      "eligible_profit_sample": false,
+      "profit_wei": null
+    },
+    {
+      "block": 89679518,
+      "calldata_sha256": "c7e34f2760ab299e9e901b64c188c329f718a94de2e81cd7b4bda40d583c9e2b",
+      "status": "INVALIDATED_NOT_EXECUTABLE",
+      "reason": "REVERT_AND_EMPTY_V2_POOLKEY",
+      "eligible_profit_sample": false,
+      "profit_wei": null
+    },
+    {
+      "block": 89679519,
+      "calldata_sha256": "49a54eb9d40b5aaf975459130208ed1529180e958fc0ecbe22d3e2b237766e01",
+      "status": "INVALIDATED_NOT_EXECUTABLE",
+      "reason": "REVERT_AND_EMPTY_V2_POOLKEY",
+      "eligible_profit_sample": false,
+      "profit_wei": null
+    },
+    {
+      "block": 89679522,
+      "calldata_sha256": "0c8841d651be62269c33129fc748ba5c9e82f56c3e379063322bfca77fea54e2",
+      "status": "INVALIDATED_NOT_EXECUTABLE",
+      "reason": "REVERT_AND_EMPTY_V2_POOLKEY",
+      "eligible_profit_sample": false,
+      "profit_wei": null
+    }
+  ]
+}

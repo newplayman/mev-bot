@@ -496,3 +496,7 @@
 - 2026-10-16T01:41:06.213559+00:00 c2-liq：影子STOP保持；T324完整190DIFF归档已收，原作者修复一级掌管。四would真模拟T326 actual73089与T323独审73096/池税独审73103/缺状态独审73111并行，实际4，0签发，15原tests根复跑exit0仅组件待审。
 
 - 2026-10-16T01:57:49.790560+00:00 T330/331：绑定器离线组件收，税/缺状态闸保留UNKNOWN；两R2实际84006/84013与四would73089并行，0签发/影子STOP。原作者v2修复一级负责。
+
+- 2026-10-16T02:00:03.709170+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 31290, "routes": 281439, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 281435, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 125082, "transferFrom reverted": 125076, "UniswapV2: K": 31271, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
+
+- 2026-10-16T02:04:01.054869+00:00 T334：旧G2 A/B/C would-send全作废，4/4真实合约回滚；编码+实测gas利润+事后验证列部署前硬闸(BLOCKED)。旧影子STOP，一级S影子v2在修，本线无重复派/签发。
