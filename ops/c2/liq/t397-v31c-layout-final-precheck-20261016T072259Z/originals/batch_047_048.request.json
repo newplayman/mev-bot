@@ -1,0 +1,1 @@
+[{"jsonrpc":"2.0","id":47,"method":"eth_call","params":[{"to":"0x126a9f6Ee2e4BE592c3520579BA9b48327a3d5e0","data":"0x0902f1ac"},"0x55bafd0"]},{"jsonrpc":"2.0","id":48,"method":"eth_getStorageAt","params":["0x126a9f6Ee2e4BE592c3520579BA9b48327a3d5e0","0x8","0x55bafd0"]}]

@@ -1,0 +1,257 @@
+{
+  "task": "T397",
+  "status": "PASS_LAYOUT_DATA_PENDING_T1_START_APPROVAL",
+  "worker_task": "T392",
+  "pinned_block": 89894864,
+  "canonical_hash": "0x879a61b3e8e55942c3e1ef31edf8c7de6a01425524c021f4cf83b5664c5cb3f4",
+  "rows": [
+    {
+      "pool": "0x0759985d218520b758d257d17c8b1e8050adf42c",
+      "layout": "clone_cl_liq15",
+      "getter": [
+        3924804952636229225086645,
+        -198266,
+        2919278099193602
+      ],
+      "root_decoded": [
+        3924804952636229225086645,
+        -198266,
+        2919278099193602
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x153cd4cdaaa208c30cffa65a8ca168c72ea3f4df",
+      "layout": "clone_cl_liq15",
+      "getter": [
+        26334626648958538068285,
+        -298355,
+        7760558462354727
+      ],
+      "root_decoded": [
+        26334626648958538068285,
+        -298355,
+        7760558462354727
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x0e40080f39c897b93a60eadfd2b45ffb3e143b39",
+      "layout": "clone_cl_liq16",
+      "getter": [
+        218700026486021367122545469925211,
+        158470,
+        19456680671093579551393
+      ],
+      "root_decoded": [
+        218700026486021367122545469925211,
+        158470,
+        19456680671093579551393
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+      "layout": "clone_cl_liq16",
+      "getter": [
+        3924462284992825122751265,
+        -198268,
+        82985947626130631
+      ],
+      "root_decoded": [
+        3924462284992825122751265,
+        -198268,
+        82985947626130631
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x090f2f033c16fe92e28f0204435590548aedc3f0",
+      "layout": "uni_v3_plus1",
+      "getter": [
+        79264881090959216455931883006254030,
+        276333,
+        1011040173296534049402
+      ],
+      "root_decoded": [
+        79264881090959216455931883006254030,
+        276333,
+        1011040173296534049402
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x18ab375abb1891f998fb6e342613b339e8752486",
+      "layout": "uni_v3_plus1",
+      "getter": [
+        3924312362229845077999304,
+        -198268,
+        9967141069230168
+      ],
+      "root_decoded": [
+        3924312362229845077999304,
+        -198268,
+        9967141069230168
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x14c25a170c0f227b05babddae8e308113d92cbd8",
+      "layout": "hashed_base_f047",
+      "getter": [
+        183208449739325100185238456520,
+        16766,
+        4473741791428644321
+      ],
+      "root_decoded": [
+        183208449739325100185238456520,
+        16766,
+        4473741791428644321
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x38453c115607463ac284820ce959831042f3df4e",
+      "layout": "hashed_base_f047",
+      "getter": [
+        2204687541690445437499349,
+        -209801,
+        570579313413084980
+      ],
+      "root_decoded": [
+        2204687541690445437499349,
+        -209801,
+        570579313413084980
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x0275ed9a062afa8f68d5394fdcb6dfe76181ecc4",
+      "layout": "uni_v3_std",
+      "getter": [
+        56256117647264563753272166884,
+        -6849,
+        383466049137091892769437
+      ],
+      "root_decoded": [
+        56256117647264563753272166884,
+        -6849,
+        383466049137091892769437
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x06385c7797d15951964fd2dbe90350110f40839a",
+      "layout": "uni_v3_std",
+      "getter": [
+        716467645279922197582578923772309,
+        182204,
+        0
+      ],
+      "root_decoded": [
+        716467645279922197582578923772309,
+        182204,
+        0
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x10b95a697ead1beeb4e6eacf9ff0d6cddc5000e8",
+      "layout": "uni_v2_std",
+      "getter": [
+        6118144913652468494,
+        141156123314028593905,
+        1792131009
+      ],
+      "root_decoded": [
+        6118144913652468494,
+        141156123314028593905,
+        1792131009
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0",
+      "layout": "uni_v2_std",
+      "getter": [
+        51080443080558710751,
+        44712130950507605258843894,
+        1792134723
+      ],
+      "root_decoded": [
+        51080443080558710751,
+        44712130950507605258843894,
+        1792134723
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x16684607c92e1a59302763400cc1641c8f9dbe7e",
+      "layout": "uni_v2_std",
+      "getter": [
+        16476974890907620254,
+        76954923753876372865752206,
+        1792134812
+      ],
+      "root_decoded": [
+        16476974890907620254,
+        76954923753876372865752206,
+        1792134812
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x1c7d14d2147795daf0b534521fec5dbb6579b2d6",
+      "layout": "uni_v2_std",
+      "getter": [
+        46476974123030822874,
+        1157102131041195990611654,
+        1792128860
+      ],
+      "root_decoded": [
+        46476974123030822874,
+        1157102131041195990611654,
+        1792128860
+      ],
+      "match": true
+    },
+    {
+      "pool": "0x1eb56966757795f78348f950a36d02079d3dcc73",
+      "layout": "uni_v2_std",
+      "getter": [
+        156229185440415379852863,
+        43658420232255928955009414,
+        1792134671
+      ],
+      "root_decoded": [
+        156229185440415379852863,
+        43658420232255928955009414,
+        1792134671
+      ],
+      "match": true
+    }
+  ],
+  "layout_counts": {
+    "clone_cl_liq15": 2,
+    "clone_cl_liq16": 2,
+    "uni_v3_plus1": 2,
+    "hashed_base_f047": 2,
+    "uni_v3_std": 2,
+    "V2": 5
+  },
+  "mismatches": 0,
+  "live_original_pins": 39,
+  "live_original_sha_mismatch": 0,
+  "request_response_id_error": 0,
+  "logical_rpc": 55,
+  "response_bytes": 15815,
+  "review_sha256": "ef966ad7b3faeb5cb58b1e54a01d50b6ed1cdb80e06e1bf4e44937331897bc70",
+  "limitations": [
+    "actual getter vs source-layout-formula; no new Rust compiler or RPC simulation run",
+    "no independent new eth_getCode: codehash registry pinned from accepted universe; five layouts all sampled",
+    "zero-liquidity standard pool is field identity only; cannot claim active quote from it"
+  ],
+  "new_root_rpc": 0,
+  "base": "/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+  "not_started": true
+}

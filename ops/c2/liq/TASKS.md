@@ -1336,3 +1336,9 @@
 - 2026-10-16T07:13:39.727981+00:00 T392：T388首轮仅计划+upstream3件不收；同档agy2 gemini-3.8-flash effort high第2次actual73828/spec646d43e3，Ohio真实布局独核20min守护，旧影子未启。
 
 - 2026-10-16T07:13:39.727981+00:00 T393/394：T3801680pin根0差/7+11PASS，但112漏公开AUTH7错+误置后续闸+违反禁转派；原REJECT保留不采资金准入，新直接非作者codex luna xhigh第2次actual74750/spec46e8f903，112/7/11全套，0RPC。当前四模型32238/50295/73828/74750，上限4。
+
+- 2026-10-16T07:25:12.102554+00:00 T395：一级T382判spec缺陷不计档，依最新T395裁同冻结g2_calldata重建v31c自身cd，SHA+长度双同才模拟；luna xhigh规格修正首1 actual81075/spec3f867c79，0签发，不改v31c/不阻起跑。
+
+- 2026-10-16T07:25:12.102554+00:00 T396：T382最终778清单本地249+AMD529根0差，strict binder组件收/自然execution UNKNOWN，来源路径元数据缺口留原，新spec不升Sonnet。
+
+- 2026-10-16T07:25:12.102554+00:00 T397：T392实际Ohio N89894864五布局10V3+5V2 getter/布局逐字段全同，根39pin/55RPC id0差；fresh资源07:23:46 load.31/avail3010M/WS0/健康age.476s，六包+三数据SHA同，BASE48/UDS96/0700，PREPARED未执行→交一级批起；6h首报加slot0_tick_inconsistent_with_sqrt。

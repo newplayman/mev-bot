@@ -1,0 +1,30 @@
+{
+  "task": "T397",
+  "status": "PRECHECK_PASS_REQUEST_T1_START_APPROVAL",
+  "base": "/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+  "prepared": "ops/c2/liq/t389-v31c-live-precheck-20261016T070248Z/PREPARED-START-COMMAND.json",
+  "prepared_sha256": "d2b345a76269421ce0c39df583fb3156cd819137c868c89658b092bf2d4834bf",
+  "layout_evidence": "ops/c2/liq/t397-v31c-layout-final-precheck-20261016T072259Z/ROOT-T397.json",
+  "layout_evidence_sha256": "d1cee49df46ae6a768a7528f0a5a3ace97d8eb04fea1dc44285357bcbcb1ec27",
+  "refresh_evidence_sha256": "74e1075155f80be23a8ce6c1b01efd968f8420eb37975443970bcda903663ca9",
+  "start_executed": false,
+  "watch_contract": {
+    "first_report_hours": 6,
+    "mode": "shadow",
+    "submit_expected": 0,
+    "fullexec": 0,
+    "require_eligible": 0,
+    "extra_counter": "slot0_tick_inconsistent_with_sqrt",
+    "rpc_pause_over_60s_stop": true,
+    "stop_rules": [
+      "connections per9642/8548>1",
+      "submit nonzero",
+      "RSS>1200MB",
+      "load sustained>1.8",
+      "PERMANENT_STOP",
+      "node paused>1min"
+    ],
+    "wouldsend": "research-only and per-event POSTHOC, no real profit counted",
+    "no_8548_probe": true
+  }
+}

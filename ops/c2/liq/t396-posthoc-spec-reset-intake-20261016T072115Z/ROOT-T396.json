@@ -1,0 +1,19 @@
+{
+  "task": "T396",
+  "worker_task": "T382",
+  "manifest_sha256": "c76fa5888bf2bc859c7295fbef79299666ad5f96f46762c3428574bc56192642",
+  "manifest_entries": 778,
+  "local_count": 249,
+  "local_mismatches": [],
+  "amd": {
+    "count": 529,
+    "mismatches": []
+  },
+  "outside_scope_count": 0,
+  "quality_verdict": "PARTIAL_COMPONENTS_INPUT_SPEC_DEFECT",
+  "natural_execution": "UNKNOWN_NO_CALLDATA",
+  "canonical_production": "NOT_REQUESTED",
+  "tier_counter": "T1I07:15 spec defect; previous 2 attempts not counted; T395 corrected spec first attempt",
+  "doc_path_defect": "old source anchor says T378-MANIFEST.json while actual MANIFEST.json; keep old, fix new only",
+  "new_rpc": 0
+}

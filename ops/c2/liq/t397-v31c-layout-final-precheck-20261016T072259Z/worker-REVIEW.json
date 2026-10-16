@@ -1,0 +1,497 @@
+{
+  "status": "PASS",
+  "task": "T392_T388_R2_OHIO_LAYOUT_AUDIT",
+  "node_endpoint": "http://172.31.20.134:8547",
+  "chain_id": "0x1237",
+  "pinned_block_number_hex": "0x55bafd0",
+  "pinned_block_number_int": 89894864,
+  "canonical_header_pre": "0x879a61b3e8e55942c3e1ef31edf8c7de6a01425524c021f4cf83b5664c5cb3f4",
+  "canonical_header_post": "0x879a61b3e8e55942c3e1ef31edf8c7de6a01425524c021f4cf83b5664c5cb3f4",
+  "canonical_hash_match": true,
+  "total_pools_audited": 15,
+  "v3_pools_count": 10,
+  "v2_pools_count": 5,
+  "v3_layouts_audited": [
+    "clone_cl_liq16",
+    "clone_cl_liq15",
+    "uni_v3_std",
+    "hashed_base_f047",
+    "uni_v3_plus1"
+  ],
+  "mandatory_required_pools_checked": [
+    "0x0759985D218520B758d257D17C8b1e8050adf42C",
+    "0x0E40080f39C897B93a60EaDfD2B45ffb3e143b39",
+    "0x090f2f033c16fE92e28f0204435590548AEDc3F0"
+  ],
+  "mandatory_pools_all_passed": true,
+  "logical_rpc_calls": 55,
+  "total_bytes_received": 15815,
+  "audit_results": [
+    {
+      "index": 1,
+      "pool": "0x0759985D218520B758d257D17C8b1e8050adf42C",
+      "kind": "V3",
+      "layout": "clone_cl_liq15",
+      "required": true,
+      "selection_reason": "Mandatory required pool for clone_cl_liq15 layout in task spec",
+      "code_hash_registry": "0x880456b9b38fe0743ca5fb71155ff5ebb28dd0a65baf05e4dcd109dc217dccef",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        3924804952636229225086645,
+        -198266,
+        2919278099193602
+      ],
+      "engine_formula": [
+        3924804952636229225086645,
+        -198266,
+        2919278099193602
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 2,
+      "pool": "0x153cd4CDAAa208C30cFFa65A8ca168c72eA3f4df",
+      "kind": "V3",
+      "layout": "clone_cl_liq15",
+      "required": false,
+      "selection_reason": "Deterministic lowest address in clone_cl_liq15 layout after required pools",
+      "code_hash_registry": "0x880456b9b38fe0743ca5fb71155ff5ebb28dd0a65baf05e4dcd109dc217dccef",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        26334626648958538068285,
+        -298355,
+        7760558462354727
+      ],
+      "engine_formula": [
+        26334626648958538068285,
+        -298355,
+        7760558462354727
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 3,
+      "pool": "0x0E40080f39C897B93a60EaDfD2B45ffb3e143b39",
+      "kind": "V3",
+      "layout": "clone_cl_liq16",
+      "required": true,
+      "selection_reason": "Mandatory required pool for clone_cl_liq16 layout in task spec",
+      "code_hash_registry": "0x305a590fdd6cb5f4442a3aedfa5bc0b39ecd0ba53f07ec28bfc8e1f84e98bf38",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        218700026486021367122545469925211,
+        158470,
+        19456680671093579551393
+      ],
+      "engine_formula": [
+        218700026486021367122545469925211,
+        158470,
+        19456680671093579551393
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 4,
+      "pool": "0x16679e2ac1A798865eCf1c1639e67693ddB1C220",
+      "kind": "V3",
+      "layout": "clone_cl_liq16",
+      "required": false,
+      "selection_reason": "Deterministic lowest address in clone_cl_liq16 layout after required pools",
+      "code_hash_registry": "0x305a590fdd6cb5f4442a3aedfa5bc0b39ecd0ba53f07ec28bfc8e1f84e98bf38",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        3924462284992825122751265,
+        -198268,
+        82985947626130631
+      ],
+      "engine_formula": [
+        3924462284992825122751265,
+        -198268,
+        82985947626130631
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 5,
+      "pool": "0x090f2f033c16fE92e28f0204435590548AEDc3F0",
+      "kind": "V3",
+      "layout": "uni_v3_plus1",
+      "required": true,
+      "selection_reason": "Mandatory required pool for uni_v3_plus1 layout in task spec",
+      "code_hash_registry": "0xfba7338f785caceae661120b7437ccd1be27eabfbbdfc68ae7533e42d2fc313a",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        79264881090959216455931883006254030,
+        276333,
+        1011040173296534049402
+      ],
+      "engine_formula": [
+        79264881090959216455931883006254030,
+        276333,
+        1011040173296534049402
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 6,
+      "pool": "0x18AB375aBB1891F998fB6E342613B339e8752486",
+      "kind": "V3",
+      "layout": "uni_v3_plus1",
+      "required": false,
+      "selection_reason": "Deterministic lowest address in uni_v3_plus1 layout after required pools",
+      "code_hash_registry": "0xfba7338f785caceae661120b7437ccd1be27eabfbbdfc68ae7533e42d2fc313a",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        3924312362229845077999304,
+        -198268,
+        9967141069230168
+      ],
+      "engine_formula": [
+        3924312362229845077999304,
+        -198268,
+        9967141069230168
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 7,
+      "pool": "0x14c25A170C0f227B05bABddae8e308113D92cbD8",
+      "kind": "V3",
+      "layout": "hashed_base_f047",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 1 in hashed_base_f047 layout",
+      "code_hash_registry": "0x56a644837885b98a33568853bca51aa427ee1c5d95d985a539eb878f7e268f7b",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        183208449739325100185238456520,
+        16766,
+        4473741791428644321
+      ],
+      "engine_formula": [
+        183208449739325100185238456520,
+        16766,
+        4473741791428644321
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 8,
+      "pool": "0x38453c115607463Ac284820Ce959831042f3Df4E",
+      "kind": "V3",
+      "layout": "hashed_base_f047",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 2 in hashed_base_f047 layout",
+      "code_hash_registry": "0x56a644837885b98a33568853bca51aa427ee1c5d95d985a539eb878f7e268f7b",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        2204687541690445437499349,
+        -209801,
+        570579313413084980
+      ],
+      "engine_formula": [
+        2204687541690445437499349,
+        -209801,
+        570579313413084980
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 9,
+      "pool": "0x0275eD9A062AfA8F68d5394FDcB6DfE76181ECC4",
+      "kind": "V3",
+      "layout": "uni_v3_std",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 1 in uni_v3_std layout",
+      "code_hash_registry": "0xfc9cab7472b5d4dcc3a0eca74ac17920da3d50e07963477b82e3c241ffe452b7",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        56256117647264563753272166884,
+        -6849,
+        383466049137091892769437
+      ],
+      "engine_formula": [
+        56256117647264563753272166884,
+        -6849,
+        383466049137091892769437
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 10,
+      "pool": "0x06385c7797d15951964Fd2DbE90350110f40839a",
+      "kind": "V3",
+      "layout": "uni_v3_std",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 2 in uni_v3_std layout",
+      "code_hash_registry": "0xa7c84457adf492eaffec0207ffce8d3e26cf85c7989931ef1ff33076a08d2797",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "sqrtPriceX96",
+        "tick",
+        "liquidity"
+      ],
+      "getter": [
+        716467645279922197582578923772309,
+        182204,
+        0
+      ],
+      "engine_formula": [
+        716467645279922197582578923772309,
+        182204,
+        0
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 11,
+      "pool": "0x10B95A697ead1BeeB4e6eACf9ff0D6CdDC5000e8",
+      "kind": "V2",
+      "layout": "uni_v2_std",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 1 in V2 universe",
+      "code_hash_registry": "0xa56133ef0db9378ff2ca87870a453303649dd43ccb45d070560a0a52f9547ea8",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "reserve0",
+        "reserve1",
+        "blockTimestampLast"
+      ],
+      "getter": [
+        6118144913652468494,
+        141156123314028593905,
+        1792131009
+      ],
+      "engine_formula": [
+        6118144913652468494,
+        141156123314028593905,
+        1792131009
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 12,
+      "pool": "0x126a9f6Ee2e4BE592c3520579BA9b48327a3d5e0",
+      "kind": "V2",
+      "layout": "uni_v2_std",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 2 in V2 universe",
+      "code_hash_registry": "0xa56133ef0db9378ff2ca87870a453303649dd43ccb45d070560a0a52f9547ea8",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "reserve0",
+        "reserve1",
+        "blockTimestampLast"
+      ],
+      "getter": [
+        51080443080558710751,
+        44712130950507605258843894,
+        1792134723
+      ],
+      "engine_formula": [
+        51080443080558710751,
+        44712130950507605258843894,
+        1792134723
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 13,
+      "pool": "0x16684607c92E1A59302763400cC1641c8F9dBE7E",
+      "kind": "V2",
+      "layout": "uni_v2_std",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 3 in V2 universe",
+      "code_hash_registry": "0xa56133ef0db9378ff2ca87870a453303649dd43ccb45d070560a0a52f9547ea8",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "reserve0",
+        "reserve1",
+        "blockTimestampLast"
+      ],
+      "getter": [
+        16476974890907620254,
+        76954923753876372865752206,
+        1792134812
+      ],
+      "engine_formula": [
+        16476974890907620254,
+        76954923753876372865752206,
+        1792134812
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 14,
+      "pool": "0x1c7D14D2147795dAF0B534521FEc5dbb6579B2d6",
+      "kind": "V2",
+      "layout": "uni_v2_std",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 4 in V2 universe",
+      "code_hash_registry": "0xa56133ef0db9378ff2ca87870a453303649dd43ccb45d070560a0a52f9547ea8",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "reserve0",
+        "reserve1",
+        "blockTimestampLast"
+      ],
+      "getter": [
+        46476974123030822874,
+        1157102131041195990611654,
+        1792128860
+      ],
+      "engine_formula": [
+        46476974123030822874,
+        1157102131041195990611654,
+        1792128860
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    },
+    {
+      "index": 15,
+      "pool": "0x1eB56966757795f78348f950A36D02079D3Dcc73",
+      "kind": "V2",
+      "layout": "uni_v2_std",
+      "required": false,
+      "selection_reason": "Deterministic lowest address 5 in V2 universe",
+      "code_hash_registry": "0xa56133ef0db9378ff2ca87870a453303649dd43ccb45d070560a0a52f9547ea8",
+      "code_hash_note": "Registry SHA/Keccak checked against universe.json/layouts.json; on-chain eth_getCode not re-queried to avoid code bloat",
+      "field_names": [
+        "reserve0",
+        "reserve1",
+        "blockTimestampLast"
+      ],
+      "getter": [
+        156229185440415379852863,
+        43658420232255928955009414,
+        1792134671
+      ],
+      "engine_formula": [
+        156229185440415379852863,
+        43658420232255928955009414,
+        1792134671
+      ],
+      "equal": [
+        true,
+        true,
+        true
+      ],
+      "all_match": true
+    }
+  ],
+  "completed_utc": "2026-10-16T07:18:20Z"
+}
