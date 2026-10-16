@@ -1,0 +1,12 @@
+I have launched the scanner on the candidate directory to check for any prohibited deletion calls (`rm`, `os.remove`, `shutil.rmtree`, etc.). Waiting for the background scan to finish.
+I will wait for the background scanning task to notify upon completion.
+I will wait for the task completion notification.
+I have launched the search for request/response JSON files on AMD. Waiting for notification.
+root agent idle; waiting up to 30m0s for 1 background task(s)
+I have started the cargo test run in the review worktree. Waiting for notification.
+I will wait for the cargo test build task to notify upon completion.
+I will wait for the test execution to complete in the background.
+I will wait for the test task to complete.
+I will wait for the test to complete in the background.
+I will wait for the full test suite task to notify upon completion.
+I will wait for the test command to complete in the background.
