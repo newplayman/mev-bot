@@ -1,0 +1,18 @@
+{
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t470-bridge-integration-20261016T113221Z",
+  "new_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t470-bridge-integration-startfix-20261016T113349Z",
+  "task": {
+    "task": "T470",
+    "business_task": "POSTHOC-lite frozen bridge N-end-state real validation",
+    "kind": "agy",
+    "tier": 1,
+    "attempt_in_tier": 1,
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t470-posthoc-N-bridge-20261016T113221Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t470-posthoc-N-bridge-20261016T113221Z/evidence-t470-20261016T113221Z",
+    "amd_root": "/data2/liq-posthoc-N-bridge-20261016T113221Z",
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t470-bridge-integration-startfix-20261016T113349Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T470-FROZEN-BRIDGE-INTEGRATION-20261016T113221Z.md",
+    "spec_sha256": "1d35ba8fd3df83b5e481cc4bb0ed35a159d123c77270c764d7c43fad657e9071",
+    "dispatch_note": "Original launcher failed git prerequisite before model start; fixed by creating isolated detached worktree, not a model quality attempt."
+  }
+}

@@ -1748,3 +1748,24 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - 原件ops/c2/liq/t469-history-replay-formal-intake-20261016T112730Z。根本轮只离线读/算/归档，0新RPC/0feed/0key/0签发。资金线仍唯一优先新授权草稿T468，用户贴前不改修复/账本。
 
 违规记录 LIQ-T459-RAW-OVERWRITE：seq重复重跑覆盖raw；原件保留，collector不准复用。
+
+## T470/T471 2026-10-16T11:37:48.225593+00:00
+[DONE] T470 已实际派发，交付仍待验收
+
+UTC 2026-10-16T11:37:48.225593+00:00。执行器 gemini-3.8-flash / high，实际 PID 30548；业务 POSTHOC-lite frozen bridge N-end-state real validation。
+
+- spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T470-FROZEN-BRIDGE-INTEGRATION-20261016T113221Z.md`，SHA `1d35ba8fd3df83b5e481cc4bb0ed35a159d123c77270c764d7c43fad657e9071`。
+- 控制目录 `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t470-bridge-integration-startfix-20261016T113349Z`；日志 `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t470-bridge-integration-startfix-20261016T113349Z/worker.log`；OUT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t470-posthoc-N-bridge-20261016T113221Z/evidence-t470-20261016T113221Z`。
+- 20min检查点与退出守护已设，PID存活只作进程事实，不作交付通过。
+- 档1第1次；首次启动器在模型启动前因非git目录退出，已保留原件并新建隔离detached worktree后原spec重启，不计模型质量失败。新工具只在N末态核两条真实BOUND，owner/minProfit=1，禁止复用覆写raw的旧collector。自家节点≤3rps/≤30逻辑RPC；0签发。
+
+[DONE] T471 已实际派发，交付仍待验收
+
+UTC 2026-10-16T11:37:48.225593+00:00。执行器 gpt-6-luna / xhigh，实际 PID 28053；业务 R3 same author integrate exact frozen calldata bridge offline。
+
+- spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T471-FROZEN-BRIDGE-INTEGRATION-20261016T113221Z.md`，SHA `f31d8220cef1f72d3ae52b75e087da4a1cd5bc2e688e75498232e64d8e5ac94f`。
+- 控制目录 `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t471-bridge-integration-20261016T113221Z`；日志 `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t471-bridge-integration-20261016T113221Z/luna-high.log`；OUT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t471-20261016T113221Z`。
+- 20min检查点与退出守护已设，PID存活只作进程事实，不作交付通过。
+- 同作者会话 `01a14430-dcf5-75a1-83bc-ce2dc26a0623` 定向接同一冻结桥，原语不改。只离线/合成key/回环，无外连。旧历史N+8与sender N+1 TTL冲突明确拒绝，不悄改已绑定字节；SMOKE最终native重基与完整A审仍待后续，不放行生产。
+
+T468授权来源：T1J 11:31确认用户本人在t2-liq 11:29:12Z逐字贴入，strip-SHA 765ec6afbc530f767add001b167942e1522f18fc4ac105f8933ce1d89158c0ff。作者正在新目录离线修复；新manifest冻结后resume同一非作者01a14428-863f-78d0-ae17-d25a66eea116，luna xhigh。旧18键与旧最终终审不复用。倒排：独审→重冻gas/18键→T1J新rid专项审→t2持锁同轮追加→readonly/stat→T1J终审→1次冒烟；bootstrap 10/17 00Z到期，越期须先重建。当前不取生产锁、不写生产账本、不催t2执行。

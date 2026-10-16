@@ -1,0 +1,28 @@
+[
+  {
+    "task": "T470",
+    "business_task": "POSTHOC-lite frozen bridge N-end-state real validation",
+    "kind": "agy",
+    "tier": 1,
+    "attempt_in_tier": 1,
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t470-posthoc-N-bridge-20261016T113221Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t470-posthoc-N-bridge-20261016T113221Z/evidence-t470-20261016T113221Z",
+    "amd_root": "/data2/liq-posthoc-N-bridge-20261016T113221Z",
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t470-bridge-integration-20261016T113221Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T470-FROZEN-BRIDGE-INTEGRATION-20261016T113221Z.md",
+    "spec_sha256": "1d35ba8fd3df83b5e481cc4bb0ed35a159d123c77270c764d7c43fad657e9071"
+  },
+  {
+    "task": "T471",
+    "business_task": "R3 same author integrate exact frozen calldata bridge offline",
+    "kind": "codex",
+    "tier": 2,
+    "attempt_in_tier": "same author targeted bridge integration; final native rebase pending",
+    "resume_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t471-20261016T113221Z",
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t471-bridge-integration-20261016T113221Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T471-FROZEN-BRIDGE-INTEGRATION-20261016T113221Z.md",
+    "spec_sha256": "f31d8220cef1f72d3ae52b75e087da4a1cd5bc2e688e75498232e64d8e5ac94f"
+  }
+]
