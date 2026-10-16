@@ -1,0 +1,13 @@
+{
+  "status": "DRAFT_FOR_T1_REVIEW",
+  "previous_sha256": "8899f645b532ca8199f99005f858c7a6813c2a3808506ddd2376f6b5b52d0bbf",
+  "sha256": "79e4293f3ecfe31dbba1ee0145cacd94e32660f9272ca9ac814f0d078e589258",
+  "changed_lines": [
+    7,
+    20,
+    22
+  ],
+  "only_final_binding_source_and_startup_self_check_changed": true,
+  "other_text_byte_identical": true,
+  "does_not_authorize_c2_send": true
+}

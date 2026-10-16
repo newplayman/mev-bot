@@ -1,0 +1,24 @@
+RH 普通池第一轮小额批量授权草稿（供一级审，NOT_READY，禁止现稿执行）
+
+我同意在原 RH 常设 R2 窗口内（截至2026-10-21T19:38:20Z，不延长、不重置累计）进行一次受控首轮：RH chainId=4663(0x1237)，发送EOA=0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a，目标已部署合约=0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE，runtime SHA256=adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4。仅rh_official单路由，显式已审UA，无重试、无替换、无回退；value=0、零本金闪电贷、2–4腿闭合WETH，首轮仅纯V3路线（所有腿venue=3）、仅经审可执行普通池与已证明满足生产税闸的代币，不自动纳入hook/未建模池。含V2候选保持现解码器fail-closed，在发送前拒绝并留原因，不计真实发送次数；V2支持留首笔套利后另行评估。本轮探针为0笔。
+
+次数：本轮仅最多20笔真实套利尝试，探针0笔；提交开始即计次数，UNKNOWN也计，进程退出或跨UTC日不重置本轮次数。前置未过的只读拒绝不计已发送，但必须留原因，不自动循环消耗额度。成功定义=canonical回执status1、符合ArbExecutedN身份/金额/链上minProfit、净利润扣实费后为正；模拟成功、status0早退或广播ACK均不算套利成功。
+
+资金上限（固定原生wei，以第5条所述一级提交ART的首轮批量逐SHA终审ACCEPT记录为唯一绑定源；记录未齐或启动前自核未过不可启用）：单套利gas最坏成本≤100000000000000 wei(1e14)；UTC日gas帽固定500000000000000 wei(5e14)，执行上限取min(5e14, R2日帽1e15)，不依赖美元报价或FX折算，不自动抬帽。168h/R2窗口累计gas仍≤2000000000000000 wei(2e15)，包括CREATE、历次冒烟及所有已花实费，绝不清零。钱包余额底线仍400000000000000 wei(4e14)。任何单笔、日、累计或floor之一不满足就不签不发。
+
+扩展账本：我显式授权在持生产钱包锁下创建一次rh-arb-extension-ledger/v1 genesis，绑定经核验的native账本SHA与完整attempt history；并按最终审定sender的状态机记录reserve / signed / submit（submit_started与submitted）/ settled / unknown / stop事件。原native账本、历史事件与hash链保留，既有累计与本轮次数继承；不得另建空账本、替换旧账本或清除UNKNOWN，不得借新genesis重置费用、nonce、次数、熔断或限额。
+
+自动运行：全部前置通过且用户本人已在t2-liq贴本原文后，我授权t2启动最终审定sender，按影子实时候选自动逐笔尝试；至20次提交开始、任一资金帽、熔断、STOP、2026-10-18T00:00:00Z中的最先到达条件即结束。本轮时限同时受原R2窗口约束，期间不需逐笔重贴原文；进程退出不自动重启，不自动开启新批次。每条候选仍逐一走全部签前闸，不为自动运行略过或放宽闸门。
+
+费用/minProfit：maxFeePerGas≤3×签前最新baseFee，estimateGas含RH L1成本，按已审安全倍率与gasLimit边界；gas真实实费=gasUsed×effectiveGasPrice，gasUsedForL1包含在gasUsed内，不二次加费。链上minProfit不低于已审gas费用地板+原非零边际；禁止下调minProfit换通过。原始unsigned calldata须与同事件journal SHA/长度逐字BOUND；签前仅将max_block_number收紧为当前观测N_obs+1，deadline若联动仅可收紧，所有腿/池/token/金额/minOut/selector/minProfit其余字段逐项相同；原BOUND与变换后签名字节SHA分开入证，不以cd0=minProfit1签发。候选真实构造时刻至签前的300ms闸与已审canonical/head/nonce/费用闸保持，不用文件读取时刻冒新鲜。
+
+熔断：status0回滚只累计连续次数与UTC日真实回滚费；连续回滚达到10笔，或当日回滚实费达到批准帽390000000000000 wei(3.9e14，且不得高于日gas帽5e14)即停止本轮。status1但扣实费净利润≤0一次即停；UNKNOWN一次即停。正净利成交仅清连续回滚计数，不清当日回滚实费/累计费；跨UTC日不清连续失败数。STOP、权限/身份不符、预算/nonce不一致、余额或账本未能收尾即停，保全证据，不重发、不自动复位、不重新开批。
+
+自带前置（全部满足后才可启用）：
+1. 最小v3.1e只增加完整公开未签calldata_hex与真实maxBlock/deadline/minProfit，搜索/报价/税闸/上限不变；冻结包、同字节预检与一级批准起跑齐，实盘机实时最新完整记录通道通过，非Mac滞后监护副本。任何重启必须一级批准。
+2. 最近20条样本固定人口/源SHA，至少14/20精确BOUND且真实合约eth_call成功；UNKNOWN/回滚保留20分母，真实gas/模拟净额另报，不当已赚。截断率<50%不再是本轮放行前置。
+3. 最终sender源、依赖、配置、桥/decoder、source/binary/qualification清单完整SHA钉第5条所述终审记录；非作者独审ACCEPT、一级完整资金A审ACCEPT、实盘机同正式CLI readonly到签名前全路径PASS、key仅stat及既有安全引用、所有停令与跨sender钱包锁/账本依赖核齐。除经审路径外不读取key，不绕过审计或资金闸。
+4. 按已审冻结原语与本轮扩展账本状态机记账：扩展账本genesis绑定经冻结NativeWeiLedger._load()核验的原生账本完整SHA和基线next_nonce（当前320）；本批次原生账本SHA须自genesis后保持不变，每笔签前现取链上latest nonce、pending nonce，仅latest=pending=经严格重放核验的扩展账本next_nonce才可继续。扩展next_nonce从该原生基线起，只随已核实链上消耗nonce且完成绑定收尾的本轮尝试连续前移，回滚亦按真实消耗计，未发/未闭环/UNKNOWN不得冒作已消耗；不准裸改next_nonce、跳号或把外部交易并入本轮。链上不等、原生SHA改变、扩展闭环证据不全或任一读取失败即拒绝不签不发。原累计与UTC日gas、预留、余额底线、UNKNOWN/STOP及熔断规则全部保留；本轮不要求当前日daily_proof，不追加10/16补缺或10/17及以后daily_proof，不改冻结native_wei.py/native_ledger_rebuild.py，不重置或替换既有账本。新sender须经非作者独审、一级最终源A审与实盘同CLI readonly验证后才可按本原文运行。
+5. FINAL-BINDINGS以一级（T1J）提交到ART的“首轮批量逐SHA终审ACCEPT”记录为唯一绑定源。该记录须写明：最终sender源/依赖/配置/桥/decoder/影子包的全部SHA、readonly与live精确命令SHA、非作者独审ACCEPT原件及ART提交、一级完整A审ACCEPT、实盘readonly到签前PASS原件SHA、POSTHOC最近20条至少14/20精确BOUND且真实合约eth_call成功的原件SHA、实时候选通道（v3.1e最小项）重启批准记录。该记录不得早于用户本人在t2-liq贴本原文的时刻，不得引用贴本原文前的旧终审；一级出具一份首轮终审后不得改写，确需更正只可保留旧件、另出一份并说明原因，t2须采用最新一份并核SHA。t2启动前须：(1)按ART commit读取该终审记录，核其文件SHA与commit中原件一致；(2)在实盘机逐项核记录所列SHA与实际文件相同；(3)核记录所列每项前置均为PASS/ACCEPT。任一记录/字段/原件缺失、不符或读取失败即0发送并报一级。本原文由用户本人在t2-liq贴出后，仅在上述自闸与其余全部前置通过时才可启用；此前保持NOT_READY/禁止现稿执行，用户无需再贴第二次。此草稿/一级裁决/其它会话转述均不替代用户本人在t2窗口贴出本原文；本段不授权二级签发，前置任何一项未齐=0发送。
+
+收尾：每笔记录txhash、submit开始/响应/接受时刻、回执status/gasUsed/effectiveGasPrice/gasUsedForL1、block/hash/index和确认；至少15 canonical确认且owner/目标/nonce/value/calldata/ArbExecutedN逐项核，fee≤reserve；余额差严格=实费，利润留合约则用链上事件核同币净额。reserve→settle/UNKNOWN账本闭环，nonce恰好+1、跨sender不双发。停轮时恢复LIVE默认关闭及原停止配置，核0未决/0UNKNOWN/所有预留终态/已花费累计逐wei一致；若有不明交易或pending则只读对账上报，不通过重发/新账本清场。
