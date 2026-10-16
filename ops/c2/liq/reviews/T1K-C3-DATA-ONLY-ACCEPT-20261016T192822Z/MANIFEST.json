@@ -1,0 +1,12 @@
+{
+  "files": [
+    {
+      "path": "T1K-ORIGINAL-MESSAGE.txt",
+      "sha256": "fb781245627ef9bf8de5c6a2579e4a7a5c42ab2bcb912f7f0dbfedbb69a19069"
+    },
+    {
+      "path": "DATA-RULING.json",
+      "sha256": "da4a1343c5c97f47c155132e5d3674fcdac03459400766b5c78db003d2068de0"
+    }
+  ]
+}

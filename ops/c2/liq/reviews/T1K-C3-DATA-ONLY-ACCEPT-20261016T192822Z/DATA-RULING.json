@@ -1,0 +1,65 @@
+{
+  "schema": "c2-liq-level1-data-ruling-transcription-v1",
+  "task": "T588",
+  "verdict": "ACCEPT_DATA_ONLY",
+  "reviewer": "T1K",
+  "source": "本会话user消息原文，逐字保全；非本级冒充一级复核进程/角色资格",
+  "recorded_utc": "2026-10-16T19:28:22.653967+00:00",
+  "original_message_file": "T1K-ORIGINAL-MESSAGE.txt",
+  "original_message_sha256": "fb781245627ef9bf8de5c6a2579e4a7a5c42ab2bcb912f7f0dbfedbb69a19069",
+  "archive": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t578-20261016T190438Z/results/T578-AMD-final-state.tar",
+    "sha256": "bdde1d703aa47d7a709c8923ac75a3c5457e507d92dc8f3012cff2742c7c7c28",
+    "local_hash_rechecked": true
+  },
+  "results": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t578-20261016T190438Z/results/final-state-unpacked/out/final_eth_call_results.jsonl",
+    "sha256": "07f654f7178ad3da03b43e3cc051331504085d86824ab033541a118db1413c49",
+    "local_hash_rechecked": true
+  },
+  "population": {
+    "sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+    "count": 20,
+    "source_line_start": 130,
+    "source_line_end": 149,
+    "success_lines": [
+      130,
+      143
+    ],
+    "success_lines_semantics": "inclusive interval",
+    "success_count": 14,
+    "unknown_lines": [
+      144,
+      149
+    ],
+    "unknown_lines_semantics": "inclusive interval",
+    "unknown_count": 6,
+    "cd0_counted_as_success": false
+  },
+  "checks_by_T1K": [
+    "14条每条getCode/getBlock/eth_call共42组原req/resp SHA/id/HTTP",
+    "原Nhash/真实部署runtime adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "eth_call params恰原tx与原N，无override",
+    "from/to/value0准确",
+    "每条request.data逐字等于冻结replay原final，原minProfit>1不变",
+    "每条真实返回0x",
+    "固定20身份与分母未变，旧CD0不计",
+    "carry6128→6282不重置，cap25000"
+  ],
+  "carry": {
+    "start_logical": 6128,
+    "end_logical": 6282,
+    "logical_cap": 25000,
+    "rate_cap_rps": 10,
+    "reset": false
+  },
+  "preserved_exception": "T578 spec人口SHA字面笔误保留，实际冻结原POP SHA已实核相同",
+  "scope_limits": [
+    "仅历史同N末态原final可执行性数据审定",
+    "不等于实际收益/未来候选可盈利",
+    "不授予生产税资格",
+    "不是首批FINAL-BINDINGS终审",
+    "不是资金/签名/广播/生产启停授权"
+  ],
+  "follow_up": "不再重采或为凑20成功新增请求；T586已起离线独审自然收档，当前不再新增C3轮次"
+}
