@@ -574,3 +574,6 @@
 - T340 [DONE-FIRST15-RECONCILED] 2026-10-16T08:07:06.876412+00:00 23样本/902.7s/lag2/HBage0.35–11.29/gap11/STOP0已核；旧helper缺exit_code漏醒，T342新兼容proof补双通知，不改旧证。
 - T342 [DONE-HOURLY-REPORTER-RUNNING] 2026-10-16T08:07:06.876412+00:00 07:59:31付费真lag4/2021块4008s/run78760CU/$0.023628/日4.1463%/总$0.028884；小时reporter18235 retained62581 next09:00，直接notify；GraphQL页UNKNOWN不编造。
 - T343 [IN-PROGRESS] 2026-10-16T08:07:06.876412+00:00 tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID16746 retained94295 900s，T308资格出处+真实CLI 0RPC trace/≤24上界待审，不生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t343-recordonly-gate-trace-t7biau94
+
+- T343 [FAILED-UPSTREAM500-NO-DELIVERY] 2026-10-16T08:11:16.706039+00:00 16746实355.45s/589B grpc2 HTTP500 INTERNAL，OUT0产物/WT998 clean，不验PASS。
+- T344 [IN-PROGRESS] 2026-10-16T08:11:16.706039+00:00 T343同任务tier1/agy2/gemini-3.8-flash/effort high/attempt2 PID25402 retained19934 600s，最短真实CLI+3原证/0RPC/24仍封存。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t344-recordonly-trace-r2-0ucp6__1
