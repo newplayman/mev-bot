@@ -1302,3 +1302,5 @@
 - 2026-10-16T05:44:36.886117+00:00 T371：v31b已安装短BASE48B/UDS96/700，AMD-Mac-live6SHA同，配置5db8a691/证据9e8b2dfa实值。ARM help strace0net/key/rc0(限help非真运行)，load.09/mem3032MiB/健康0.6s，两WS0连。布局T370待验，PREPARED不执行/不申请起跑直到布局真核。首版root封装SyntaxError已新v2修、失败原件保留。
 
 - 2026-10-16T05:44:36.886117+00:00 T374：TAX原20pin/42resp根同2完整swap成功数据留存，但2PID重复21seq覆盖固定raw名LIQ-T364-RPC-FILE-OVERWRITE-20261016，ledgerbase64保全、request绑定缺；POST22pin/10tests0但真实函数2变异仍复用旧gas，不认新验证器。两同档R2已实际起，数据非资金闸。已知4执行器≤4，v31b未起。
+
+- 2026-10-16T05:55:05.442444+00:00 T375：T370 5pin/45行重解码与根19logical同N4池实读核，V2 33/33，V3 8/12+3布局不等1UNKNOWN；2结构差独立复现。v31b起跑FAIL/未起，原包不改报一级转现作者。commands日志预写不作原命令、collector不复用，数字原件保留；0签发。

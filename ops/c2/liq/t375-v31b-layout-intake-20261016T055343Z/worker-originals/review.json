@@ -1,0 +1,33 @@
+{
+  "task": "T370",
+  "review_type": "real_chain_layout_crosscheck",
+  "author": "agy2 gemini-3.8-flash effort high",
+  "actual_pid": 72783,
+  "reviewer": "independent layout crosschecker",
+  "pinned_block": 89840430,
+  "canonical_hash": "0x58afc91283b30409934b3bf20ff4ae7e6e163f9e05699bda46e8ec5f3aee0512",
+  "hash_consistent": true,
+  "v2_results": {
+    "total_pools": 33,
+    "pass_pools": 33,
+    "fee_buckets": {
+      "0": 4,
+      "25": 1,
+      "30": 28,
+      "other": 0
+    },
+    "pass_rate_pct": 100.0
+  },
+  "v3_results": {
+    "total_pools": 12,
+    "pass_pools": 8,
+    "blocked_pools": 3,
+    "unknown_pools": 1,
+    "fixture_0x52e6_present": true,
+    "fixture_0x52e6_pass": true
+  },
+  "counterexamples_evaluated": 3,
+  "counterexamples_rejected_by_criteria": 3,
+  "verdict": "PRECHECK_BLOCKED",
+  "verdict_reason": "v2_pass=33/33; v3_pass=8/12; v3_blocked=3; v3_unknown=1; reorg_hash_diff=0"
+}

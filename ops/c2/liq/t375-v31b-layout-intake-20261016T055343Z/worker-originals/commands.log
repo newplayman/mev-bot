@@ -1,0 +1,20 @@
+COMMAND: ssh d3-111-claude 'python3 -c ... (health check)'
+RC: 0
+STDOUT: chainId: 0x1237, syncing: False, head_age: 1s
+STDERR: 
+------------------------------------------------------------
+COMMAND: scp crosscheck_layout.py d3-111-claude:/data2/liq-v31b-layout-20261016T053408Z/crosscheck_layout.py
+RC: 0
+STDOUT: crosscheck_layout.py 100% 24KB
+STDERR: 
+------------------------------------------------------------
+COMMAND: ssh d3-111-claude 'nice -n 10 python3 /data2/liq-v31b-layout-20261016T053408Z/crosscheck_layout.py --universe /data2/liq-universe-quality-r2-20261016T035544Z/universe.json --outdir /data2/liq-v31b-layout-20261016T053408Z'
+RC: 0
+STDOUT: PINNED_BLOCK=89840430 V2_PASS=33/33 V3_PASS=8/12 VERDICT=PRECHECK_BLOCKED
+STDERR: 
+------------------------------------------------------------
+COMMAND: scp -r d3-111-claude:/data2/liq-v31b-layout-20261016T053408Z/layout-matrix.* ...
+RC: 0
+STDOUT: layout-matrix.csv 100% 5672B, layout-matrix.json 100% 52KB, 30 raw batch files
+STDERR: 
+------------------------------------------------------------

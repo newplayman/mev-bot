@@ -11,3 +11,5 @@ R2 universe8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e；ev
 T370 agy2 high72783已实际派10V3/33V2真链getter对actual frozen布局解码，仍在途，任一不等/UNKNOWN不准起跑。
 PREPARED-START-COMMAND只保存未执行；本次不运行start脚本/不拿生产wallet锁/不读key/不连feed。布局过并根抽核后再交一级批起跑，首跑6h按新规则监护与POSTHOC逐笔验证。
 原件 ops/c2/liq/t371-v31b-live-precheck-20261016T053534Z；controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v31b-live-preflight-20261016T053534Z。
+
+2026-10-16T05:55:05.442444+00:00 T375布局终验：V2 33/33，V3 8/12，3实槽不符+1UNKNOWN；二级同N实读4池复现两结构性不等。起跑闸FAIL，保持PREPARED未执行，详REPORT-T375。

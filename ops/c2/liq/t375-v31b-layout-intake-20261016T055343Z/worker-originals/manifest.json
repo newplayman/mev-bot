@@ -1,0 +1,18 @@
+{
+  "frozen_inputs": {
+    "HANDOFF-V3.1b-CN.md": "b1c8a80d69e34bed8db137ce384f62f0d390bf3c450f903f60df366274f47be8",
+    "out/SHA-v31b-final-src.txt": "99d6214c294046732bd8549cfe5b46b669024c4b014d5a0674fb1a5346698f46",
+    "deliver/g2-live-shadow-pkg-aarch64-v31b-20261016T0522Z/SHA256SUMS": "0511ff88cb5d5aa97ac7272dff4e63da16db19423bdb0eb3de26e83323df3d39",
+    "universe.json": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+    "evidence.jsonl": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+    "g2_universe.rs": "0104f4f16289ab028c172f3e220ff87c7b0fa814a9f0358c2d6e83108f58f1da",
+    "g2_stage_a_runtime.rs": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14"
+  },
+  "generated_artifacts": {
+    "crosscheck_layout.py": "593899b87760efaec84c4d3cbbb4a4c94561e7cdd728c70bc287e7b2dbd08b8a",
+    "layout-matrix.json": "542529b5e6db78e2b6082786caf3cb7fa25fed7720c691df47ca541fbb3683b1",
+    "layout-matrix.csv": "da7405f569be8580e9b699b64ea1d191d989fe8f9136841687b089ec11158401",
+    "review.json": "e0e1f0b9c3dfcea39caf32f4a16526dec3125e5141e34ce5ba64606639b2dc69",
+    "commands.log": "af907697f37dadac46b07991e5f5dd409aa65a7678664a5f36e5be90e72691a4"
+  }
+}
