@@ -2979,3 +2979,9 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T638 | T626基线cursor+仅扩展一次bootstrap并行离线实现中 | gpt-6.1-sol/high实际84458；supervisor84457非模型，T1K明确授权 | 2026-10-16T22:42:05Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t638-t626-cursor-extension-bootstrap-sol-high-20261016T224205Z；spec4de6b0a5，3文件；genesis-only专项角色去终审循环/同FD策略/20次后结束；0生产/RPC/SSH，后非作者审 |
 
 | T639 | T2自核意见旁证归档/向T638同作者排队补充，不冒已消费 | root按T1K明确转录；无新模型/执行许可 | 2026-10-16T22:44:09.661325+00:00 | ops/c2/liq/t639-t2-r7-genesis-selfcheck-opinion-20261016T224409Z；非新用户授权，genesis-only审非额外R7条款/粘贴门，0生产动作；交付审强制核不再循环 |
+
+| T640 | 同sol/high作者定向续作已串行编排，待旧轮退/不并写 | 原session01a146d3-3c84-7ee3-9b4c-c95657731837；guard91356非模型，实际model起后另报 | 2026-10-16T22:52:17.501072+00:00 | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z；spec7ce78eaa，问题/真实结构回归入派单；0新RPC/SSH/生产 |
+
+| T641 | 同sol/high作者定向续作已串行编排，待旧轮退/不并写 | 原session01a146e1-325f-78d0-b92a-6e83ecea33b1；guard91361非模型，实际model起后另报 | 2026-10-16T22:52:17.635301+00:00 | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t641-same-author-directed-closeout-20261016T225217Z；specc38cc70d，问题/真实结构回归入派单；0新RPC/SSH/生产 |
+
+| T642 | T595税接口断点仅记录，未派实现 | root按T1K只读设计事实留档 | 2026-10-16T22:52:17.636090+00:00 | ops/c2/liq/t642-t595-tax-breakpoint-design-record-20261016T225217Z；等历史trace后定最小实现，不开泛化研究/不冒资格 |

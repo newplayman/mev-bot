@@ -1,0 +1,15 @@
+{
+  "task": "T640",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "session_uuid": "01a146d3-3c84-7ee3-9b4c-c95657731837",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T640-SAME-SOL-HIGH-AUTHOR-DIRECTED-CLOSEOUT-20261016T225217Z.md",
+  "spec_sha256": "7ce78eaa7d2e3663ea6169f26e3bf5cf10d94bf004c303e427509af91a7b565e",
+  "note_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t640-same-author-closeout-dispatch-20261016T225217Z/T1K-DIRECTED-NOTES.txt",
+  "zero_rpc_ssh_production": true,
+  "stage": "WAIT_FOR_OLD_MODEL_EXIT_NO_CONCURRENT_WRITER",
+  "guard_pid_non_model": 91356
+}

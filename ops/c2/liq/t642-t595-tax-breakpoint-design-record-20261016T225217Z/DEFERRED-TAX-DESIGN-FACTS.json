@@ -1,0 +1,29 @@
+{
+  "evidence_kind": "T1K parallel readonly design review facts",
+  "not_permission": true,
+  "known_breakpoints": [
+    {
+      "file": "tax_scope.py",
+      "line": 107,
+      "fact": "load_point将未来sourceSHA/N/hash/mono绑静态独审，构成生产可达性循环"
+    },
+    {
+      "file": "tax_scope.py",
+      "line": 162,
+      "fact": "verify_execution要求原生sim返回自造审定字段，不是真RPC接口"
+    },
+    {
+      "file": "tax_scope.py",
+      "line": 55,
+      "fact": "source_head_ts_s=deadline-60不绑定真实Nheader"
+    }
+  ],
+  "future_minimal_direction": "静态ART冻结生成器/政策，事件后原raw→派生事实逐字段引用验真，缺证拒；区分parentN/hash/header与simN+1",
+  "preserve": [
+    "186–214逐腿余额/借还/MP",
+    "原300ms全部门"
+  ],
+  "current_action": "只记录，等T635事实回传后由T1定最小实现；不派生产税代码/泛化研究",
+  "T635_scope": "历史点诊断，不构成全金额/生产税资格",
+  "rpc_ssh_production": 0
+}
