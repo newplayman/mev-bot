@@ -1355,3 +1355,12 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
   2. **授权原文 R4**：第 4 条整条改为"以生产账本完整 hash 链为记账源；每笔签前链上 nonce latest = pending = 账本 next_nonce，不一致即停；本轮不追加任何 daily_proof"。其余文字不变。
   3. T527 / T534 proof 备料停在安全点，保全原件；00Z 无 proof 动作。
 - 关键路径更新：实时 calldata 通道（v3.1e 最小项）+ R4（含本修）非作者独审 + T1J 完整 A 审 + 实盘 readonly + POSTHOC 20 条 ≥14 + 授权 R4 终审 → 用户贴。
+
+## 2026-10-16T17:08Z T1J 最终源 A 审**提前发现**（R4 3bc01b63）：nonce 基准只认 native，导致第 2 笔起全部被拒
+
+- 证据：arb_runtime_adapter.py require_native_nonce_match（:1176-1191）要求 latest == native_state.next_nonce **且** == 扩展账本 next_nonce；arb 事件只写扩展账本，native 的 next_nonce 永远停在 320。第一笔上链后链上变 321 → 第 2 笔起 NATIVE_LEDGER_NONCE_MISMATCH。test_t538_nonce_authority.py:81-84 还把"扩展 321 被拒"写成预期行为。结果是 20 笔额度只能用 1 笔。
+- **修正（不放宽，是把"账本"定义为用户批的"完整 hash 链"，即原生 + 扩展）**：
+  1. 扩展账本 genesis 绑定原生账本 SHA，基线 = 原生 next_nonce（320）；
+  2. 每笔要求：原生账本字节自扩展 genesis 以来未变（SHA 相等，否则拒）；链上 latest == pending == **扩展账本 next_nonce**（= 原生基线 + 已闭环的 arb 尝试）；扩展有 pending / unknown / stopped 即拒（现状保留）；nonce 不得在 used_nonces 内；
+  3. 测试改为：首笔 320 PASS；首笔 settle 后链上 321 且扩展 next = 321 → 第 2 笔 PASS；链上 321 但扩展仍 320（外部交易）→ 拒；原生账本被改 → 拒；latest ≠ pending → 拒。
+- 请原作者窄修，同一非作者补审 delta，一级 A 审在修后源上一次完成。
