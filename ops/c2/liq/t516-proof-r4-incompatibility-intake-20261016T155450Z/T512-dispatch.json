@@ -1,0 +1,18 @@
+{
+  "task": "T512",
+  "business_task": "R4 Nplus1 transform and rollback-state nonauthor directed component review",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t512-r4-transform-review-20261016T154241Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t512-r4-transform-review-20261016T154241Z/evidence-t512-20261016T154241Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t512-r4-transform-nonauthor-high-20261016T154241Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T512-R4-TRANSFORM-ROLLBACK-NONAUTHOR-20261016T154241Z.md",
+  "spec_sha256": "6c49cc51ac24c1a1584bf81b0d0494e2b5ad5677844c3e1cc86bbf525432837c",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t512-r4-transform-nonauthor-high-20261016T154241Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 57023,
+  "start_utc": "2026-10-16T15:42:44.493649+00:00"
+}

@@ -1,0 +1,20 @@
+{
+  "candidate_source_manifest_sha": "c1f1c8a51efea75cc78cd9585a1868e041e850f56a6827b44a09ff933f964d89",
+  "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "signature": "(path_value: 'str | Path', *, expected_owner: 'str', attempt_history_path: 'str | Path', attempt_history_sha256: 'str | None' = None) -> 'tuple[list[dict[str, Any]], LedgerState, dict[str, Any]]'",
+  "settle_flags": [
+    {
+      "seq": 2,
+      "reverted": false,
+      "has_net_loss": false
+    },
+    {
+      "seq": 10,
+      "reverted": true,
+      "has_net_loss": false
+    }
+  ],
+  "error_type": "GateFailure",
+  "message": "NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID",
+  "traceback": "Traceback (most recent call last):\n  File \"<stdin>\", line 5, in <module>\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t506-20261016T152311Z/candidate-r4-tighten-revert-t506-20261016T152311Z-v4/src/arb_runtime_adapter.py\", line 633, in verify_native_ledger\n    raise GateFailure(\"NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID\")\narb_runtime_adapter.GateFailure: NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID\n"
+}

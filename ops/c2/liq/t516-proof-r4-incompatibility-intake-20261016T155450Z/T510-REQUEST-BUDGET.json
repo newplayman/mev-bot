@@ -1,0 +1,28 @@
+{
+  "task_id": "T510-R2",
+  "status": "COMPLETED",
+  "auth_scope": "readonly_collector_and_offline_verification",
+  "wallet_lock_touched": false,
+  "private_key_read": false,
+  "transaction_signed_or_sent": false,
+  "production_ledger_written": false,
+  "official_public_rpc_used": 0,
+  "external_feeds_used": 0,
+  "budget_limits": {
+    "max_logical_rpc": 48,
+    "max_rate_rps": 2.0,
+    "max_single_response_bytes": 2097152,
+    "max_total_bytes": 67108864
+  },
+  "accounting": {
+    "new_network_rpc_count": 0,
+    "reused_verified_raw_records": 33,
+    "total_network_rpc_bytes": 0,
+    "remote_ssh_readonly_fetch_count": 33,
+    "remote_node_code_executed": false,
+    "computation_hosts": [
+      "mac_local_worktree"
+    ]
+  },
+  "notes": "All required raw RPC records (receipt, tx, block, latest nonces, balance) were retrieved read-only from Ohio host permanent smoke evidence directories without issuing new external RPC requests."
+}

@@ -1,0 +1,17 @@
+{
+  "task": "T515",
+  "business_task": "T510 real native320 canonical proof compatibility reproducible collector luna attempt1",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t515-real-execution-20261016T155342Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T515-REAL-EXECUTION-20261016T155342Z.md",
+  "spec_sha256": "d0f5635b94af64104467d43f47b5d4e7e82faea02717bff7e8850ee5e583743a",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t515-real-execution-20261016T155342Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 65656,
+  "start_utc": "2026-10-16T15:53:47.409844+00:00"
+}

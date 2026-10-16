@@ -1,0 +1,5 @@
+[ESCALATE] T515 T510有实际原proof重建/Bootstrap load/11行离线映射与R3拒载组件，保留不称零交付；但重建的仍旧nonce319输入7d36，未产nonce320新proof/独立运行验证脚本。前驱ab33/60ad宣必断的结论未充分验证，不直接采信或动账。按同任务累计未达完整prepare目标升luna xhigh第1次，调查冻结native与R4新增约束的语义，0改码/0写生产账/0锁key签发。
+
+UTC 2026-10-16T15:54:53.775591+00:00。执行器gpt-6-luna/xhigh，档2第1次，actual65656。ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t515-real-execution-20261016T155342Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T515-REAL-EXECUTION-20261016T155342Z.md` SHAd0f5635b94af64104467d43f47b5d4e7e82faea02717bff7e8850ee5e583743a。20min/退出守护齐，退出不当通过。
+
+根原件 `ops/c2/liq/t516-proof-r4-incompatibility-intake-20261016T155450Z`。R4最终c1f1与真11行b1a抽核实际抛NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID；settle seq2/10都无net_loss，R4:633强bool。0生产动作；完整A审暂不对不能加载真账本的源重复做，待一级裁。proof320/6h/POSTHOC>=70%/A审/实盘readonly/用户新批次未齐NOT_READY。

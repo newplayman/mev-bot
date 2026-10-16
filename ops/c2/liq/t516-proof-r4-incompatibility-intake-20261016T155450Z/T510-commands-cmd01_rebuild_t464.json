@@ -1,0 +1,17 @@
+{
+  "command": [
+    "python3",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/native_ledger_rebuild.py",
+    "--input",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/package/bootstrap-evidence/daily-rebuild-input.json",
+    "--output",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/proof-rebuild-attempt/rebuilt-t464-proof.json"
+  ],
+  "returncode": 0,
+  "stdout": "{\"program_sha256\": \"8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8\", \"proof_sha256\": \"7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461\", \"rpc_count\": 0, \"status\": \"PROOF_WRITTEN\"}\n",
+  "stderr": "",
+  "program_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+  "input_sha256": "e8637ab4c2ec6165454f8d3d885e8670dcbce1cc44f2d8aece1107c7f909cec7",
+  "output_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/proof-rebuild-attempt/rebuilt-t464-proof.json",
+  "output_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7"
+}

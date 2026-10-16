@@ -2202,3 +2202,17 @@ UTC 2026-10-16T15:15:20.279069+00:00。agy2 gemini-3.8-flash/native effort high�
 [ESCALATE] T508纠正了税假BOUND与事件交集，18原tests0；但将remote capture UTC与Mac receipt elapsed要求1ms相等，1950快照全拒。根读monitor.py:40/50/118与read-snapshot.py:6证为不同采样/机器时刻，原spec写错，非生产时钟故障、非执行器质量失败。补派同档纠偏，严格以远端UTC筛窗，receipt elapsed仅诊断，右界不放宽，最后几秒缺口LOWER_BOUND。
 
 执行器gpt-6-luna/xhigh档2第spec clock-domain correction not quality failure次，actual58225，ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t513-sixhour-time-domain-20261016T154416Z/evidence-t513-20261016T154416Z`，controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t513-sixhour-time-domain-correction-20261016T154416Z`；spec SHAee35df4c2ae9a1890c74cf0df77159cc2883215385424f49d9f0f5c857897b40。检查/退出守护齐，0生产动作，前置未齐NOT_READY。
+
+
+## T514 2026-10-16T15:54:53.775591+00:00
+[ESCALATE] T512 actual57023仅8413B计划/ROOT不存在，没有review/tests，不验收；唯一同档agy high第2次实际起，新增核T510揭示的R4真账本schema冲突，不改候选。
+执行器gemini-3.8-flash/high档1第2次actual65662。ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t514-real-execution-20261016T155342Z/evidence-t514-20261016T155342Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t514-real-execution-20261016T155342Z`；specSHA8b12e478ef861bd22ed50518d83cbcd14516e5b720f4490531e126e04353af32。守护齐，0生产动作。
+
+
+## T515 2026-10-16T15:54:53.775591+00:00
+[ESCALATE] T510有实际原proof重建/Bootstrap load/11行离线映射与R3拒载组件，保留不称零交付；但重建的仍旧nonce319输入7d36，未产nonce320新proof/独立运行验证脚本。前驱ab33/60ad宣必断的结论未充分验证，不直接采信或动账。按同任务累计未达完整prepare目标升luna xhigh第1次，调查冻结native与R4新增约束的语义，0改码/0写生产账/0锁key签发。
+执行器gpt-6-luna/xhigh档2第1次actual65656。ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t515-20261016T155342Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t515-real-execution-20261016T155342Z`；specSHAd0f5635b94af64104467d43f47b5d4e7e82faea02717bff7e8850ee5e583743a。守护齐，0生产动作。
+
+
+## T516 2026-10-16T15:54:53.775591+00:00
+[ESCALATE] 根实际R4 c1f1+真ledger b1a复现:633 SETTLEMENT_FLAGS_INVALID，seq2/10无net_loss；不改代码/账本，交一级裁。T510旧proof319不能当320新proof，前驱必断待证。原件ops/c2/liq/t516-proof-r4-incompatibility-intake-20261016T155450Z。T512计划不收，T514 retry/T515 luna真实起，6h及POSTHOC>=70%不跳过，0生产动作。

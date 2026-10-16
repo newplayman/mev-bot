@@ -1,0 +1,23 @@
+{
+  "target_ledger_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t502-smoke-closeout-raw-intake-20261016T150213Z/original/runner_materials/rh-native-wei-ledger.jsonl",
+  "target_ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "blocker_1_schema_mismatch": {
+    "status": "BLOCKED",
+    "code": "NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID",
+    "message": "NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID",
+    "traceback": "Traceback (most recent call last):\n  File \"<string>\", line 48, in <module>\n    adapter.verify_native_ledger(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        Path(ledger_file),\n        ^^^^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        attempt_history_sha256=hashlib.sha256(open(fixture_attempt, 'rb').read()).hexdigest()\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t500-20261016T145619Z/candidate-r3-native62241-20261016T145619Z/src/arb_runtime_adapter.py\", line 631, in verify_native_ledger\n    raise GateFailure(\"NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID\")\narb_runtime_adapter.GateFailure: NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID\n",
+    "root_cause": "R3 verify_native_ledger (line 630) strictly enforces event[\"net_loss\"] to be bool, but canonical 11-line ledger seq 2 and seq 10 settle events omit net_loss completely."
+  },
+  "blocker_2_proof_gate_not_ready": {
+    "status": "BLOCKED",
+    "code": "NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY",
+    "message": "NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY",
+    "root_cause": "state.last_proof_day (2026-10-15) != current_day (2026-10-16). Because ledger contains no daily_proof event for 2026-10-16, last_proof_day remains pinned to genesis day (2026-10-15)."
+  },
+  "blocker_3_proof_gate_stale_nonce": {
+    "status": "BLOCKED",
+    "code": "NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE",
+    "message": "NATIVE_LEDGER_DAILY_PROOF_STALE_NONCE",
+    "root_cause": "state.proof_covered_through_nonce (318) != state.next_nonce (320). Even if last_proof_day were 2026-10-16, the covered nonce in ledger is 318 while on-chain / ledger state is 320."
+  }
+}

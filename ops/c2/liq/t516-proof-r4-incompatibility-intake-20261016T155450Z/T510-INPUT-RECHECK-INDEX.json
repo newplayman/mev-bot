@@ -1,0 +1,38 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/REPORT.md",
+    "sha256": "70e149b110c680dc2f6d8453dd384fdba1408f064c1ed1e01ce2f658c617de41"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/INPUT-SOURCES-MANIFEST",
+    "sha256": "93cf5366d0fdabd086040adde93463ed764582e84e665d3e4aac0538edbacd8c"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/REQUEST-BUDGET.json",
+    "sha256": "92a0d5a83b70857184c18b0831912f24015089ec5fb7c9235a55cf22788064d5"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/commands/cmd01_rebuild_t464.json",
+    "sha256": "359c20b6941a62111db984666b8aedbcbd26e6d9ac8c2985be77a7d34ab2c0d4"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/commands/cmd02_offline_mapping_test.json",
+    "sha256": "fac6864f4b6bd260627c7d178b0dd91d9ed9cbf80e0c9b0f8269e73358a7e966"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/commands/cmd03_r3_gate_test.json",
+    "sha256": "c63eec7b53f353c9752f15fa050f48c09298043060e14b903e382c488f53cb16"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/commands/cmd04_bootstrap_proof_load.json",
+    "sha256": "32a3ec15f61f087ebef7d31a328faecb98bf0701f1307cd73c74603c832b1978"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/r3-gate-test/r3_gate_test_result.json",
+    "sha256": "98074929751c9f318612a2e72b1fb20861672678a60506fa1d19e8df4d3eb626"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/offline-mapping-test/mapping_test_result.json",
+    "sha256": "148b7722a875155cc3b2fe2108a8e07a921c794dfb5a4819b4fd963a9f77b183"
+  }
+]

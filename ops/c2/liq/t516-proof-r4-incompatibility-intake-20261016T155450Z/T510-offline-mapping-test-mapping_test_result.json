@@ -1,0 +1,58 @@
+{
+  "ledger_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t502-smoke-closeout-raw-intake-20261016T150213Z/original/runner_materials/rh-native-wei-ledger.jsonl",
+  "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "test_a_unmapped": {
+    "status": "BLOCKED",
+    "error_type": "GateError",
+    "error_message": "NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING"
+  },
+  "test_b_mapped": {
+    "status": "PASS",
+    "events_count": 11,
+    "state": {
+      "last_proof_day": "2026-10-15",
+      "last_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+      "covered_through_nonce": 318,
+      "next_nonce": 320,
+      "daily_spent_wei": {
+        "2026-10-15": 70145101650000,
+        "2026-10-16": 665544816000
+      },
+      "envelope_spent_wei": 70810646466000,
+      "pending_reservations": {},
+      "unknown": false
+    },
+    "mapping_audit": {
+      "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence/original-failure-report.md": {
+        "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/raw-evidence/seq5-seq8-artifacts/seq5/original-failure-report.md",
+        "exists": true,
+        "sha256": "b31e3a361b0421f377b49e5561c8684f36301d0c592aeeb4d6e3b9c39d6ed59f"
+      },
+      "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence/readonly-reconciliation.json": {
+        "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/raw-evidence/seq5-seq8-artifacts/seq5/readonly-reconciliation.json",
+        "exists": true,
+        "sha256": "af34059c171be887343f37ea000b5c0625891b7835ad653ae528ecb4375b535a"
+      },
+      "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/original-failure-report.md": {
+        "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/raw-evidence/seq5-seq8-artifacts/seq8/original-failure-report.md",
+        "exists": true,
+        "sha256": "89c1e146a7ceba7018bce1789c7e10e5dd43c5eb122b235a435c44de8a399eea"
+      },
+      "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/live-out-absence-observation.json": {
+        "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/raw-evidence/seq5-seq8-artifacts/seq8/live-out-absence-observation.json",
+        "exists": true,
+        "sha256": "3f8f16aba5d6f76faaef17ded45dba0d184d1402686f708360fdda1da863648a"
+      },
+      "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/readonly-reconciliation.json": {
+        "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/raw-evidence/seq5-seq8-artifacts/seq8/readonly-reconciliation.json",
+        "exists": true,
+        "sha256": "d6f5be1bcf19a9ddc9eb48a34f3a75f22057ca5b04f586b1ca6d1b914470077c"
+      },
+      "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/stop-union-observation.json": {
+        "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z/raw-evidence/seq5-seq8-artifacts/seq8/stop-union-observation.json",
+        "exists": true,
+        "sha256": "6961ca50689cccafcdb5c9132fa3a8b92965f9ec6871e7d299a50fbc8b8424f3"
+      }
+    }
+  }
+}

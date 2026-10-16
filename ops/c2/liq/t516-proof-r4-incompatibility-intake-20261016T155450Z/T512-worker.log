@@ -1,0 +1,87 @@
+### 前期调研与事实查证结果
+
+1. **审者与任务元数据核实**：
+   - **审查任务**：T512 R4 非作者定向独审（针对 T506 交付物的非完整 A 审组件审查，不改码）。
+   - **审者角色**：独立新审者（非作者，作者 UUID：`01a14430-dcf5-75a1-83bc-ce2dc26a0623`）。
+   - **实际派单 PID**：`57023`（来源于本任务控制器 `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t512-r4-transform-nonauthor-high-20261016T154241Z/dispatch.json`）。
+   - **派单 Spec SHA256**：`6c49cc51ac24c1a1584bf81b0d0494e2b5ad5677844c3e1cc86bbf525432837c`。
+   - **审核对象（唯一候选）**：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t506-20261016T152311Z/candidate-r4-tighten-revert-t506-20261016T152311Z-v4`。
+   - **基线 T500**：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t500-20261016T145619Z/candidate-r3-native62241-20261016T145619Z`。
+
+2. **哈希与清单查验（零差核实）**：
+   - 候选 `SOURCE-MANIFEST.json` SHA256：`c1f1c8a51efea75cc78cd9585a1868e041e850f56a6827b44a09ff933f964d89`（共 38 个源码与 fixture 条目）。
+   - 外层 `MANIFEST-T506.json` SHA256：`9bc76f5818c79e9cf50bb24c8136154d07dc0b3c56016a361522ef0b542e56be`（共 227 个条目）。
+   - Candidate v4 目录物理文件总数：44（38 个源文件/fixture + 1 个 `SOURCE-MANIFEST.json` + 5 个 `test-artifacts/` 留存目录文件），完全吻合 `candidate-complete-manifest-v4.json`（SHA256: `f10050290fbdccbb964b5d93f2b2b7ff8706b028887393e7c80f9858c95c0c7c`）。
+   - `FILE-DIFF-vs-T500.patch` SHA256：`42159c778102b51a6b0c15eab2f93491a8dc6c937e245bbe5e539d3106ac7f71`。
+   - 冻结核心原语实际 SHA 验证：
+     - `frozen_bridge.py`: `d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9`（通过）
+     - `native_wei.py`: `62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59`（通过）
+     - `r2_sender.py`: `98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262`（通过）
+     - `create_entrypoint.py`: `ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b`（通过）
+     - `native_ledger_rebuild.py`: `8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8`（通过）
+     - `early_smoke.py`: `9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd`（通过）
+
+3. **静态敏感操作扫描**：
+   - 经全面正则扫描，代码与 patch 中**无**任何 `rm`, `unlink`, `rmtree`, `os.remove`, `os.replace` 文件破坏性调用。
+   - `set.remove` 仅用于 Python 内存中的集合/待处理列表维护（如 `pending.remove(rid)`）；
+   - `.replace` 仅用于 `datetime.strptime` 的时区替换及 ISO 字符串处理；
+   - 测试中的 `tempfile` 仅使用 `tempfile.mkdtemp` 进行目录隔离留存，无 `TemporaryDirectory` 自动清除。写文件均使用 `O_EXCL` 防覆写模式。
+
+---
+
+### Implementation Plan (实施方案)
+
+本审查方案严格遵循“只外置盘离线、0 网络/RPC/真实密钥、不覆写任何已存文件、不改候选源码”的安全红线，分为以下五个步骤推进：
+
+```
+构思方案 ──> 提请审核 ──> 隔离沙箱与测试 ──> 深度代码与事实限制核验 ──> 审查报告与清单输出
+```
+
+#### 步骤 1：构建完全隔离的离线测试沙箱（无冲突独立复本）
+- 创建审者专用的独立沙箱工作区（例如在 `ROOT` 内或工作区下的唯一新建路径，使用 `os.O_CREAT | os.O_EXCL` 确保不覆盖已有文件）。
+- 完整复制候选 v4 的全部原字节，并在其父级目录创建独立的 `evidence` 目录，以满足测试中 `T506_EVIDENCE = CANDIDATE.parent / "evidence"` 的相对路径依赖，同时避免与旧证据文件的 `O_EXCL` 冲突。
+- 部署带有严格 Loopback 限制（0 外部外连，拦截并记录所有非 `127.0.0.1`/`::1`/`localhost` 的网络请求）的安全测试运行器。
+
+#### 步骤 2：独立重跑全量 48 项测试与新增 16 项回归测试
+- 在独立沙箱中实际执行候选的全部 48 项单元与集成测试（包含新增的 16 项 R4 收紧与回滚策略测试）。
+- 捕获真实的 `stdout.raw`, `stderr.raw`, `exit.json` 及 `egress-guard.json`，计算其实际 SHA256 并记录。
+
+#### 步骤 3：编写并执行审者专用的最小有区分度反例测试（反例审查夹具）
+在独立测试夹具中验证边界拒绝能力（**绝对不修改候选源码**）：
+- **反例 A（T1J15:17 越界/放宽拒绝）**：尝试通过 `bind_sender_record_tightened` 传入 `observed_head >= proof["max_block"]`，验证是否精确抛出 `BRIDGE_MAX_BLOCK_CANNOT_BE_TIGHTENED_WITHIN_SOURCE_BOUND`。
+- **反例 B（T1J15:17 历史延迟/陈旧快照拒绝）**：验证当 `block_gap > MAX_PRE_SIGN_BLOCK_GAP`（1 个块）或快照年龄 `> 300ms`（`MAX_PRE_SIGN_AGE_NS`）时，`read_snapshot` 是否强制熔断抛出 `SIGNING_BLOCK_GAP_EXCEEDED` / `SIGNING_SNAPSHOT_STALE`。
+- **反例 C（T1J15:18 跨 UTC 日连续失败不重置）**：跨 UTC 日制造连续 10 次 revert（如前一日 5 次，次日 5 次），验证 `consecutive_reverts` 是否跨日累积并触发 `stopped = True`。
+- **反例 D（T1J15:18 status 1 零净利润/净亏损单次熔断）**：status=1 但 `net_profit_wei <= 0` 时，验证是否立即触发单次停机。
+- **反例 E（T1J15:18 审批回滚上限缺值安全拒绝）**：验证 `usd_rollback_cap_wei` 为 `None` 或非法值时，是否强制 Fail-Closed（抛出 `USD_APPROVED_ROLLBACK_CAP_REQUIRED`）。
+
+#### 步骤 4：T1J15:17 变换与 T1J15:18 回滚机制的逐行代码与事实限制核实
+- 逐行核实原始 BOUND 与变换后 calldata 的双向绑定：检查 `MAX_BLOCK_WORD_OFFSET`（`4 + 32*6`）字节位准确性，验证变换后解码结果除 `max_block_number` 变为 `N_obs + 1` 外，其余所有字段与原字节解码完全一致。
+- 澄清 GAS 证据与签名变换字节的哈希边界：GAS 测算证据严格绑定原始 `bridge_original_sha256`，签名与上链严格使用变换后的 `bridge_final_sha256`，代码中通过 `intent.bridge_original_sha256` 与 `intent.bridge_final_sha256` 明确分立，未混淆。
+- 逐行阐明签前 snapshot 与 prepared_block 的真实物理限制与边界假设（基于 300ms TTL 及 1-block gap）。
+
+#### 步骤 5：生成规范化的审查证据集与结构化输出
+- 在 `ROOT` (`evidence-t512-20261016T154241Z`) 目录下生成：
+  1. `review.json`：包含真实的审者身份、实际 dispatch PID (`57023`)、spec SHA、作者 UUID (`01a14430-dcf5-75a1-83bc-ce2dc26a0623`)、源 manifest SHA、diff SHA、测试原件 SHA、逐项审查结论（ACCEPT / REJECT）、事实限制分析及下游 conditions。
+  2. `REPORT.md`：详细的审查报告，逐项阐述各项规格的审查事实、代码论证、下游前置条件（明确说明资金 A 审、6h 观察、真实 proof320、只读验证与生产授权属于下游前置，不越权给出生产授权）。
+  3. `FILE-LIST.md`：本次审查涉及及产出的全量文件与 SHA256 清单。
+
+---
+
+### Task List (任务分解列表)
+
+- [ ] **Task 1: 建立独立离线测试沙箱**
+  - 在 `ROOT` 下创建独立测试目录，安全复制候选原字节，创建隔离的 `evidence/` 与 `test-artifacts/`。
+- [ ] **Task 2: 执行独立回归测试 (48 tests)**
+  - 运行 loopback-guarded runner，跑完原 48 项测试，产出实际的 stdout、stderr、exit code 与 egress 审计记录。
+- [ ] **Task 3: 执行审者专用最小反例测试 (5 大边界反例)**
+  - 运行包含 5 大针对性安全边界反例的独立测试夹具，保存反例测试结果。
+- [ ] **Task 4: 审查 T1J15:17 变换与 T1J15:18 回滚逻辑代码及真实限制**
+  - 整理完整的逐行逻辑审查、GAS 证据 SHA 与变换 SHA 的分立核验，以及签前快照时效性的物理限制分析。
+- [ ] **Task 5: 生成最终 review.json、REPORT.md 与清单文件**
+  - 严格使用真实 PID `57023`、作者 UUID、各环节 SHA 闭环输出最终交付物。
+
+---
+
+### 提请审核
+
+以上前期调研与实施方案已整理完毕。请审核此方案及任务清单，若确认无误，我将立即开始执行 Task 1 并推进测试与报告生成。

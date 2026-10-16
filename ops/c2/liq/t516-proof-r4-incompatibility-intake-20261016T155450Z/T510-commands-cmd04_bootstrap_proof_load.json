@@ -1,0 +1,17 @@
+{
+  "command": "native_wei.BootstrapProof.load(t464_evidence_dir)",
+  "result": {
+    "status": "SUCCESS",
+    "proof_sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461",
+    "snapshot_utc": "2026-10-16T00:00:00Z",
+    "baseline_nonce": 319,
+    "covered_through_nonce": 319,
+    "previous_proof_sha256": "ab33225d085ce40ea1a503fefd19678e82d09d0075482ebaac487d7910529b9d",
+    "utc_day": "2026-10-16",
+    "daily_gas_spent_wei": 0,
+    "envelope_spent_wei": 70145101650000,
+    "baseline_balance_wei": 1798090000727195,
+    "rebuild_program_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "daily_rebuilt": true
+  }
+}
