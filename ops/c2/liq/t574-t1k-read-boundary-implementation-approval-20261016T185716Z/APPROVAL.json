@@ -1,0 +1,48 @@
+{
+  "schema": "c2-liq-scoped-approval-evidence-v1",
+  "task": "T574",
+  "parent_task": "T566",
+  "received_recorded_utc": "2026-10-16T18:57:16.093013+00:00",
+  "source": "本会话user消息，T1K裁决原文；记录时间非伪造裁决时间",
+  "verdict": "ACCEPT_READ_BOUNDARY_IMPLEMENTATION_ONLY",
+  "proposal_path": "ops/c2/liq/t572-read-rpc-boundary-proposal-20261016T185400Z/READ-RPC-BINDINGS-PROPOSAL.json",
+  "proposal_sha256": "74058a96112705e242b0878f11f86ed961ea8e4252e8c41c0d0132bfff5636eb",
+  "message_file": "T1K-USER-MESSAGE.txt",
+  "message_sha256": "0e4b5a60d6887c839290642f1740c14e5b541b13d2627b2332d2de5b866c5271",
+  "implementation_scope": {
+    "new_root_only": true,
+    "read_url_exact": "http://172.31.20.134:8547",
+    "target": "/",
+    "test_only_fixture": false,
+    "deny": [
+      "other HTTP",
+      "host aliases",
+      "userinfo",
+      "query",
+      "fragment",
+      "redirect",
+      "eth_send*"
+    ],
+    "read_methods": "仅经审只读白名单，包含最终交易shape的eth_estimateGas"
+  },
+  "unchanged": [
+    "rh_official submission route",
+    "money caps",
+    "nonce",
+    "300ms",
+    "six frozen pins"
+  ],
+  "required_evidence": [
+    "真实生产配置分支正反例，非fixture",
+    "独立审查",
+    "一级A审",
+    "后续单独获准的实机readonly"
+  ],
+  "not_authorized": [
+    "实机改配置",
+    "生产启停",
+    "生产锁",
+    "签发"
+  ],
+  "final_binding_use": "本证仅证明离线读取边界实施获准，不得替代可用性/300ms实测/完整A审/最终绑定ACCEPT"
+}

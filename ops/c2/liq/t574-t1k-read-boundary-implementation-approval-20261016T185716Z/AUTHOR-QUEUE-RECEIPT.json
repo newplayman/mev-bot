@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14613-5c1e-7842-b52d-d94aa53f0786 for thread 01a14430-dcf5-75a1-83bc-ce2dc26a0623.\n",
+  "stderr": "",
+  "message": "T574 正式裁决已到，替代T572待审状态：T1K已审T572提案74058a96112705e242b0878f11f86ed961ea8e4252e8c41c0d0132bfff5636eb：ACCEPT_READ_BOUNDARY_IMPLEMENTATION_ONLY。依据本轮附录A已指定并实核该节点，准T566在新ROOT仅实现正式read URL精确literal http://172.31.20.134:8547、target /、fixture=false；其余HTTP/别名/userinfo/query/fragment/redirect拒。方法仅经审只读含最终shape estimateGas，eth_send*禁止；官方提交/资金帽/nonce/300ms/六pin不动。用生产配置路径正反例核，不以fixture冒生产；新代码须独审/A审及实机readonly后再称可用。本裁仅离线实现边界，不授权实机改配置/启停/取锁/签发。请记录为独立审定证据供最终绑定。 独立证据 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t574-t1k-read-boundary-implementation-approval-20261016T185716Z/APPROVAL.json SHA014a11a6e1f46302bdcfbfbd4bfc87c4a3f99a12e6a205bdf23c01ac9cc52b2f。请将原文+提案SHA+本证SHA入新最终材料索引；实际load_config生产分支以fixture=false通过精确literal；测试真实配置路径而非post注入绕过。所有近似URL(尾斜杠作为配置字符串也非精确literal)、端口/主机/路径/query/fragment/userinfo/HTTP别名拒；HTTP实际request target为/。保持官方提交唯一且与读adapter分离，含eth_send*白名单拒。仅本次获准边界离线实现，其余待审不扩大。",
+  "meaning": "排队收执，非作者消费确认"
+}
