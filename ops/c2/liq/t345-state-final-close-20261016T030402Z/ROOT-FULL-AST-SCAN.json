@@ -1,0 +1,42 @@
+[
+  {
+    "path": "tools/build_review_deliverables.py",
+    "hits": []
+  },
+  {
+    "path": "tools/scan_forbidden_ast.py",
+    "hits": []
+  },
+  {
+    "path": "tools/run_recorded.py",
+    "hits": []
+  },
+  {
+    "path": "tools/run_guarded_tests.py",
+    "hits": []
+  },
+  {
+    "path": "tools/finalize_manifest.py",
+    "hits": []
+  },
+  {
+    "path": "tools/append_only_collector.py",
+    "hits": []
+  },
+  {
+    "path": "tools/test_checkpoint_edge_cases.py",
+    "hits": []
+  },
+  {
+    "path": "tools/audit_raw_rpc_samples.py",
+    "hits": []
+  },
+  {
+    "path": "tools/audit_layout_and_readiness.py",
+    "hits": []
+  },
+  {
+    "path": "tests/test_append_only_collector.py",
+    "hits": []
+  }
+]

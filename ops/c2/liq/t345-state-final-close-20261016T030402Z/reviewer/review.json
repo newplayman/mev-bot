@@ -1,0 +1,46 @@
+{
+  "schema": "review.v2",
+  "task": "T343",
+  "business_task": "T338状态与append-only第二轮末次非作者独审",
+  "author": {
+    "model": "gpt-6-luna",
+    "actual_pid": 99692,
+    "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-layout-luna-20261016T021614Z/dispatch.json"
+  },
+  "reviewer": {
+    "model": "gemini-3.8-flash",
+    "actual_pid": 25242,
+    "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-final-review-20261016T024819Z/dispatch.json",
+    "independent": true,
+    "review_round": 2
+  },
+  "verdict": {
+    "component_status": "ACCEPT",
+    "full_state_status": "NOT_READY",
+    "production_gate": "BLOCKED",
+    "negative_verdict_acceptable": true
+  },
+  "metrics": {
+    "cohort_total": 37,
+    "state_data_complete": 4,
+    "quote_executable": 0,
+    "adapter_verified": 0,
+    "tax_complete": 0,
+    "amount_window_verified": 0,
+    "v4_tested_pools": 13,
+    "v4_receipt_event_matches": 1,
+    "v4_receipt_event_mismatches": 12,
+    "v4_row_2_liquidity_diff": 0,
+    "v4_row_2_amount0_margin": -1,
+    "v4_row_2_amount1_output_margin": -119554,
+    "offline_tests_count": 8,
+    "offline_tests_failed": 0,
+    "offline_tests_returncode": 0,
+    "checkpoint_failclosed_cases": 2,
+    "checkpoint_counterexamples": 2,
+    "forbidden_ast_calls": 0,
+    "raw_rpc_audited_count": 4,
+    "raw_rpc_sha_match_rate": 1.0,
+    "raw_rpc_id_match_rate": 1.0
+  }
+}

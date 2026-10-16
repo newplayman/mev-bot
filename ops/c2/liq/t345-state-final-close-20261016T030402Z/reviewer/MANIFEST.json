@@ -1,0 +1,223 @@
+{
+  "schema": "T343-review-manifest.v1",
+  "root_sha256_algorithm": "SHA256(sorted relative path NUL bytes NUL file SHA LF; excludes this manifest and ROOT-SHA256.txt)",
+  "root_sha256": "53adcb963e04b459cb060be15eb26b51b0065bb7d665c71b60f6edaceaa5e44f",
+  "files_count": 43,
+  "files": [
+    {
+      "path": "REPORT.md",
+      "bytes": 2948,
+      "sha256": "b7ca52dae5e4fa7f93a943659179f79801910351d7bb7330137a4ac44dda7703"
+    },
+    {
+      "path": "command-events.jsonl",
+      "bytes": 7503,
+      "sha256": "b3c5c4611310ed4845cc41588f743abed5aa4b07dadcc077e082b5fdba06810c"
+    },
+    {
+      "path": "out/checkpoint_edge_cases.json",
+      "bytes": 1543,
+      "sha256": "a9351edfb72231fb450ac60625d32d756615cf0e62d987db63db63403ac23c2f"
+    },
+    {
+      "path": "out/delete_scan.json",
+      "bytes": 108,
+      "sha256": "85fab2b68067e4b63e222f99e505793b9ff9b709aeabc6bf038df5c8ef6fb9bd"
+    },
+    {
+      "path": "out/readiness_37.json",
+      "bytes": 54988,
+      "sha256": "626e3e401457f47e0ef8b21407cc9613bc415ec1fe8cc9596329a855bbac5516"
+    },
+    {
+      "path": "out/rpc_sample_audit.json",
+      "bytes": 4079,
+      "sha256": "ba7c1540405a46d2b9ac1bff3ac620794c4f97546ec935c31a34a23f8db8c03c"
+    },
+    {
+      "path": "out/unknown_v4_keys.json",
+      "bytes": 1146,
+      "sha256": "58fbac757e4f77cd15a91632bb2d4bd6fe7e731b83d32894304aeb19e8b69f6c"
+    },
+    {
+      "path": "out/v2_fee_audit.json",
+      "bytes": 4401,
+      "sha256": "f28aa2aac09424001a1815e2fe100ae8335773fdab87e7f08cadb7669dbcca9c"
+    },
+    {
+      "path": "out/v4_layout_audit.json",
+      "bytes": 10681,
+      "sha256": "69166c3fa9ca87cfebdbd7cbe5e4fd7aa334f1f2462202ab558b7d3828b35f32"
+    },
+    {
+      "path": "review.json",
+      "bytes": 1439,
+      "sha256": "f06cbf6d9af241131d9ab7c780cc682148c4a4adfa3bb5e8bbae74befb6dfb32"
+    },
+    {
+      "path": "source-data-sha256.json",
+      "bytes": 1635,
+      "sha256": "abb6410a3870c3ac3ec74bac099366010d898e9fd5df9262b971e62f3d6bac88"
+    },
+    {
+      "path": "test_edge_cases/checkpoints/checkpoint-00000001-9cc7e2780c688379.json",
+      "bytes": 231,
+      "sha256": "59d2ff8a9b34d795e4f2ef280f6619e7b3d59412307e1d1874cd6c32dbb3bc40"
+    },
+    {
+      "path": "test_edge_cases/checkpoints/checkpoint-00000002-badsha.json",
+      "bytes": 182,
+      "sha256": "226d3989ed2e91b878909cbefeaeaf3af3ee27721153281143a5a8d65ce5e0e5"
+    },
+    {
+      "path": "test_edge_cases/checkpoints/checkpoint-00000002-half.json",
+      "bytes": 17,
+      "sha256": "197c49abc940f2494562534ba1c421ad70d2a6af0cc10335dddfc03e082683a3"
+    },
+    {
+      "path": "test_edge_cases/checkpoints/checkpoint-00000005-7df3528cab06bd8c.json",
+      "bytes": 238,
+      "sha256": "2b3c7a50276ecb6ad91040f7701e9ee6b83ec98a0d3f1321a454054e928d9f30"
+    },
+    {
+      "path": "test_edge_cases/checkpoints/checkpoint-00000005-9421d6042f07588a.json",
+      "bytes": 238,
+      "sha256": "c52c3d7fb6d450faddf50299e40aab79361c93c69213a32e5d4c7290ccb7c869"
+    },
+    {
+      "path": "test_runs/checkpoint_edge_cases_run/checkpoints/checkpoint-00000001-6ccea61f20fe2b6d.json",
+      "bytes": 231,
+      "sha256": "ca6eef95124d4f4942dcf11eafefe8a0f9af02046f2e837259e43d8ec27f0d1b"
+    },
+    {
+      "path": "test_runs/checkpoint_edge_cases_run/checkpoints/checkpoint-00000002-badsha.json",
+      "bytes": 238,
+      "sha256": "b14d72c16719066483a0f8c8ee783cb559c105bbba52c000929cfd83293c0fdf"
+    },
+    {
+      "path": "test_runs/checkpoint_edge_cases_run/checkpoints/checkpoint-00000002-half.json",
+      "bytes": 45,
+      "sha256": "01b12384b5b398c465a976119e4a0eaafdab438d555254ee147076b7d7cf4149"
+    },
+    {
+      "path": "test_runs/checkpoint_edge_cases_run/checkpoints/checkpoint-00000005-7df3528cab06bd8c-dup.json",
+      "bytes": 238,
+      "sha256": "2b3c7a50276ecb6ad91040f7701e9ee6b83ec98a0d3f1321a454054e928d9f30"
+    },
+    {
+      "path": "test_runs/checkpoint_edge_cases_run/checkpoints/checkpoint-00000005-9421d6042f07588a.json",
+      "bytes": 238,
+      "sha256": "c52c3d7fb6d450faddf50299e40aab79361c93c69213a32e5d4c7290ccb7c869"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_checkpoint_is_new_file_and_old_bytes_stay_fixed/checkpoints/checkpoint-00000001-401455277e76e4f4.json",
+      "bytes": 231,
+      "sha256": "2accb5cdd15c5fde597d87d53194b624877959461394ccf23b179fcbadf89277"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_checkpoint_is_new_file_and_old_bytes_stay_fixed/checkpoints/checkpoint-00000002-b00204dd6b47eaa8.json",
+      "bytes": 233,
+      "sha256": "c5c53b75ecd464b76d52470356d3c0209411ea58917294e6c50170d691341693"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_checkpoint_is_new_file_and_old_bytes_stay_fixed/checkpoints/checkpoint-legacy.json",
+      "bytes": 10,
+      "sha256": "1702bde766da76639c8d91c0151239f7162020939801b9b88d202c2b7d1b162c"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_failed_interval_does_not_advance_checkpoint/rpc_errors.jsonl",
+      "bytes": 843,
+      "sha256": "8dee11b54f7f66302c8ec8af961f08bde0e3e490a52308ca9ca927e9b18a59ba"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_failed_interval_does_not_advance_checkpoint/rpc_records.jsonl",
+      "bytes": 843,
+      "sha256": "8dee11b54f7f66302c8ec8af961f08bde0e3e490a52308ca9ca927e9b18a59ba"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_mismatched_id_is_rejected/rpc_errors.jsonl",
+      "bytes": 630,
+      "sha256": "594f6dbd53ef663f59c8efbabf146f5ee1b1a97370a7ce401c99c6662f489619"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_mismatched_id_is_rejected/rpc_records.jsonl",
+      "bytes": 630,
+      "sha256": "594f6dbd53ef663f59c8efbabf146f5ee1b1a97370a7ce401c99c6662f489619"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_rpc_error_stays_error_and_never_becomes_zero/rpc_errors.jsonl",
+      "bytes": 700,
+      "sha256": "de301a2807a9f09d2e1a0c1a4cb655bcb4f15b7f2a18956ec23373d9adc9be00"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_rpc_error_stays_error_and_never_becomes_zero/rpc_records.jsonl",
+      "bytes": 700,
+      "sha256": "de301a2807a9f09d2e1a0c1a4cb655bcb4f15b7f2a18956ec23373d9adc9be00"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_truncated_response_is_recorded_with_cap_metadata/rpc_errors.jsonl",
+      "bytes": 580,
+      "sha256": "3896d8dd057aed6a846af1ec4723e460d695fc72ea3c5b0f7c6dbe557f5cb29a"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_truncated_response_is_recorded_with_cap_metadata/rpc_records.jsonl",
+      "bytes": 580,
+      "sha256": "3896d8dd057aed6a846af1ec4723e460d695fc72ea3c5b0f7c6dbe557f5cb29a"
+    },
+    {
+      "path": "test_runs/run-20261016T024819Z-review-01/test_two_normal_health_checks_restore_after_failure/rpc_records.jsonl",
+      "bytes": 5746,
+      "sha256": "74e286766d504b8c0ff59711f3273d4e6e9611b90b4fc435b7a86452c5ace17e"
+    },
+    {
+      "path": "tests/test_append_only_collector.py",
+      "bytes": 6322,
+      "sha256": "442ed3ead0d462fd6ccbdc26ea0baa339237874cd5f0f2eb62884547cbf0a434"
+    },
+    {
+      "path": "tools/append_only_collector.py",
+      "bytes": 14036,
+      "sha256": "382d6ec32e73006f67200910cdcdda1528e3897ca6e4f69d69df9f721b2e8be1"
+    },
+    {
+      "path": "tools/audit_layout_and_readiness.py",
+      "bytes": 4509,
+      "sha256": "50549b4d831de310371c75ae2de460ba427bbf1cce24fab96b2d747a7e76fcfe"
+    },
+    {
+      "path": "tools/audit_raw_rpc_samples.py",
+      "bytes": 3179,
+      "sha256": "c74ad32f511725331fca6eafb38bd9757bc88bcfcb8f99d20e730117c355308e"
+    },
+    {
+      "path": "tools/build_review_deliverables.py",
+      "bytes": 11926,
+      "sha256": "1425ca7fc0f061f6085c4a5dab51764cf4341d55ac30eea8f69f5dff769a0088"
+    },
+    {
+      "path": "tools/finalize_manifest.py",
+      "bytes": 2199,
+      "sha256": "ba62d766ff171f8e8f4b041ce08ddf87162683510e8b4e122adb8b77d2deee21"
+    },
+    {
+      "path": "tools/run_guarded_tests.py",
+      "bytes": 641,
+      "sha256": "687bddfad605346f88e5ca2effe64e51cb6193e42ba6efc9e52a8d608db9aaf0"
+    },
+    {
+      "path": "tools/run_recorded.py",
+      "bytes": 1783,
+      "sha256": "8b929e837f837c453f5a10bafb34dca37cd3ca9bd897963eb2fc3e3c97069cb5"
+    },
+    {
+      "path": "tools/scan_forbidden_ast.py",
+      "bytes": 1304,
+      "sha256": "4bcb0e65b185cc697b7728b717c2de3557d46d15e5bf0cf46efb1e13baef34c1"
+    },
+    {
+      "path": "tools/test_checkpoint_edge_cases.py",
+      "bytes": 4612,
+      "sha256": "8db59cbf3350bada58ee61af54a00e50a20ccc26a855ab89749e57cae384a89b"
+    }
+  ]
+}

@@ -1250,3 +1250,5 @@
 - 2026-10-16T02:52:23.494095+00:00 T342/343：T338 luna99692原53pin0差/旧3raw同/根8tests0，append-only与诚实负向数据部分收；V4布局源UNKNOWN、13receipt仅1匹配/bitmap缺，完整state4/37而adapter/tax/window/quote0，不放行。根socket类替换误测已留失败并修框架重跑，候选未改。第二轮末次非作者agy2 gemini-3.8-flash effort high actual25242，specSHA2acc81fb160999d1865ebec06837cc3d94de97d0a9b2a0c989b352a05567a5e7，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-final-review-20261016T024819Z/evidence-20261016T024819Z；0新链RPC，不第三审。v2 T341 actual18227仍途优先，已知2执行器，旧影子STOP/0签发。
 
 - 2026-10-16T02:59:58.056984+00:00 T344：T34120min提醒根核actual18227仍活，AMD隔离worktree/target存在，Mac evidence0件/无review或test rc；candidate manifest3d5dcfcd未变。只记IN_PROGRESS不验收/不重复派，原守护继续；T34325242仍活，已知2执行器。actual runtime补测待证，旧影子STOP/0新链RPC/0签发。
+
+- 2026-10-16T03:04:52.297316+00:00 T345：T343末轮25242退出rcUNKNOWN，43独审+53候选SHA根0差/新4rawSHA与id同/原8tests0；根原探针新目录复跑证跳序采500与同序号冲突采600，故组件ACCEPT收窄为数据/防覆盖部分收，collector复用BLOCKED/完整stateNOT_READY(4/37,quote0)。两轮满不第三审，报一级裁。LIQ-T343-REVIEW-OUTPUT-REWRITE-20261016登记：review manifest714a→53ad同名重写仅隔离目录，最终43SHA核，原件日志留存。T34118227仍途优先，旧影子STOP/0新链RPC/0签发。

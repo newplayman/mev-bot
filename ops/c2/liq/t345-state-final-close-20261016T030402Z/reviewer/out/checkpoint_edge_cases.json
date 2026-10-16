@@ -1,0 +1,42 @@
+{
+  "schema": "checkpoint_edge_cases.v1",
+  "initial_checkpoint_block": 100,
+  "cases": [
+    {
+      "case": "half_written_truncated_json",
+      "description": "对半写未完成的JSON",
+      "resulting_block": 100,
+      "failclosed": true,
+      "behavior": "json.loads 解析异常被忽略，回退到前一个合法 checkpoint 100"
+    },
+    {
+      "case": "bad_sha256_digest",
+      "description": "校验和不匹配的 checkpoint",
+      "resulting_block": 100,
+      "failclosed": true,
+      "behavior": "sha256 校验不匹配被跳过，回退到前一个合法 checkpoint 100"
+    },
+    {
+      "case": "sequence_gap",
+      "description": "序号跳跃 (seq 1 直接跳到 seq 5)",
+      "resulting_block": 500,
+      "failclosed": false,
+      "behavior": "max(valid) 未检测序号连续性，直接采纳序号5 (block 500)，存在自然反例 (未failclosed)"
+    },
+    {
+      "case": "duplicate_sequence_commit",
+      "description": "同序号重复提交 (seq 5 存在 500 与 600 冲突文件)",
+      "resulting_block": 600,
+      "failclosed": false,
+      "behavior": "max(valid) 通过 (sequence, next_block) 元组比较隐式选取更大块号 600，未报错或拒绝冲突"
+    }
+  ],
+  "summary": {
+    "failclosed_count": 2,
+    "counterexample_count": 2,
+    "findings": [
+      "自然反例1 (跳序未 failclosed): load_checkpoint 仅取 max(valid) 未校验序号递增连续性",
+      "自然反例2 (重复序号未 failclosed): load_checkpoint 未检测同序号多版本冲突"
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "utc": "2026-10-16T03:04:02.581912+00:00",
+  "manifests": [
+    {
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-final-review-20261016T024819Z/evidence-20261016T024819Z",
+      "manifest_sha256": "1f5fa01287a9100e8bc0f36399f3a759e286a0927322d1ef433858ee0fe281cd",
+      "n": 43,
+      "mismatches": []
+    },
+    {
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-layout-luna-20261016T021614Z/evidence-20261016T021614Z",
+      "manifest_sha256": "7da8feceeabcff020b5b0d2b407b1ca41c6eb264288cb3fb9ed9fb9870d5e407",
+      "n": 53,
+      "mismatches": []
+    }
+  ],
+  "edge_test_returncode": 0,
+  "edge_qa_dir": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t345-state-final-close-20261016T030402Z",
+  "raw_read_returncode": 0,
+  "new_raw_checks": [
+    {
+      "source": "rpc_records.jsonl",
+      "line": 9,
+      "req_sha_same": true,
+      "resp_sha_same": true,
+      "id_same": true,
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "data": "0x1e2eaeaf2ac7814d44e9805689d5915d3274dff3d46110f6f55d121338adcc0719c9adc9"
+        },
+        "0x5483d42"
+      ],
+      "request_sha256": "3fb84423e58fc0ff62c7331a28ce6893c39662b491bc69738e602681fea0f32a",
+      "response_sha256": "ca26392ccce219a482f27e9db68388e5f2321b25581140750e15359853549b96"
+    },
+    {
+      "source": "rpc_records.jsonl",
+      "line": 11,
+      "req_sha_same": true,
+      "resp_sha_same": true,
+      "id_same": true,
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "data": "0x1e2eaeafa6f2c00dadce46849acfb048a0a0364ec22c8a806c18c263776326771cd74056"
+        },
+        "0x54511c5"
+      ],
+      "request_sha256": "d5f53d72f85065744e832c0c0b0ee5ea1b8227e48bf302509fe8cbe902a44064",
+      "response_sha256": "49429b02478130ef51072e3631c09bcbf586962e91bd3e76d773d9a30b31121f"
+    },
+    {
+      "source": "receipt-boundaries/rpc_records.jsonl",
+      "line": 27,
+      "req_sha_same": true,
+      "resp_sha_same": true,
+      "id_same": true,
+      "method": "eth_getTransactionReceipt",
+      "params": [
+        "0x1c96963ff77c42cd34d11eb118f61ce4b41c007b94bd91e017ad1f60e11ee0da"
+      ],
+      "request_sha256": "6c47b0d5da7b43e16bbc1670e0a3cb685065458d16cae18662ba2c813b472e7c",
+      "response_sha256": "e0fa0b37b4b023648e461f6430b056e1601a2fb1ac85e318501b45a5801d33a9"
+    },
+    {
+      "source": "receipt-boundaries/rpc_records.jsonl",
+      "line": 29,
+      "req_sha_same": true,
+      "resp_sha_same": true,
+      "id_same": true,
+      "method": "eth_getTransactionReceipt",
+      "params": [
+        "0xd6ed603031c543f35d390ddb904fff90d792c83c80c73b49a97512d36dae1c92"
+      ],
+      "request_sha256": "d54e6a2a39417cdc1ceb570b266c7c4ff819aed450f203ead7f56981e80976d8",
+      "response_sha256": "e73703270c4a2b90a35afd618c31d5da4cebe3394d8c4c3faa3633cbf93d0d94"
+    }
+  ],
+  "reviewer_process_exit_code": "UNKNOWN",
+  "reviewer_pid": 25242,
+  "review_round": 2,
+  "final_review": true,
+  "data_component": "PARTIAL_ACCEPT",
+  "collector_reuse": "BLOCKED_CHECKPOINT_GAP_AND_DUPLICATE",
+  "full_state": "NOT_READY",
+  "production": "BLOCKED",
+  "new_chain_rpc": 0
+}

@@ -1,0 +1,1 @@
+Checkpoint edge cases tested. Result: {"failclosed_count": 2, "counterexample_count": 2, "findings": ["自然反例1 (跳序未 failclosed): load_checkpoint 仅取 max(valid) 未校验序号递增连续性", "自然反例2 (重复序号未 failclosed): load_checkpoint 未检测同序号多版本冲突"]}

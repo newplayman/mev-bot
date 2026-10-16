@@ -1,0 +1,6 @@
+{
+  "schema": "delete_scan.v1",
+  "scanned_files_count": 5,
+  "forbidden_calls_count": 0,
+  "findings": []
+}
