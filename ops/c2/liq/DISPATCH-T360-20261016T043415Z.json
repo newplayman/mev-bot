@@ -1,0 +1,8 @@
+{
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/universe-independent-retry-20261016T043415Z",
+  "supervisor_pid": 7742,
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T360-universe-r2-independent-retry-20261016T043415Z.md",
+  "spec_sha256": "d4a62f07e4ff308be01163d1b97558a3e4b9410640baf03363bf86664b66dadd",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z"
+}

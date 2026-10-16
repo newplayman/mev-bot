@@ -1,0 +1,19 @@
+{
+  "task": "T360",
+  "business_task": "T352\u5b87\u5b99299\u5143\u6570\u636e\u9996\u8f6e\u975e\u4f5c\u8005\u5ba1-\u552f\u4e00\u540c\u6863\u91cd\u8bd5",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "review_round": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/universe-independent-retry-20261016T043415Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T360-universe-r2-independent-retry-20261016T043415Z.md",
+  "spec_sha256": "d4a62f07e4ff308be01163d1b97558a3e4b9410640baf03363bf86664b66dadd",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/universe-independent-retry-20261016T043415Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 7748,
+  "start_utc": "2026-10-16T04:34:18.141938+00:00"
+}

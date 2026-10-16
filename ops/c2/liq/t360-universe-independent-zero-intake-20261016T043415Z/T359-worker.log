@@ -1,0 +1,113 @@
+### 构思方案与前期调研说明（Implementation Plan & Task List）
+
+本轮任务为 **T359 T352宇宙R2数据首轮非作者high独审第1轮**（独立审查员，模型 PID: `94573`，作者 PID: `73255`）。本任务仅对现成候选元数据与交付代码进行只读审计、独立解码抽验与离线安全复跑，**严格执行只读与资金风控硬线**（不发 RPC/HTTP/WS，不改原件，不放行资金，只评定元数据可用性边界与采集器安全边界）。
+
+---
+
+### 一、调研与现状确认
+
+1. **工作空间与元数据对齐**：
+   - 本任务 ROOT：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-20261016T042526Z/evidence-20261016T042526Z`
+   - 控制器 CONTROLLER：`/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/universe-independent-20261016T042526Z`
+   - Reviewer 真实 PID：`94573`（读取自 `CONTROLLER/dispatch.json`）；Author 真实 PID：`73255`。
+   - 候选位置：Mac `wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z`；AMD `/data2/liq-universe-quality-r2-20261016T035544Z`。
+   - 主树初核参考：`ops/c2/liq/t358-universe-r2-intake-20261016T042432Z/ROOT-R2-SHA-RAW-FIELDS.json`。
+
+2. **硬线与安全准则**：
+   - 绝不执行 `rm / unlink / shutil.rmtree / os.remove / TemporaryDirectory` 等删除与清理调用；只读原件，所有产物只向新目录追加。
+   - 严禁宽 `ps/pgrep -f`，进程状态查询仅按已知 PID 精确查安全字段。
+   - 绝不向链上或外网发送 RPC、HTTP、feed、WS 请求；所有复跑均为本地 mock 或离线校验。
+   - 脚本中**禁止预设结论性句子**，结论由判据变量动态拼接；**禁止形容词替代计算**，所有指标附具体数值与差值；遇到分母接近 0 或样本极小显式标记 `DEGENERATE`。
+
+---
+
+### 二、实施方案分解（6大核心审计维度）
+
+#### 维度 1：8项输入 Manifest SHA 与人口/事件/覆盖独立穿透
+- **8项输入 SHA 逐一计算校验**：
+  1. `route_exec_rows.jsonl` (AMD /data2)
+  2. `competition_rows.jsonl` (AMD /data2)
+  3. `exec_events.jsonl` (AMD /data2)
+  4. `stage1c.jsonl` (AMD /data2)
+  5. `stage3.jsonl` (AMD /data2)
+  6. `cand.json` (AMD /data2)
+  7. `exec_registry_r5.json` (Mac 本地原件)
+  8. `v2_fee_table.toml` (Mac/AMD 原件)
+- **事件覆盖与人口判定独立穿透**：
+  - 独立流式扫描 `exec_events.jsonl`（203 行）：确认 203 为源 exec 文件人口，保留其日期与类型边界（不代表 7 日全部未知机会）。
+  - 逐事件所有 legs 是否在 `universe.json` 支持池（299个）中注册：严格排除 V4 及未证 fee 的池。
+  - 独立计算 COMPLETE (79)、PARTIAL (114)、MISSING (10) 及逐日分布，与原事件逐条回指。
+  - 抽取至少 3 个典型对照案例（COMPLETE 样例、PARTIAL 样例、MISSING 样例），展示 tx_hash、legs、支持与排除状态对照。
+
+#### 维度 2：V3 来源绑定与 5 池独立重解码（非作者抽样）
+- **V3 规范绑定**：验证 token0、token1、factory、fee_pips、tick_spacing、code 均有 raw 批次中完整的 id、selector、target、固定 block 以及 32B 符号扩展支持；验证 token0 != token1 且 code 非空。
+- **独立 5 Pool 原始 raw 字段独立重解码**（避开主树初核已抽池，覆盖全面）：
+  - 选池包含：
+    1. V3 非 fixture 池 A（例如高频套利池）
+    2. V3 非 fixture 池 B
+    3. V2 0bps 池（工厂 `0xc802...`）
+    4. V2 25bps 池（工厂 `0xa95d...`）
+    5. Fixture 池（例如已知测试池 `0x8803c117ccae7B5146297876c2A25DF135141C4d`）
+  - 从 `evidence.jsonl` 对应行及 `resp/` 原始 RPC hex 字节完全独立解码，对比 `universe.json` 中的字段，计算差值。
+- **协议兼容性判定**：明确标注 V3 命名与字节码不证明完全兼容 Uniswap/Pancake 接口与 fee 语义，`engine_compatible` 依然判定为 `UNKNOWN`，`production_eligible` 保持 `false`。
+
+#### 维度 3：V2 静态 Fee Table 确权与 Proof 层级审查
+- **静态表 SHA 验真**：验证 `v2_fee_table.toml` 的 SHA256 为 `5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65`。
+- **Factory 绑定与证明层级**：逐工厂验证 33 个支持池的 factory getter 绑定；说明 0bps 工厂不为 None/缺省 0 的证据来源（字节码/router 反编译），将其证明层级显式标为“静态表与字节码模式匹对”，而非“新链 RPC 实证”。
+
+#### 维度 4：V4 Initialize 确权与排除合理性
+- **V4 排除逻辑**：
+  - 121 个具有 KEYT 但缺失链上 `Initialize` 证据的池，核查其是否正确排除入 `missing_initialize_evidence`。
+  - 核查 hook != 0 排除 368 个池，缺失 pool_key 排除 45 个池。
+  - 验证原生 ETH (`0x0000000000000000000000000000000000000000`) 未被篡改为 WETH。
+  - 明确标注 KEYT 仅为 calldata 逆推，不具备链上初始化实证。
+
+#### 维度 5：包装 Schema、Registry 映射与 3 组独立 Req/Resp 抽检
+- **Schema 兼容性审查**：
+  - 对比 R2 与 R1 差异（R2 顶层为 `supported_pools` / `excluded_pools`，R1 为 `pools` / `excluded`）。
+  - 审查其与 Rust `rh-pool-universe.v1` 声明字段及真实 registry 映射，指出当前尚未与一级 v3.1 实际 loader 联调，建议显式做字段映射适配。
+- **另选 3 组 Req/Resp 独立抽核**：
+  - 避开作者选定的 seq 1, 61, 119，另选 3 个批次（例如 seq 15, seq 45, seq 90）。
+  - 核验磁盘原始 `resp/` 文件 SHA256、重建 `requests.jsonl` 的 SHA256、call ID 连续性与对应 RPC 参数/结果。
+
+#### 维度 6：采集器代码静态/离线安全审查与资金准入裁决
+- **禁止删除调用扫描**：
+  - 使用 AST 扫描候选目录下全部 Python/Shell 脚本，检查是否存在 `rm / unlink / rmtree / os.remove / TemporaryDirectory` 等。
+- **离线安全复跑（在新目录隔离运行，不跑 HTTP/RPC）**：
+  - 审查 `test_collector_safety.py` 及 `collector_v2.py` 的关键安全防线（failure pacer、socket 绑定保护、禁用 redirect/proxy、16MiB 限流、checkpoint 序列号不推进、连续 2 次正常恢复等）。
+  - 将测试复制到本任务 ROOT 下全新隔离目录，以离线 Mock 方式真实复跑，捕获真实的 `subprocess.returncode`、stdout、stderr。
+- **双轨分开裁决**：
+  - Registry Metadata 真实性与完整性裁决。
+  - Collector 离线安全性裁决。
+  - 资金准入与生产资格裁决：严格维持 `production_eligible = false`，禁止放行资金（`CAPITAL_RELEASE: REJECT`）。
+
+---
+
+### 三、具体任务分解清单（Task List）
+
+- [ ] **Task 1: 前置安全扫描与环境隔离初始化**
+  - 在本任务 ROOT (`evidence-20261016T042526Z`) 建立独立工作与测试环境；
+  - 对候选目录全部交付脚本运行禁止删除调用扫描（AST），确认零禁止调用。
+- [ ] **Task 2: 8 项输入 Manifest SHA 与 7D K1 事件覆盖独立复算**
+  - 通过本地读取及 SSH 远程只读方式，逐一计算 8 项输入的 SHA256；
+  - 流式核算 203 笔 `exec_events.jsonl`，独立复算 COMPLETE (79) / PARTIAL (114) / MISSING (10) 及逐日分布；
+  - 抽取 COMPLETE/PARTIAL/MISSING 各 1 例做全字段对照记录。
+- [ ] **Task 3: 另选 3 组原始 Req/Resp 批次独立抽核**
+  - 选取独立批次（如 seq 15, 45, 90），独立计算磁盘响应 SHA、重构请求 JSON SHA，核验 call_id 与目标地址。
+- [ ] **Task 4: 独立 5 Pool 原字段字节重解码（含 V3/V2 0bps/V2 25bps/Fixture）**
+  - 选取 5 个代表性池，从原始 `evidence.jsonl` 与 hex 响应中独立解码 token0, token1, factory, fee_pips/bps, tick_spacing；
+  - 比对 `universe.json` 记录，计算数学差值。
+- [ ] **Task 5: V2 静态表、V4 排除及 Schema 映射独立审查**
+  - 核验 `v2_fee_table.toml` SHA 与 33 个池 factory 绑定；
+  - 审查 121 个 V4 缺少 Initialize 证据池及 hook/key 排除项；
+  - 审查 Schema 顶层结构变化及对 v3.1 载入器的适配要求。
+- [ ] **Task 6: 采集器离线安全复跑（Mock 环境）**
+  - 在 ROOT 隔离副本中运行安全测试套件，获取真实 `subprocess.returncode` 与日志输出。
+- [ ] **Task 7: 动态组装 review.json 与规范 REPORT.md**
+  - 准确填报 reviewer PID (`94573`) 与 author PID (`73255`)；
+  - 汇聚全流程真实 commands 返回码与 SHA 清单；
+  - 严格遵守 REPORT <= 60 行，动态组装裁决结论。
+
+---
+
+请您审阅上述构思方案与任务清单。若无异议，我将立即依序开始执行！

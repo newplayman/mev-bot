@@ -1,0 +1,16 @@
+{
+  "checked_utc": "2026-10-16T04:34:48.665821+00:00",
+  "T359_actual_pid": 94573,
+  "T359_alive": false,
+  "T359_model_returncode": "UNKNOWN",
+  "T359_log_bytes": 8616,
+  "T359_root_files": [],
+  "finding": "PLAN_ONLY_ZERO_DELIVERY",
+  "T360_actual_pid": 7748,
+  "T360_tier": 1,
+  "T360_attempt": 2,
+  "quality_review_round": 1,
+  "new_rpc": 0,
+  "v3_status": "STOPPED_WAIT_V3_1",
+  "next_if_second_failure": "ladder_v3_codex_gpt-6-luna_xhigh"
+}
