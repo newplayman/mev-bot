@@ -1,0 +1,1 @@
+T1K已逐字节核T669四源及新trace body27a6c252…20699B，T670 review72e881047ce7cfc4ea1eb8e0a1b0eb472dcb9b00e66222cdbea5d98e108c7bd2与50检查、原RE2抽跑一致，采纳ACCEPT_DATA_COMPONENT（不含旧package）；只归档此技术裁定，余1继续冻结、不复用旧许可或重试。并行我已让现有非作者sol只读梳理tax_scope最小生产可达性spec/真实RPC可提供性；稍后给具体修复范围，先不用重复派税审。T677性能包继续准备。

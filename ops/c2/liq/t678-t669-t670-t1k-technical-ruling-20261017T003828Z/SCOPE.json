@@ -1,0 +1,13 @@
+{
+  "verdict": "ACCEPT_DATA_COMPONENT",
+  "authority": "T1K current technical ruling",
+  "review_sha256": "72e881047ce7cfc4ea1eb8e0a1b0eb472dcb9b00e66222cdbea5d98e108c7bd2",
+  "trace_body_sha256": "27a6c252c576875519092334edf926c6480b1e69c9b06866d4ad6a11d8402abb",
+  "trace_body_bytes": 20699,
+  "excludes_old_package": true,
+  "remaining_one_RPC_frozen": true,
+  "no_old_approval_reuse_or_retry": true,
+  "tax_scope_owner": "T1K existing nonauthor sol; C2 no duplicate dispatch",
+  "T677": "continue package preparation only",
+  "not_tax_qualification_or_funds_acceptance": true
+}

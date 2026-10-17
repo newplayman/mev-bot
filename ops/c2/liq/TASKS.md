@@ -3057,3 +3057,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 
 | T676 | T672根级ACCEPT_COMPONENT三pin核同归档 | T1K原文 | 20261017T003438Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t676-t672-t1k-component-acceptance-20261017T003438Z；非生产 |
 | T677 | 仅PERF_ONLY包/argv准备，真实C4 profiler | 新gpt-6-luna high；守护58044非模型 | 20261017T003438Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z speca634e11332eeb32c27405975e9b945d7bc08e4ea0620d216582adb8c0d56d465；0实机执行 |
+
+| T678 | T1K技术裁定归档：ACCEPT_DATA_COMPONENT排除旧package；余1冻结 | 原文/范围核同 | 20261017T003828Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t678-t669-t670-t1k-technical-ruling-20261017T003828Z；税审T1K所有不重复派 |
