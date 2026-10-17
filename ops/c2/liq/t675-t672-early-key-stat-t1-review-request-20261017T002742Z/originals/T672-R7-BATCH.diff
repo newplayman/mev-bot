@@ -1,0 +1,117 @@
+--- /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t665-cursor-batch-window-bounded-headroom-luna-high-20261016T235856Z/evidence/candidate/src/r7_batch.py	2026-10-17 08:00:50
++++ /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/candidate/src/r7_batch.py	2026-10-17 08:25:14
+@@ -793,9 +793,10 @@
+     An absent observation is UNKNOWN. A returned frozen preflight and its
+     required calls are necessary; the old readiness string is not evidence.
+     """
+-    def __init__(self, config):
++    def __init__(self, config, *, signer_path=None):
+         self.config = config
+-        self.key_path = Path(os.path.abspath(config.signer_path))
++        selected_signer_path = signer_path if signer_path is not None else config.signer_path
++        self.key_path = Path(os.path.abspath(selected_signer_path))
+         self.key_identity = None
+         self.counts = dict.fromkeys(("key_read", "sign", "send", "signer_factory_called"), 0)
+         self.calls, self.values = {}, {}
+@@ -803,11 +804,37 @@
+         self.baseline = {"status": "NOT_AVAILABLE"}
+         self.cross = []
+         self.metadata = {"status": "NOT_AVAILABLE"}
++
++    def _sample_key_identity(self):
++        # Stat only. Reject symlinks before following anything; never open or hash the key.
++        try:
++            st = self.key_path.lstat()
++            valid = (stat.S_ISREG(st.st_mode) and not stat.S_ISLNK(st.st_mode)
++                and stat.S_IMODE(st.st_mode) == 0o600 and st.st_uid == os.geteuid()
++                and 0 < st.st_size <= 256)
++            again = self.key_path.lstat()
++            stable = (again.st_dev, again.st_ino, again.st_size, again.st_mode, again.st_uid)
++            original = (st.st_dev, st.st_ino, st.st_size, st.st_mode, st.st_uid)
++            valid = valid and stable == original
++            self.metadata = {"status": "STAT_ONLY" if valid else "NOT_READY", "valid": valid,
++                "path": str(self.key_path), "dev": st.st_dev, "inode": st.st_ino,
++                "mode": oct(stat.S_IMODE(st.st_mode)), "uid": st.st_uid,
++                "size": st.st_size, "content_read": False}
++            if valid:
++                self.key_identity = (st.st_dev, st.st_ino)
++                return True
++        except (OSError, ValueError):
++            self.metadata = {"status": "NOT_READY", "valid": False,
++                "reason": "KEY_METADATA_UNAVAILABLE", "content_read": False}
++        self.key_identity = None
++        return False
+ 
+     def start(self):
+         global _C4_ACTIVE, _C4_AUDIT_INSTALLED
+         if _C4_ACTIVE is not None or sys.getprofile() is not None or sys.gettrace() is not None:
+             raise BatchFailure("C4_OBSERVATION_UNAVAILABLE")
++        if not self._sample_key_identity():
++            raise BatchFailure("C4_KEY_METADATA_NOT_READY")
+         if not _C4_AUDIT_INSTALLED:
+             sys.addaudithook(_c4_audit)
+             _C4_AUDIT_INSTALLED = True
+@@ -832,21 +859,13 @@
+             self.values[name] = value
+ 
+     def prepare(self, inputs):
+-        # Only metadata, never R2FileSigner or key bytes/hash/address validation.
+-        try:
+-            st = self.key_path.lstat()
+-            self.key_identity = (st.st_dev, st.st_ino)
+-            again = os.stat(self.key_path, follow_symlinks=False)
+-            valid = (stat.S_ISREG(st.st_mode) and not stat.S_ISLNK(st.st_mode)
+-                and stat.S_IMODE(st.st_mode) == 0o600 and st.st_uid == os.geteuid()
+-                and 0 < st.st_size <= 256
+-                and (again.st_dev, again.st_ino, again.st_size, again.st_mode, again.st_uid)
+-                    == (st.st_dev, st.st_ino, st.st_size, st.st_mode, st.st_uid))
+-            self.metadata = {"status": "STAT_ONLY", "valid": valid, "path": str(self.key_path),
+-                "dev": st.st_dev, "inode": st.st_ino, "mode": oct(stat.S_IMODE(st.st_mode)),
+-                "uid": st.st_uid, "size": st.st_size, "content_read": False}
+-        except OSError:
+-            self.metadata = {"status": "NOT_AVAILABLE", "valid": False}
++        # Recheck the initially sampled identity; never replace it after alias auditing starts.
++        initial_identity = self.key_identity
++        if not self._sample_key_identity() or self.key_identity != initial_identity:
++            self.key_identity = initial_identity
++            self.metadata["valid"] = False
++            self.metadata["status"] = "NOT_READY"
++            raise BatchFailure("C4_KEY_METADATA_CHANGED")
+         cross_path, doc, _ = inputs["loaded"]["cross"]
+         for path, _, digest in record_inputs.source_files(cross_path, doc):
+             self.cross.append({"path": str(path), "sha256": digest, "exists_and_hash_verified": True})
+@@ -971,11 +990,20 @@
+     output_fd = None
+     observation = None
+     try:
++        if args.mode == "readonly":
++            # Read only the config document needed to discover signer_path; full config references
++            # (including the pool registry) are loaded only after key identity and audits are active.
++            _, config_raw = runtime.read_regular(args.config)
++            config_doc = runtime._json_bytes(config_raw, "RUNTIME_CONFIG_INVALID")
++            signer_path = config_doc.get("signer_path")
++            if not isinstance(signer_path, str) or not Path(signer_path).is_absolute():
++                raise BatchFailure("C4_SIGNER_PATH_NOT_AVAILABLE")
++            observation = ReadonlyObservation(None, signer_path=signer_path)
++            observation.start()
+         config = runtime.load_config(args.config)
++        if observation is not None:
++            observation.config = config
+         canonical_config = config
+-        if args.mode == "readonly":
+-            observation = ReadonlyObservation(config)
+-            observation.start()
+         expected_ledger = (config.readonly_extension_ledger_path or config.extension_ledger_path) if args.mode == "readonly" else config.extension_ledger_path
+         expected_lock = (config.readonly_wallet_lock_path or config.wallet_lock_path) if args.mode == "readonly" else config.wallet_lock_path
+         if args.extension_ledger != expected_ledger or args.wallet_lock != expected_lock:
+@@ -1034,7 +1062,9 @@
+                    "details": getattr(exc, "details", {}),
+                    "signer_read": (observation.flags()["key_read"] if observation else None),
+                    **(observation.flags() if observation else dict.fromkeys(("key_read", "sign", "send", "signer_factory_called"))),
+-                   "production_lock_acquired": False if args.mode == "readonly" else "UNKNOWN"}
++                   "production_lock_acquired": False if args.mode == "readonly" else "UNKNOWN",
++                   **({"readonly_readiness": observation.metadata.get("status", "NOT_READY"),
++                       "key_metadata": observation.metadata} if observation and args.mode == "readonly" else {})}
+         print(json.dumps(payload, sort_keys=True))
+         return 2
+     except OSError:

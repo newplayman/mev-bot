@@ -1,0 +1,21 @@
+{
+  "authorized_live_out_dir": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/execution/live-out-001",
+  "checked_live_out_dir": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/execution/live-out-001",
+  "filenames": [
+    "final-sign-gate.json",
+    "submit-audit.jsonl"
+  ],
+  "observed_utc_ns": 1792159849347252676,
+  "results": {
+    "final-sign-gate.json": {
+      "exists": false,
+      "lstat_errno": "ENOENT"
+    },
+    "submit-audit.jsonl": {
+      "exists": false,
+      "lstat_errno": "ENOENT"
+    }
+  },
+  "schema": "rh-t472-live-out-absence-observation/v1",
+  "test_only": false
+}

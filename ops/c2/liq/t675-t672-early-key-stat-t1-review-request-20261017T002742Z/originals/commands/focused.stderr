@@ -1,0 +1,6 @@
+ERROR: found no collectors for /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/candidate/src/test_t638_startup_bootstrap.py::test_t672_main_samples_and_audits_key_before_first_external_material
+
+ERROR: found no collectors for /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/candidate/src/test_t638_startup_bootstrap.py::test_t672_main_invalid_key_metadata_stops_before_external_loaders
+
+ERROR: found no collectors for /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/candidate/src/test_t638_startup_bootstrap.py::test_t672_alias_audit_controls_and_metadata_rejections
+

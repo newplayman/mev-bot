@@ -1,0 +1,109 @@
+EEE                                                                      [100%]
+==================================== ERRORS ====================================
+_ ERROR at setup of test_t672_main_samples_and_audits_key_before_first_external_material _
+
+    @pytest.fixture
+    def env():
+        with nf.offline_mapping(), mock.patch.object(rt, "_single_http_post", rt.loopback_post):
+>           e = cli.Environment()
+
+test_t638_startup_bootstrap.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_t579_complete_cli.py:75: in __init__
+    self.make_inputs()
+tests/test_t579_complete_cli.py:113: in make_inputs
+    p=originals/filename;refs[name]={'path':str(p),'sha256':rt.sha256(p.read_bytes())}
+tests/test_t518_native_loader_authority.py:40: in read_bytes
+    return original_read_bytes(target,*args,**kwargs) if target is not None else original_read_bytes(path,*args,**kwargs)
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py:625: in read_bytes
+    with self.open(mode='rb') as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/references/four-input-originals/inputs/gas-plan.json')
+mode = 'rb', buffering = -1, encoding = None, errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/references/four-input-originals/inputs/gas-plan.json'
+
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+_ ERROR at setup of test_t672_main_invalid_key_metadata_stops_before_external_loaders _
+
+    @pytest.fixture
+    def env():
+        with nf.offline_mapping(), mock.patch.object(rt, "_single_http_post", rt.loopback_post):
+>           e = cli.Environment()
+
+test_t638_startup_bootstrap.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_t579_complete_cli.py:75: in __init__
+    self.make_inputs()
+tests/test_t579_complete_cli.py:113: in make_inputs
+    p=originals/filename;refs[name]={'path':str(p),'sha256':rt.sha256(p.read_bytes())}
+tests/test_t518_native_loader_authority.py:40: in read_bytes
+    return original_read_bytes(target,*args,**kwargs) if target is not None else original_read_bytes(path,*args,**kwargs)
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py:625: in read_bytes
+    with self.open(mode='rb') as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/references/four-input-originals/inputs/gas-plan.json')
+mode = 'rb', buffering = -1, encoding = None, errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/references/four-input-originals/inputs/gas-plan.json'
+
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+___ ERROR at setup of test_t672_alias_audit_controls_and_metadata_rejections ___
+
+    @pytest.fixture
+    def env():
+        with nf.offline_mapping(), mock.patch.object(rt, "_single_http_post", rt.loopback_post):
+>           e = cli.Environment()
+
+test_t638_startup_bootstrap.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_t579_complete_cli.py:75: in __init__
+    self.make_inputs()
+tests/test_t579_complete_cli.py:113: in make_inputs
+    p=originals/filename;refs[name]={'path':str(p),'sha256':rt.sha256(p.read_bytes())}
+tests/test_t518_native_loader_authority.py:40: in read_bytes
+    return original_read_bytes(target,*args,**kwargs) if target is not None else original_read_bytes(path,*args,**kwargs)
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py:625: in read_bytes
+    with self.open(mode='rb') as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/references/four-input-originals/inputs/gas-plan.json')
+mode = 'rb', buffering = -1, encoding = None, errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/references/four-input-originals/inputs/gas-plan.json'
+
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+=========================== short test summary info ============================
+ERROR test_t638_startup_bootstrap.py::test_t672_main_samples_and_audits_key_before_first_external_material
+ERROR test_t638_startup_bootstrap.py::test_t672_main_invalid_key_metadata_stops_before_external_loaders
+ERROR test_t638_startup_bootstrap.py::test_t672_alias_audit_controls_and_metadata_rejections
+3 errors in 0.35s

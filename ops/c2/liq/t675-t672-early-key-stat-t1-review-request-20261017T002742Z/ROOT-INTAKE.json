@@ -1,0 +1,20 @@
+{
+  "verdict": "INTEGRITY_READY_FOR_T1_NONAUTHOR_SOL_REVIEW_NOT_ACCEPTANCE",
+  "source_count": 37,
+  "fixture_count": 22,
+  "SHA_errors": [],
+  "modified_files_only": [
+    "candidate/src/r7_batch.py",
+    "candidate/src/test_t638_startup_bootstrap.py"
+  ],
+  "batch_sha256": "67502af326b6f3c041ec0b9dc8db2c9f1f744fc8a2e7e8ead285f3fec0d66d1d",
+  "author_tests": "3 passed in 0.25s final rc0; failure logs retained; no duplicated independent rerun here",
+  "requires_review": [
+    "early stat identity before all material loader reads; hardlink/symlink/original path/missing metadata",
+    "initial config signer_path preparse then full load_config reads config again: reviewer should check consistency boundary; no separate finding asserted here",
+    "prepare recheck preserves originally audited identity",
+    "unchanged pins/300ms/cursor2GiB/2M/10s and report NOT_READY semantics"
+  ],
+  "production_init_or_RPC_performed": false,
+  "Ohio_performance_real_C4_tax_remain_not_passed": true
+}

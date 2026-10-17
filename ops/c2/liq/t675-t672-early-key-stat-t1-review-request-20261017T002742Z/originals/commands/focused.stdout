@@ -1,0 +1,43 @@
+
+==================================== ERRORS ====================================
+_______________ ERROR collecting test_t638_startup_bootstrap.py ________________
+test_t638_startup_bootstrap.py:39: in <module>
+    import test_t579_complete_cli as cli
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:178: in exec_module
+    exec(co, module.__dict__)
+tests/test_t579_complete_cli.py:10: in <module>
+    import test_t545_two_attempt_serial_sender as serial
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:178: in exec_module
+    exec(co, module.__dict__)
+tests/test_t545_two_attempt_serial_sender.py:17: in <module>
+    import test_t518_native_loader_authority as native_fixtures
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:178: in exec_module
+    exec(co, module.__dict__)
+tests/test_t518_native_loader_authority.py:13: in <module>
+    MAP_DOC=json.loads((FIXTURE/'offline-artifact-map.json').read_bytes())
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py:625: in read_bytes
+    with self.open(mode='rb') as f:
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py:537: in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+E   FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/candidate/fixtures/real-ledger/offline-artifact-map.json'
+=========================== short test summary info ============================
+ERROR test_t638_startup_bootstrap.py - FileNotFoundError: [Errno 2] No such f...
+1 error in 0.31s

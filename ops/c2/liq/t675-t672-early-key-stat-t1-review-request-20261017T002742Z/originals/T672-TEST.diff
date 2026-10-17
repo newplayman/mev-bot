@@ -1,0 +1,135 @@
+--- /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t665-cursor-batch-window-bounded-headroom-luna-high-20261016T235856Z/evidence/candidate/src/test_t638_startup_bootstrap.py	2026-10-17 08:00:50
++++ /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence/candidate/src/test_t638_startup_bootstrap.py	2026-10-17 08:25:43
+@@ -1227,4 +1227,132 @@
+                 with offline_guard():yield
+         raise SystemExit(pytest.main([str(SRC/"test_t626_component.py"),"-vv","--tb=short","-p","no:cacheprovider"],plugins=[RetainTmp()]))
+     raise SystemExit(pytest.main([str(Path(__file__).resolve()),"-q","-p","no:cacheprovider"]))
++
++
++def _t672_config(folder, key):
++    path=folder/"synthetic-config.json"
++    path.write_text(json.dumps({"signer_path":str(key), "origin":"synthetic-test-fixture"}))
++    return SimpleNamespace(path=path, signer_path=key,
++        readonly_extension_ledger_path=folder/"readonly-ledger.jsonl",
++        extension_ledger_path=folder/"production-ledger.jsonl",
++        readonly_wallet_lock_path=folder/"readonly.lock", wallet_lock_path=folder/"production.lock",
++        final_level1_record_path=folder/"reserved-final.json", test_only_fixture=True)
++
++
++def _early_readonly_args(config, folder):
++    return SimpleNamespace(mode="readonly", config=config.path,
++        evidence_manifest=folder/"evidence.json", journal=folder/"journal.jsonl",
++        inputs=folder/"inputs.json", producer_journal=folder/"producer.jsonl",
++        output=folder/"output.jsonl", extension_ledger=config.readonly_extension_ledger_path,
++        wallet_lock=config.readonly_wallet_lock_path, final_level1_record=config.final_level1_record_path,
++        cursor_policy=folder/"cursor.json", test_only_fixture=True)
++
++
++def test_t672_main_samples_and_audits_key_before_first_external_material(tmp_path, monkeypatch, capsys):
++    key=tmp_path/"synthetic-key-metadata-only"
++    key.write_bytes(b"SYNTHETIC-NONSECRET-METADATA-ONLY"); key.chmod(0o600)
++    alias=tmp_path/"synthetic-hardlink-alias"; os.link(key, alias)
++    config=_t672_config(tmp_path,key); args=_early_readonly_args(config,tmp_path)
++    monkeypatch.setattr(batch.argparse.ArgumentParser, "parse_args", lambda self: args)
++    calls=[]
++    def full_config_loader(_path):
++        assert batch._C4_ACTIVE is not None and batch._C4_ACTIVE.key_identity is not None
++        calls.append("full_config")
++        return config
++    monkeypatch.setattr(rt, "load_config", full_config_loader)
++    def cursor_loader(*a, **kw):
++        calls.append("load_cursor_policy")
++        return ({}, "synthetic-policy-sha")
++    def evidence_loader(*a, **kw):
++        calls.append("load_evidence_bundle")
++        return alias.read_bytes()
++    monkeypatch.setattr(batch, "load_cursor_policy", cursor_loader)
++    monkeypatch.setattr(rt, "load_evidence_bundle", evidence_loader)
++    monkeypatch.setattr(batch.record_inputs, "load_inputs", lambda *a, **kw: calls.append("record_inputs.load_inputs"))
++    rc=batch.main(); out=json.loads(capsys.readouterr().out)
++    assert rc==2 and out["status"]=="BLOCKED"
++    assert out["code"]=="C4_KEY_CONTENT_OPEN_FORBIDDEN"
++    assert out["key_read"] is True and calls==["full_config", "load_cursor_policy", "load_evidence_bundle"]
++    assert key.read_bytes()==b"SYNTHETIC-NONSECRET-METADATA-ONLY"
++    assert sys.getprofile() is None and batch._C4_ACTIVE is None
++
++
++def test_t672_main_invalid_key_metadata_stops_before_external_loaders(tmp_path, monkeypatch, capsys):
++    valid=tmp_path/"synthetic-valid-key"; valid.write_bytes(b"SYNTHETIC-NONSECRET"); valid.chmod(0o600)
++    absent=tmp_path/"MISSING-SYNTHETIC-KEY"
++    symlink=tmp_path/"synthetic-key-link"; symlink.symlink_to(valid)
++    directory=tmp_path/"synthetic-key-directory"; directory.mkdir(); directory.chmod(0o600)
++    wrong_mode=tmp_path/"synthetic-key-wrong-mode"; wrong_mode.write_bytes(b"x"); wrong_mode.chmod(0o640)
++    oversized=tmp_path/"synthetic-key-oversized"; oversized.write_bytes(b"x"*257); oversized.chmod(0o600)
++    cases=[absent,symlink,directory,wrong_mode,oversized]
++    for index,key in enumerate(cases):
++        config=_t672_config(tmp_path,key); args=_early_readonly_args(config,tmp_path)
++        monkeypatch.setattr(batch.argparse.ArgumentParser, "parse_args", lambda self, args=args: args)
++        monkeypatch.setattr(rt, "load_config", lambda _path, config=config: config)
++        calls=[]
++        monkeypatch.setattr(batch, "load_cursor_policy", lambda *a, **kw: calls.append("cursor"))
++        monkeypatch.setattr(rt, "load_evidence_bundle", lambda *a, **kw: calls.append("evidence"))
++        monkeypatch.setattr(batch.record_inputs, "load_inputs", lambda *a, **kw: calls.append("inputs"))
++        rc=batch.main(); out=json.loads(capsys.readouterr().out)
++        assert rc==2 and out["readonly_readiness"]=="NOT_READY", (index,out)
++        assert out["key_metadata"]["content_read"] is False
++        assert calls==[] and sys.getprofile() is None and batch._C4_ACTIVE is None
++    real_uid=os.geteuid()
++    with monkeypatch.context() as m:
++        m.setattr(os, "geteuid", lambda: real_uid+1)
++        config=_t672_config(tmp_path,valid); args=_early_readonly_args(config,tmp_path)
++        monkeypatch.setattr(batch.argparse.ArgumentParser, "parse_args", lambda self: args)
++        monkeypatch.setattr(rt, "load_config", lambda _path: config)
++        calls=[]
++        monkeypatch.setattr(batch, "load_cursor_policy", lambda *a, **kw: calls.append("cursor"))
++        monkeypatch.setattr(rt, "load_evidence_bundle", lambda *a, **kw: calls.append("evidence"))
++        monkeypatch.setattr(batch.record_inputs, "load_inputs", lambda *a, **kw: calls.append("inputs"))
++        rc=batch.main(); out=json.loads(capsys.readouterr().out)
++        assert rc==2 and out["readonly_readiness"]=="NOT_READY"
++        assert out["key_metadata"]["content_read"] is False and calls==[]
++        assert sys.getprofile() is None and batch._C4_ACTIVE is None
+ 
++
++def test_t672_alias_audit_controls_and_metadata_rejections(tmp_path, monkeypatch):
++    key=tmp_path/"synthetic-key"; key.write_bytes(b"SYNTHETIC-NONSECRET-METADATA-ONLY"); key.chmod(0o600)
++    hard=tmp_path/"synthetic-hardlink"; sym=tmp_path/"synthetic-symlink"; other=tmp_path/"synthetic-distinct-file"
++    replacement=tmp_path/"synthetic-replacement-key-inode"
++    os.link(key,hard); sym.symlink_to(key); other.write_bytes(b"ordinary")
++    replacement.write_bytes(b"SYNTHETIC-REPLACEMENT"); replacement.chmod(0o600)
++    observer=batch.ReadonlyObservation(_t672_config(tmp_path,key)); observer.start()
++    try:
++        assert observer.key_identity is not None
++        assert other.read_bytes()==b"ordinary"
++        original_identity=observer.key_identity
++        for alias in (key,hard,sym):
++            with pytest.raises(batch.BatchFailure, match="C4_KEY_CONTENT_OPEN_FORBIDDEN"):
++                alias.read_bytes()
++        assert observer.counts["key_read"]==3
++        moved=tmp_path/"retained-synthetic-original-key-inode"; os.rename(key,moved); os.rename(replacement,key)
++        with pytest.raises(batch.BatchFailure, match="C4_KEY_METADATA_CHANGED"):
++            observer.prepare({})
++        assert observer.key_identity==original_identity and observer.metadata["valid"] is False
++        with pytest.raises(batch.BatchFailure, match="C4_KEY_CONTENT_OPEN_FORBIDDEN"):
++            hard.read_bytes()
++        assert observer.counts["key_read"]==4
++    finally: observer.close()
++    assert sys.getprofile() is None and batch._C4_ACTIVE is None
++
++    absent=tmp_path/"missing-key"
++    symlink=tmp_path/"key-link"; symlink.symlink_to(key)
++    directory=tmp_path/"key-directory"; directory.mkdir(); directory.chmod(0o600)
++    wrong_mode=tmp_path/"wrong-mode"; wrong_mode.write_bytes(b"x"); wrong_mode.chmod(0o640)
++    oversized=tmp_path/"oversized"; oversized.write_bytes(b"x"*257); oversized.chmod(0o600)
++    for path in (absent,symlink,directory,wrong_mode,oversized):
++        observer=batch.ReadonlyObservation(_t672_config(tmp_path,path))
++        with pytest.raises(batch.BatchFailure, match="C4_KEY_METADATA_NOT_READY"):
++            observer.start()
++        assert observer.key_identity is None and observer.metadata["valid"] is False
++        observer.close()
++    real_uid=os.geteuid()
++    with monkeypatch.context() as m:
++        m.setattr(os, "geteuid", lambda: real_uid+1)
++        observer=batch.ReadonlyObservation(_t672_config(tmp_path,key))
++        with pytest.raises(batch.BatchFailure, match="C4_KEY_METADATA_NOT_READY"):
++            observer.start()
++        assert observer.metadata["valid"] is False and observer.key_identity is None

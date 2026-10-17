@@ -3052,3 +3052,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T673 | T670数据组件ACCEPT原件收：113SHA0差/50checks/2独立复跑rc0 | 根收档/范围限定 | 20261017T002322Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t673-t670-re2-component-nonauthor-review-intake-20261017T002322Z；旧package排除/0RPC |
 
 | T674 | 已批唯一AMD HTTPS GET结束：TLS EOF/status null/0B，不再补查 | 直接精确执行，无新模型 | 20261017T002606Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t674-approved-amd-single-https-source-api-20261017T002544Z；0RPC/carry未访问 |
+
+| T675 | T67237源+22fixture SHA0差/3tests原rc0，待T1根级sol复审 | 请求完整源/原件已齐 | 20261017T002742Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t675-t672-early-key-stat-t1-review-request-20261017T002742Z；不初始化/0RPC |
