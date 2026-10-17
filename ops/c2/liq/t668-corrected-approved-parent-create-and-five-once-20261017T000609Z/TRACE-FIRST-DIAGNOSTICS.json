@@ -1,0 +1,32 @@
+[
+  {
+    "kind": "diagnostic",
+    "context": "UNKNOWN",
+    "reason": "SyntaxError: Invalid regular expression (re2): ^0x[0-9a-f]{2440}$ (error parsing regexp: invalid",
+    "id": 0
+  },
+  {
+    "kind": "diagnostic",
+    "context": "UNKNOWN",
+    "reason": "SyntaxError: Invalid regular expression (re2): ^0x[0-9a-f]{2440}$ (error parsing regexp: invalid",
+    "id": 1
+  },
+  {
+    "kind": "diagnostic",
+    "context": "UNKNOWN",
+    "reason": "SyntaxError: Invalid regular expression (re2): ^0x[0-9a-f]{2440}$ (error parsing regexp: invalid",
+    "id": 2
+  },
+  {
+    "kind": "diagnostic",
+    "context": "UNKNOWN",
+    "reason": "SyntaxError: Invalid regular expression (re2): ^0x[0-9a-f]{2440}$ (error parsing regexp: invalid",
+    "id": 3
+  },
+  {
+    "kind": "diagnostic",
+    "context": "UNKNOWN",
+    "reason": "SyntaxError: Invalid regular expression (re2): ^0x[0-9a-f]{2440}$ (error parsing regexp: invalid",
+    "id": 4
+  }
+]

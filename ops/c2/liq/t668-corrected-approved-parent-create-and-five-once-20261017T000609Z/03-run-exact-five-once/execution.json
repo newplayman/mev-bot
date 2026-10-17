@@ -1,0 +1,27 @@
+{
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/env",
+    "-u",
+    "T653_FIXTURE_ROOT",
+    "/usr/bin/python3",
+    "-B",
+    "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+    "--run",
+    "--approval-sha256",
+    "3dd766534a0882438ca9aa0c4da626f41d7651cc0b08e8065ad9897a048806fe"
+  ],
+  "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdin_bytes": 0,
+  "start_utc": "2026-10-17T00:06:16.709005+00:00",
+  "rc": 2,
+  "end_utc": "2026-10-17T00:06:18.033681+00:00"
+}

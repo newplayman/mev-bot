@@ -1,0 +1,149 @@
+{
+  "actual_6313_sha256": "fedb1292128e5ca49962975d17b4ccf9998fbedbd9ed3da8ccdae607c5836a10",
+  "actual_contract_sha256": "a2c4d29631a8ea9236ecd854247e8924f15e53006efd75bc9d655e789989ee13",
+  "approval": {
+    "approved": false,
+    "approved_true_created": false,
+    "sha_placeholder": "T1_APPROVAL_SHA256_PENDING_NOT_A_SHA"
+  },
+  "execution_performed": false,
+  "fixed_paths": {
+    "approval_path": "/data2/liq-research-scope/approvals/T640-execution-approval.json",
+    "inactive_proof": "/data2/liq-research-scope/proofs/t578-scope-inactive.json",
+    "new_output": "/data2/liq-t640-source143-custom-trace-20261016T225217Z",
+    "shared_carry": "/data2/liq-research-scope/carry.jsonl",
+    "shared_lock": "/data2/liq-research-scope/carry.lock",
+    "staging_root": "/data2/liq-t640-prepared-20261016T225217Z"
+  },
+  "future_order": [
+    "root reviews source/package/contract/receiver/argv",
+    "separate future authorization and review for transport+stage",
+    "future default preflight",
+    "future T1 issues approval out of band",
+    "later root binds actual contract and complete approval-file SHA and reviews remaining-five run"
+  ],
+  "remote_state": "STAGING_ROOT, NEW_OUTPUT and approval path existence UNKNOWN; existing STAGING_ROOT is a hard stop",
+  "schema": "T657_EXACT_COMMANDS_DRAFT/v1",
+  "sequence": [
+    {
+      "collision": "existing stage path or symlink => stop; never remove, overwrite, resume, or reuse",
+      "environment": [
+        "T653_FIXTURE_ROOT unset",
+        "destination env is not read"
+      ],
+      "local_cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z/evidence",
+      "local_shell_command": "/usr/bin/ssh -T -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 d3-111-claude /usr/bin/env -u T653_FIXTURE_ROOT /usr/bin/python3 -B - < receive_stdin.py",
+      "name": "transport_plus_stage",
+      "note": "future one-shot transport+stage proposal; no SSH permission implied",
+      "remote_cwd": "unused; fixed absolute /data2 parent; no relative input",
+      "remote_effect": "only create fixed STAGING_ROOT and write the staged package members at its root",
+      "ssh_argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "-"
+      ],
+      "state": "DRAFT_NOT_APPROVED",
+      "stdin": {
+        "bytes": 97166,
+        "embedded_archive": {
+          "bytes": 62310,
+          "expanded_bytes": 244389,
+          "members": 29,
+          "sha256": "225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6"
+        },
+        "file": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z/evidence/receive_stdin.py",
+        "format": "exact Python receiver script bytes; exact package tar is embedded as base64",
+        "sha256": "eb29bcc1214832e5f48a5532f233d1e9ce94460754f6a12050a2ab04693f0760"
+      },
+      "step": 1
+    },
+    {
+      "environment": [
+        "T653_FIXTURE_ROOT unset",
+        "no Mac fixture path"
+      ],
+      "local_shell_command": "/usr/bin/ssh -T -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 d3-111-claude /usr/bin/env -u T653_FIXTURE_ROOT /usr/bin/python3 -B /data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py --preflight < /dev/null",
+      "name": "default_preflight",
+      "note": "future AMD software preflight only; none performed",
+      "remote_cwd": "SSH default cwd; reader ROOT is derived from __file__",
+      "ssh_argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+        "--preflight"
+      ],
+      "state": "DRAFT_NOT_APPROVED",
+      "stdin": "/dev/null",
+      "step": 2
+    },
+    {
+      "command": null,
+      "name": "approval_issue_place",
+      "note": "no approval file or approved=true created",
+      "path": "/data2/liq-research-scope/approvals/T640-execution-approval.json",
+      "sha256": "T1_APPROVAL_SHA256_PENDING_NOT_A_SHA",
+      "state": "FUTURE_T1_ONLY_NOT_THIS_TASK",
+      "step": 3
+    },
+    {
+      "environment": [
+        "T653_FIXTURE_ROOT unset",
+        "no Mac fixture path"
+      ],
+      "local_shell_command": "/usr/bin/ssh -T -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 d3-111-claude /usr/bin/env -u T653_FIXTURE_ROOT /usr/bin/python3 -B /data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py --run --approval-sha256 T1_APPROVAL_SHA256_PENDING_NOT_A_SHA < /dev/null",
+      "name": "run",
+      "note": "intentionally invalid SHA token; do not run",
+      "remote_cwd": "SSH default cwd; reader ROOT is derived from __file__",
+      "sha_placeholder": "T1_APPROVAL_SHA256_PENDING_NOT_A_SHA",
+      "ssh_argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+        "--run",
+        "--approval-sha256",
+        "T1_APPROVAL_SHA256_PENDING_NOT_A_SHA"
+      ],
+      "state": "DRAFT_NOT_APPROVED_NOT_EXECUTED",
+      "stdin": "/dev/null",
+      "step": 4
+    }
+  ],
+  "source_package_sha256": "225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6",
+  "state": "DRAFT_NOT_APPROVED"
+}

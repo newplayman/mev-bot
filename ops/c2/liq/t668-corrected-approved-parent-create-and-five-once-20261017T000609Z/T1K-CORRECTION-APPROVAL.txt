@@ -1,0 +1,1 @@
+T1K本轮亲批：data2 dev66304 ino2 uid1000、scope dev66304 ino58458113 uid1000 0700；仅dir_fd mkdir approvals0700/fsync，成功落原3359B/3dd76653许可，再按c009981a step4仅替完整SHA一次。任一步错即停，旧失败保留、不重试、不增请求配额27→32；研究非资金。

@@ -1,0 +1,20 @@
+{
+  "flags": {
+    "version": "T640_RAW_STORAGE_V2",
+    "scope": "SOURCE143_EXACT_HISTORICAL_POINT_ONLY",
+    "qualification": "UNKNOWN",
+    "retainedBudgetCharged": 26011,
+    "truncated": true,
+    "errorSeen": true,
+    "unknownObserved": false,
+    "rootError": "",
+    "rootErrorCapture": "OBSERVED",
+    "finalStateCoverage": "UNKNOWN",
+    "codeResolution": "UNKNOWN",
+    "coverage": "UNKNOWN"
+  },
+  "frame_count": 0,
+  "event_count": 160,
+  "rpc_error": null,
+  "response_sha256": "ffb631773a9a98165f8520f321e947c56bb7a990cebcf212082478a1be47e2db"
+}

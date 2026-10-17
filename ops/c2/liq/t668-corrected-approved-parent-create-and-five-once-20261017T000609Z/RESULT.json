@@ -1,0 +1,74 @@
+{
+  "status": "STOP_NO_RETRY",
+  "records": [
+    {
+      "argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/python3",
+        "-B",
+        "-"
+      ],
+      "stdin_sha256": "2fd0d49ff6079da7639ee219451994e6b89eca1b8d7dc47c648c71fe2527c0c5",
+      "stdin_bytes": 1123,
+      "start_utc": "2026-10-17T00:06:16.277512+00:00",
+      "rc": 0,
+      "end_utc": "2026-10-17T00:06:16.485389+00:00"
+    },
+    {
+      "argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/python3",
+        "-B",
+        "-"
+      ],
+      "stdin_sha256": "9e6472541ccfe85f492a5b78d9ae817237922cf523655a0c816a496053e1c364",
+      "stdin_bytes": 6540,
+      "start_utc": "2026-10-17T00:06:16.486265+00:00",
+      "rc": 0,
+      "end_utc": "2026-10-17T00:06:16.706460+00:00"
+    },
+    {
+      "argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+        "--run",
+        "--approval-sha256",
+        "3dd766534a0882438ca9aa0c4da626f41d7651cc0b08e8065ad9897a048806fe"
+      ],
+      "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdin_bytes": 0,
+      "start_utc": "2026-10-17T00:06:16.709005+00:00",
+      "rc": 2,
+      "end_utc": "2026-10-17T00:06:18.033681+00:00"
+    }
+  ]
+}
