@@ -1,0 +1,18 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-i",
+    "/Users/bendu/.ssh/aws-rh.pem",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "ubuntu@18.188.1.151",
+    "/home/ubuntu/probe_venv/bin/python3 -B -c 'exec(__import__(\"base64\").b64decode(\"aW1wb3J0IG9zLHN0YXQsanNvbixzeXMscGxhdGZvcm0sZ3JwLHB3ZCxpbXBvcnRsaWIubWV0YWRhdGEgYXMgbWQKcGF0aHM9WyIvIiwiL2hvbWUiLCIvaG9tZS91YnVudHUiLCIvaG9tZS91YnVudHUvb2hpb19yZXNlYXJjaCJdCmNoYWluPVtdCmZvciBwIGluIHBhdGhzOgogcz1vcy5sc3RhdChwKTtjaGFpbi5hcHBlbmQoeyJwYXRoIjpwLCJkZXYiOnMuc3RfZGV2LCJpbm8iOnMuc3RfaW5vLCJ1aWQiOnMuc3RfdWlkLCJnaWQiOnMuc3RfZ2lkLCJtb2RlIjpvY3Qoc3RhdC5TX0lNT0RFKHMuc3RfbW9kZSkpLCJpc19kaXIiOnN0YXQuU19JU0RJUihzLnN0X21vZGUpLCJpc19zeW1saW5rIjpzdGF0LlNfSVNMTksocy5zdF9tb2RlKX0pCmV1aWQ9b3MuZ2V0ZXVpZCgpO2c9Z3JwLmdldGdybmFtKCJ1YnVudHUiKTtwcmltYXJ5PXNvcnRlZChwdy5wd191aWQgZm9yIHB3IGluIHB3ZC5nZXRwd2FsbCgpIGlmIHB3LnB3X2dpZD09Zy5ncl9naWQpCmJhc2U9Ii9ob21lL3VidW50dS9vaGlvX3Jlc2VhcmNoL3Q2NzctY3Vyc29yLXBlcmYtMjAyNjEwMTdUMDAzNDM4WiIKcHJpbnQoanNvbi5kdW1wcyh7ImV1aWQiOmV1aWQsInVidW50dV9naWQiOmcuZ3JfZ2lkLCJ1YnVudHVfZXhwbGljaXRfbWVtYmVycyI6Zy5ncl9tZW0sInVidW50dV9wcmltYXJ5X3VpZHMiOnByaW1hcnksImNoYWluIjpjaGFpbiwiYmFzZV9leGlzdHMiOm9zLnBhdGgubGV4aXN0cyhiYXNlKSwic3RhZ2VfZXhpc3RzIjpvcy5wYXRoLmxleGlzdHMoYmFzZSsiL3N0YWdlIiksInJ1bl9vdXRfZXhpc3RzIjpvcy5wYXRoLmxleGlzdHMoYmFzZSsiL3J1bi1vdXQiKSwicHl0aG9uIjpzeXMuZXhlY3V0YWJsZSwicHl0aG9uX3ZlcnNpb24iOnBsYXRmb3JtLnB5dGhvbl92ZXJzaW9uKCksIm1hY2hpbmUiOnBsYXRmb3JtLm1hY2hpbmUoKSwiZGVwcyI6eyJldGgtdXRpbHMiOm1kLnZlcnNpb24oImV0aC11dGlscyIpLCJweWNyeXB0b2RvbWUiOm1kLnZlcnNpb24oInB5Y3J5cHRvZG9tZSIpfX0sc29ydF9rZXlzPVRydWUsc2VwYXJhdG9ycz0oIiwiLCI6IikpKQ==\"))'"
+  ],
+  "utc_start": "2026-10-17T01:16:15.540317+00:00"
+}

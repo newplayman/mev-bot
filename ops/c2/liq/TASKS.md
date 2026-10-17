@@ -3076,3 +3076,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T686 | 本地0339完整runtime/代理与两池资格有界原件定位 | 新gpt-6-luna high；守护82591非模型 | 20261017T011150Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t686-local0339-runtime-pool-provenance-luna-high-20261017T011150Z spec1566beee95b7d57107fd3bb2def643a41faac1340d80bff6d56609f8e5457229；64MiB元数据/16MiB原件/0RPC |
 
 | T687 | T2原0775停点/补充条件完整归档，原件不改 | Root通知T2继续未执行各一次，C2不执行 | 20261017T011528Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t687-t685-parent-stop-and-t1k-supplement-20261017T011528Z；NOT_FUNDS_ACCEPT/PERF未批 |
+
+| T688 | T685 R2真实stage/46SHA/Linux import各rc0，原件已收 | 根完整性核同/不重复执行 | 20261017T011835Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t688-t685-r2-stage-linux-import-originals-20261017T011835Z；PERF另由Root通知T2 |

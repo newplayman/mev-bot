@@ -1,0 +1,1 @@
+T1K已单独通知T2按冻结bindings f3c7…的perf_only_future_argv做一次有界PERF_ONLY扫描，10s/2GiB/profile开/零RPC资金；失败停，不重跑调帽。C2仅收原件，不重复执行。

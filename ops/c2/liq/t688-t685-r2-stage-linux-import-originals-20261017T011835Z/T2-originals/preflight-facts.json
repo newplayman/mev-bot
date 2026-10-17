@@ -1,0 +1,79 @@
+{
+  "facts": {
+    "base_exists": false,
+    "chain": [
+      {
+        "dev": 66305,
+        "gid": 0,
+        "ino": 2,
+        "is_dir": true,
+        "is_symlink": false,
+        "mode": "0o755",
+        "path": "/",
+        "uid": 0
+      },
+      {
+        "dev": 66305,
+        "gid": 0,
+        "ino": 1710,
+        "is_dir": true,
+        "is_symlink": false,
+        "mode": "0o755",
+        "path": "/home",
+        "uid": 0
+      },
+      {
+        "dev": 66305,
+        "gid": 1000,
+        "ino": 305683,
+        "is_dir": true,
+        "is_symlink": false,
+        "mode": "0o750",
+        "path": "/home/ubuntu",
+        "uid": 1000
+      },
+      {
+        "dev": 66305,
+        "gid": 1000,
+        "ino": 305778,
+        "is_dir": true,
+        "is_symlink": false,
+        "mode": "0o775",
+        "path": "/home/ubuntu/ohio_research",
+        "uid": 1000
+      }
+    ],
+    "deps": {
+      "eth-utils": "6.0.0",
+      "pycryptodome": "3.23.0"
+    },
+    "euid": 1000,
+    "machine": "aarch64",
+    "python": "/home/ubuntu/probe_venv/bin/python3",
+    "python_version": "3.14.4",
+    "run_out_exists": false,
+    "stage_exists": false,
+    "ubuntu_explicit_members": [],
+    "ubuntu_gid": 1000,
+    "ubuntu_primary_uids": [
+      1000
+    ]
+  },
+  "conditions": {
+    "remote_user_uid_1000": true,
+    "ubuntu_gid_1000": true,
+    "ubuntu_group_explicit_members_empty": true,
+    "ubuntu_primary_group_uids_only_1000": true,
+    "path_chain_real_no_symlinks": true,
+    "parent_owned_by_remote_uid": true,
+    "parent_group_matches_ubuntu": true,
+    "parent_no_other_write": true,
+    "base_absent": true,
+    "stage_absent": true,
+    "run_out_absent": true,
+    "fixed_python_path": true,
+    "fixed_python_version": true,
+    "fixed_arch": true
+  },
+  "all_pass": true
+}

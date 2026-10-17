@@ -1,0 +1,21 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-i",
+    "/Users/bendu/.ssh/aws-rh.pem",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "ubuntu@18.188.1.151",
+    "/home/ubuntu/probe_venv/bin/python3 -B -c 'import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<import-only>\",\"exec\"))'"
+  ],
+  "stdin_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t685-t1-stage-import-technical-record-20261017T010857Z/import.stdin.bin",
+  "stdin_bytes": 5528,
+  "stdin_sha256": "c21c8a3e1bff220bd10dba9b9c904e3343d9d741b37fc32abf706d7171cd7d4a",
+  "utc_start": "2026-10-17T01:16:18.349817+00:00"
+}

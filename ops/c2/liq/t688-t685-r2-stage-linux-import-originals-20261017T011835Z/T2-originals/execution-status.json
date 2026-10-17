@@ -1,0 +1,14 @@
+{
+  "result": "PASS_STAGE_46_IMPORT_ONLY_NOT_PERF_NOT_C4",
+  "stage_rc": 0,
+  "member_check_rc": 0,
+  "import_rc": 0,
+  "stage_attempted": true,
+  "member_check_pass": true,
+  "import_attempted": true,
+  "harness_entrypoint_called": false,
+  "network_attempts": 0,
+  "lazy_signer_modules_observed": {
+    "eth_account": false
+  }
+}

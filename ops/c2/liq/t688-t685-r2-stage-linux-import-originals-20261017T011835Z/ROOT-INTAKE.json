@@ -1,0 +1,115 @@
+{
+  "result": "PASS_STAGE_46_IMPORT_ONLY_NOT_PERF_NOT_C4",
+  "T2_raw_files": [
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/import.argv.json",
+      "bytes": 917,
+      "sha256": "f5a6128575624fb26d9f45be56b535c40db5cb94339b69ed2c1408fb7ee8175c"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/execution-status.json",
+      "bytes": 332,
+      "sha256": "e7e4f0118a3d883eecf1b4d3004219360eca93544c455e6d1e52b50431188f77"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/member-check.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/stage.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/import.stdout",
+      "bytes": 5334,
+      "sha256": "3131325699a5866ce2bf32d41f8c7224c2bc8bbf35c59cc529eec7eed35d1a57"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/preflight.argv.json",
+      "bytes": 1881,
+      "sha256": "9b85981236ec0b910d8d17237284d6a8c507283f9e0b829fce1aebea64897cdf"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/stage.stdout",
+      "bytes": 154,
+      "sha256": "3d99d4d2cda5bfcb857f75a7daade487b9bb9f67bf512776a5015f6650a4f40c"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/import.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/member-check.stdout",
+      "bytes": 7178,
+      "sha256": "03118ef28cb27dc0ecaa0c9362f088d6ad30cddff1637c3dc6de5e1c9e4952bd"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/import.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/member-check.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/preflight.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/preflight-facts.json",
+      "bytes": 1795,
+      "sha256": "2bd7f43c6bd521dad29182619041c7401770ba74e78b4cd4ab1990c922d66f7f"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/stage.argv.json",
+      "bytes": 915,
+      "sha256": "74f3ea5c0ba2579e57e1394989cbd9d5122fcca26131ebe38e8606ce84dc1175"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/member-check.argv.json",
+      "bytes": 12545,
+      "sha256": "0662593b2d24c80bc1e5e7234fbb441dc778db591a481121f4166ef441dc3e00"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/stage.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/preflight.stdout",
+      "bytes": 763,
+      "sha256": "043ea5d2240674bd759a8bc0c907f8bf972391416b4e1fa4728ebd60c8b5c4fc"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t685-stage-import-execution-r2-20261017T011549Z/preflight.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/REPORT-T685-STAGE-IMPORT-R2.md",
+      "bytes": 3333,
+      "sha256": "9c4989dfbc5bc43ac19baecc1562919753d8c298c0ce2b3920e309d2141511aa"
+    }
+  ],
+  "stage_member_46_SHA_bytes_uid_mode_vs_original": true,
+  "import_stdout_sha256": "3131325699a5866ce2bf32d41f8c7224c2bc8bbf35c59cc529eec7eed35d1a57",
+  "Linux_actual_import_observed": {
+    "implementation": "CPython",
+    "machine": "aarch64",
+    "platform": "linux",
+    "system": "Linux",
+    "version": "3.14.4"
+  },
+  "network_attempts": 0,
+  "harness_entrypoint_called": false,
+  "eth_account_loaded": false,
+  "Root_01_17_09_independent_remote_check": "T1K current message; base/stage0700 and run-out absent; not re-probed by C2",
+  "separate_PERF_authorization": "T1K says Root separately notified T2 once f3c perf_only_future_argv; C2 no duplicate execution",
+  "no_funds_C4_acceptance": true
+}
