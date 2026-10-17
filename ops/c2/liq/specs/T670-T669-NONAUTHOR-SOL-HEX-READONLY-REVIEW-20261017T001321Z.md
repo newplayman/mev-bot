@@ -1,0 +1,10 @@
+# T670 非作者gpt-6.1-sol/high，只读核T669最小hex补丁
+新会话独审，与T669新luna作者不同。控制器仅在作者自然退出后启动。作者ROOT=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence；你的OUT=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence，TMPDIR=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp。只写审查原件到本OUT，作者源/旧失败/工作树全只读。0SSH/RPC/远程/资金/key，不安装依赖、不生成true许可、不运行collector --run，不修改代码替作者修。
+
+T1K要最小RE2兼容修复，非新诊断运行许可。真实历史trace：ops/c2/liq/t668-corrected-approved-parent-create-and-five-once-20261017T000609Z/originals/raw/responses/5690-6313-debug_traceCall.json；frames0/events160全RE2拒^0x[0-9a-f]{2440}$。这不是已证storage容量不足。实际carry63行31attempt/logical6313/raw5690/payload3903488，余1未分配，旧许可3dd76653不可复用。
+审限定：
+1. 核作者最终源/最小diff，只hex显式长度+固定字符正则，避随长度构造大重复；短长/非法/前缀/lowercase/偶长度及0/20/32/64/1220/1348/1536B等语义不放宽。reader应仍1d8b05be4fb1f71f637808c062b8d49ab30d3354d7e48b8346796643513809ee原字节，不改carry_start/caps/方法/ID/5s/128KiB/事件160/retained88000/实际slot/DELEGATE/rollback/getOutput逻辑。
+2. 核Go regexp/RE2可用实现实测，或T1准用真实错误fixture替代但边界明确；若只是V8能够编译旧2440pattern不能当RE2证据。原失败响应原SHA与源fixture同；核1220/1348/1536与短长非法hex原始测试文件/命令/stdout/stderr/rc，必要抽复跑1–2项，不修改作者材料。若Go可用须GOTOOLCHAIN=local/GOPROXY=off/GOSUMDB=off且缓存外置，不下载。测试fixture/生成helper须真实列清，不藏额外实现。
+3. 独立核新5请求逐原件，6313除了tracer其余完整原tx字节2569B/calldata670c96f4…/N90211074/hash1e72fa…/minProfit36598387595494/from-owner/to-EXEC/value0/timeout5s无override都不变；其余4body同；新6313bytes/SHA/contract canonicalSHA正确，approved=false。旧INDEX0aea保留不能冒为实际新body清单；新APPROVAL-CONTRACT仅UNAPPROVED，不把原reader未来27起点与实际31不匹配冒运行可达。本审不要求修改实际carry/重试路径。
+4. 作者退出与source freeze核（controller old-execution、源SHA），报告所有实际文件路径/SHA；ACCEPT仅最小数据诊断组件，非完整VM覆盖/生产税资格/资金/新RPC许可。若其余实际VM事件容量/接口仍未知如实标条件，不用虚构extra gate将补丁无限扩围。确定代码不符给REJECT/具体行；不得替作者改。
+交review.json与review.md，身份真实：model与实际PID来自本任务controller dispatch.json，不借测试PID；raw测试/原件索引/完整SHA列表。结论ACCEPT_DATA_COMPONENT或REJECT（材料缺失可PARTIAL需列清）。不自出一级资金终审。每工具<=200行/12KB。

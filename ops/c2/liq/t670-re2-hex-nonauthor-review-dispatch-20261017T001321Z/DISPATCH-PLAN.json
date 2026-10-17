@@ -1,0 +1,14 @@
+{
+  "task": "T670",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "fresh_session": true,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T670-T669-NONAUTHOR-SOL-HEX-READONLY-REVIEW-20261017T001321Z.md",
+  "spec_sha256": "a75df16134a16310d9d913252774887838c5695a1c8880726da1dc22c74d96c0",
+  "stage": "WAIT_AUTHOR_EXIT_THEN_NONAUTHOR_REVIEW",
+  "zero_rpc_ssh_production": true,
+  "guard_pid_nonmodel": 44746
+}

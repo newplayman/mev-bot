@@ -3042,3 +3042,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T667 | T665资源实物收：37源SHA0差/仅资源常量；147639088B合成SHA同 | 根diff/SHA核，待T1审 | 20261017T000812Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t667-t665-resource-policy-root-intake-20261017T000812Z；非Ohio性能/非生产 |
 
 | T669 | 最小RE2 hex离线补丁新ROOT | 新gpt-6-luna high；非模型守护44171 | 20261017T001243Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z speca8026a0be8fffa7aec7372b82c8b51f6906954dbcde00515f4ba66ec7de29dbf；后接sol独审/0RPC |
+
+| T670 | 排队：T669退出后非作者sol/high定向独审 | 非模型守护44746，新gpt-6.1-sol high | 20261017T001321Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z speca75df16134a16310d9d913252774887838c5695a1c8880726da1dc22c74d96c0；0RPC |
