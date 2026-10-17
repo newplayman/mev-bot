@@ -3072,3 +3072,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T684 | T682总清单SHA0差/receiver0f5未改/真T677仅import回归齐，待根审 | 原件请求交齐 | 20261017T010732Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t684-t682-import-closure-root-review-request-20261017T010732Z；无Ohio执行 |
 
 | T685 | T1非资金stage/import技术记录+stdin冻结，待Root通知T2 | 本轮明确裁定；C2仅准备 | 20261017T010857Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t685-t1-stage-import-technical-record-20261017T010857Z；NOT_FUNDS_ACCEPT/无执行 |
+
+| T686 | 本地0339完整runtime/代理与两池资格有界原件定位 | 新gpt-6-luna high；守护82591非模型 | 20261017T011150Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t686-local0339-runtime-pool-provenance-luna-high-20261017T011150Z spec1566beee95b7d57107fd3bb2def643a41faac1340d80bff6d56609f8e5457229；64MiB元数据/16MiB原件/0RPC |

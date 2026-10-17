@@ -1,0 +1,1 @@
+T1K已核T685原字节/两stdin framing/hash/compile，并由Root t2-send --tmux通知T2仅自核一次stage/import。C2不重复通知/执行，PERF未批、非资金终审；待T2原件后核收。
