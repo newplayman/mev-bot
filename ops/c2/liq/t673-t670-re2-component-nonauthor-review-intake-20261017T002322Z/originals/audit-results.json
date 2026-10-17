@@ -1,0 +1,137 @@
+{
+  "checks": {
+    "controller_author_exited_before_review": true,
+    "distinct_author_reviewer_identity": true,
+    "exact_one_line_minimal_tracer_patch": true,
+    "reader_exact_required_sha": true,
+    "failure_fixture_exact_historical_bytes": true,
+    "failure_160_re2_diagnostics_zero_frames": true,
+    "derived_body_matches_load_plan_6310": true,
+    "other_body_byte_equal_6310": true,
+    "derived_body_matches_load_plan_6311": true,
+    "other_body_byte_equal_6311": true,
+    "derived_body_matches_load_plan_6312": true,
+    "other_body_byte_equal_6312": true,
+    "derived_body_matches_load_plan_6313": true,
+    "derived_body_matches_load_plan_6314": true,
+    "other_body_byte_equal_6314": true,
+    "old_actual_request_exact_historical_bytes": true,
+    "historical_trace_only_embedded_tracer_bytes_change": true,
+    "historical_old_tracer_equals_baseline": true,
+    "exact_2569B_tx_original_and_historical": true,
+    "calldata_hash_and_minprofit": true,
+    "owner_EXEC_value_timeout_no_overrides": true,
+    "N_hash_anchor_unchanged": true,
+    "UNAPPROVED_contract_exact_reader_and_canonical_sha": true,
+    "old_INDEX_preserved_separate_new_contract_requests": true,
+    "actual_carry_63_rows_31_attempts": true,
+    "actual31_carry_fails_original27_start": true,
+    "manifest_source_hashes_match": true,
+    "manifest_derived_request_hashes_match": true,
+    "manifest_contract_file_and_canonical_hash_match": true,
+    "author_raw_hash_t669-api-shim_stdout": true,
+    "author_raw_hash_t669-api-shim_stderr": true,
+    "author_raw_rc_t669-api-shim": true,
+    "author_raw_hash_t669-final-audit_stdout": true,
+    "author_raw_hash_t669-final-audit_stderr": true,
+    "author_raw_rc_t669-final-audit": true,
+    "author_raw_hash_t669-go-re2_stdout": true,
+    "author_raw_hash_t669-go-re2_stderr": true,
+    "author_raw_rc_t669-go-re2": true,
+    "author_raw_hash_t669-load-plan_stdout": true,
+    "author_raw_hash_t669-load-plan_stderr": true,
+    "author_raw_rc_t669-load-plan": true,
+    "author_raw_hash_t669-real61_stdout": true,
+    "author_raw_hash_t669-real61_stderr": true,
+    "author_raw_rc_t669-real61": true,
+    "author_raw_hash_t669-targeted-final2_stdout": true,
+    "author_raw_hash_t669-targeted-final2_stderr": true,
+    "author_raw_rc_t669-targeted-final2": true,
+    "rerun-go-re2_rc_zero": true,
+    "rerun-targeted-hex_rc_zero": true,
+    "author_evidence_frozen_entire_review": true
+  },
+  "all_checks_passed": true,
+  "identity": {
+    "task": "T670",
+    "model": "gpt-6.1-sol",
+    "effort": "high",
+    "fresh_session": true,
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+    "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z",
+    "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T670-T669-NONAUTHOR-SOL-HEX-READONLY-REVIEW-20261017T001321Z.md",
+    "spec_sha256": "a75df16134a16310d9d913252774887838c5695a1c8880726da1dc22c74d96c0",
+    "stage": "PACKAGE_PREPARATION_AFTER_T653_FROZEN",
+    "zero_rpc_ssh_production": true,
+    "actual_pid": 47282,
+    "start_utc": "2026-10-17T00:17:02.227643+00:00"
+  },
+  "author_dispatch": {
+    "task": "T669",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "fresh_session": true,
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+    "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z",
+    "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T669-RE2-HEX-LENGTH-FIXED-CHARACTERS-OFFLINE-20261017T001243Z.md",
+    "spec_sha256": "a8026a0be8fffa7aec7372b82c8b51f6906954dbcde00515f4ba66ec7de29dbf",
+    "stage": "PACKAGE_PREPARATION_AFTER_T653_FROZEN",
+    "zero_rpc_ssh_production": true,
+    "actual_pid": 44173,
+    "start_utc": "2026-10-17T00:12:43.136165+00:00"
+  },
+  "author_exit": {
+    "actual_pid": 44173,
+    "rc": 0,
+    "log_bytes": 434873,
+    "end_utc": "2026-10-17T00:16:59.726726+00:00"
+  },
+  "requests": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6310-eth_chainId.json",
+      "bytes": 62,
+      "sha256": "197334bb730b128b1b049b81da3acb6873c8100117023003db8da7c4ae5e7d2a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6311-eth_getBlockByNumber.json",
+      "bytes": 85,
+      "sha256": "b8f185de1a6454ff004cdaf3a4fb433ec78a461a7c81403a05aaa2dcf122bf6f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6312-eth_syncing.json",
+      "bytes": 62,
+      "sha256": "1fa83c7aa770765d51cf39f2b76737030c5ab4145cda6727e7b3f912db3bf937"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6313-debug_traceCall.json",
+      "bytes": 20699,
+      "sha256": "27a6c252c576875519092334edf926c6480b1e69c9b06866d4ad6a11d8402abb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6314-eth_getBlockByNumber.json",
+      "bytes": 88,
+      "sha256": "c7580e3549f10f654060c20f280853edef1e8ed984a88fccf8911ab08f91ab45"
+    }
+  ],
+  "contract_canonical_sha256": "cf4ec21011833487824b63472e0d3b774535c36aa665d0925e1a1cc8bfce1c08",
+  "contract_canonical_bytes": 2987,
+  "tx_raw_sha256": "b1a4173b44bee979627a3b9913daca0016cda13bec95c35ac9c07ba98258315f",
+  "calldata_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+  "calldata_bytes": 1220,
+  "minProfit": 36598387595494,
+  "carry": {
+    "counters": {
+      "logical": 6313,
+      "raw_seq": 5690,
+      "payload_bytes": 3903488
+    },
+    "last_sha256": "c198bfd09cac488df469fcb4cec8c2ce5a3cadc532e6912bafe12bf2bebb2597",
+    "rows": 63,
+    "diagnostic_attempts": 31
+  },
+  "actual_carry_rejection": "fresh_frozen27_carry_sha_required_no_resume",
+  "package_tracer_sha256": "6334bc5c96203aba93313558c1680b9a3474ed76a7907dada7d39e7a02fa140f",
+  "package_is_stale_and_excluded": true
+}

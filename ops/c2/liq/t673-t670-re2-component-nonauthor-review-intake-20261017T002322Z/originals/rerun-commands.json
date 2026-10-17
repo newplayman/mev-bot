@@ -1,0 +1,49 @@
+{
+  "rerun-go-re2": {
+    "argv": [
+      "/usr/local/go/bin/go",
+      "run",
+      "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/re2_hex_compat_check.go"
+    ],
+    "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence",
+    "environment": {
+      "TMPDIR": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp",
+      "GOTOOLCHAIN": "local",
+      "GOPROXY": "off",
+      "GOSUMDB": "off",
+      "GOCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-cache",
+      "GOMODCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-modcache",
+      "GOPATH": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-path",
+      "GOTELEMETRY": "off",
+      "GOENV": "off",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "T653_FIXTURE_ROOT": "UNSET",
+    "rc": 0
+  },
+  "rerun-targeted-hex": {
+    "argv": [
+      "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "test_remaining5.TestTracer.test_T669_real_re2_failure_fixture_and_hex_boundaries"
+    ],
+    "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence",
+    "environment": {
+      "TMPDIR": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp",
+      "GOTOOLCHAIN": "local",
+      "GOPROXY": "off",
+      "GOSUMDB": "off",
+      "GOCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-cache",
+      "GOMODCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-modcache",
+      "GOPATH": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-path",
+      "GOTELEMETRY": "off",
+      "GOENV": "off",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "T653_FIXTURE_ROOT": "UNSET",
+    "rc": 0
+  }
+}

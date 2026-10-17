@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/audit_t670.py", line 48, in <module>
+    spec.loader.exec_module(reader)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 1026, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/remaining5_reader.py", line 4, in <module>
+    import argparse, datetime, fcntl, hashlib, http.client, json, os, socket, stat, subprocess, sys, time
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/http/client.py", line 1450, in <module>
+    import ssl
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/ssl.py", line 978, in <module>
+    class SSLSocket(socket):
+    ...<461 lines>...
+                return None
+TypeError: function() argument 'code' must be code, not str

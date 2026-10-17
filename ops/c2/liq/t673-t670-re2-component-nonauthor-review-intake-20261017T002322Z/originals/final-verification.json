@@ -1,0 +1,15 @@
+{
+  "checks": {
+    "all_originals_still_match": true,
+    "author_source_final_freeze": true,
+    "author_log_copy_exact": true,
+    "all_author_raw_copies_exact": true,
+    "review_json_parses_and_accepts": true,
+    "two_reruns_zero": true,
+    "audit_50_pass": true
+  },
+  "all_passed": true,
+  "original_count": 113,
+  "frozen_author_files": 64,
+  "complete_author_command_records": 9
+}

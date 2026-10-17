@@ -1,0 +1,53 @@
+[
+  {
+    "name": "go-version",
+    "argv": [
+      "/usr/local/go/bin/go",
+      "version"
+    ],
+    "rc": 0
+  },
+  {
+    "name": "git-head",
+    "argv": [
+      "git",
+      "rev-parse",
+      "HEAD"
+    ],
+    "rc": 0
+  },
+  {
+    "name": "git-status",
+    "argv": [
+      "git",
+      "--no-optional-locks",
+      "status",
+      "--porcelain=v1",
+      "-uno"
+    ],
+    "rc": 0
+  },
+  {
+    "name": "identity-ps",
+    "argv": [
+      "ps",
+      "-p",
+      "44173,47282",
+      "-o",
+      "pid=,ppid=,comm="
+    ],
+    "rc": 0
+  },
+  {
+    "name": "author-spec",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T669-RE2-HEX-LENGTH-FIXED-CHARACTERS-OFFLINE-20261017T001243Z.md",
+    "sha256": "a8026a0be8fffa7aec7372b82c8b51f6906954dbcde00515f4ba66ec7de29dbf",
+    "matches_dispatch": true
+  },
+  {
+    "name": "reviewer-spec",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T670-T669-NONAUTHOR-SOL-HEX-READONLY-REVIEW-20261017T001321Z.md",
+    "sha256": "a75df16134a16310d9d913252774887838c5695a1c8880726da1dc22c74d96c0",
+    "matches_dispatch": true
+  }
+]

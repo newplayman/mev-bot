@@ -1,0 +1,17 @@
+{
+  "verdict": "ACCEPT_DATA_COMPONENT_RECEIVED_SCOPE_LIMITED",
+  "review_sha256": "72e881047ce7cfc4ea1eb8e0a1b0eb472dcb9b00e66222cdbea5d98e108c7bd2",
+  "reviewer_actual_pid": 47282,
+  "author_actual_pid": 44173,
+  "independent_checks": 50,
+  "originals_rehashed": 113,
+  "original_SHA_errors": [],
+  "author_files_frozen_before_after": 64,
+  "go_and_targeted_rerun_rc": 0,
+  "new_6313_sha256": "27a6c252c576875519092334edf926c6480b1e69c9b06866d4ad6a11d8402abb",
+  "new_contract_canonical_sha256": "cf4ec21011833487824b63472e0d3b774535c36aa665d0925e1a1cc8bfce1c08",
+  "excluded_historical_package": "T669/package and old actual-requests remain T655/T653 historical bytes; not upgraded by component review",
+  "reader_still_frozen27_actual_carry31": "not execution ready; no carry modification or old approval reuse",
+  "not_RH_VM_capacity_or_tax_or_funds_acceptance": true,
+  "no_new_RPC_or_staging": true
+}

@@ -1,0 +1,273 @@
+{
+  "schema": "T670_NONAUTHOR_HEX_REVIEW/v1",
+  "task": "T670",
+  "verdict": "ACCEPT_DATA_COMPONENT",
+  "status": "DONE",
+  "reviewed_utc": "2026-10-17T00:20:24.557228+00:00",
+  "reviewer": {
+    "model": "gpt-6.1-sol",
+    "effort": "high",
+    "actual_pid": 47282,
+    "identity_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/dispatch.json",
+    "fresh_session": true
+  },
+  "author": {
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "actual_pid": 44173,
+    "exit": {
+      "actual_pid": 44173,
+      "rc": 0,
+      "log_bytes": 434873,
+      "end_utc": "2026-10-17T00:16:59.726726+00:00"
+    }
+  },
+  "accepted_scope": "仅 T669 evidence 根目录 SHA 绑定的最小 RE2 hex 数据诊断组件及 derived-requests 离线审阅数据。",
+  "accepted_sources": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/token_storage_tracer.js",
+      "bytes": 17362,
+      "sha256": "88eb2787a4fb85e51bc134845669637436a7eb4aeb901cb5990ed61e0a9ed2c2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/remaining5_reader.py",
+      "bytes": 38885,
+      "sha256": "1d8b05be4fb1f71f637808c062b8d49ab30d3354d7e48b8346796643513809ee"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/test_remaining5.py",
+      "bytes": 53080,
+      "sha256": "f46719250d581a2bc4fc18980ddca61e885a5704cc5605befa1f38b31ce745e5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/re2_hex_compat_check.go",
+      "bytes": 1208,
+      "sha256": "cc706c4895372cbd99785ec86ffc6e61b3096a2cd4e49c944f7851fbfc99f358"
+    }
+  ],
+  "checks": {
+    "controller_author_exited_before_review": true,
+    "distinct_author_reviewer_identity": true,
+    "exact_one_line_minimal_tracer_patch": true,
+    "reader_exact_required_sha": true,
+    "failure_fixture_exact_historical_bytes": true,
+    "failure_160_re2_diagnostics_zero_frames": true,
+    "derived_body_matches_load_plan_6310": true,
+    "other_body_byte_equal_6310": true,
+    "derived_body_matches_load_plan_6311": true,
+    "other_body_byte_equal_6311": true,
+    "derived_body_matches_load_plan_6312": true,
+    "other_body_byte_equal_6312": true,
+    "derived_body_matches_load_plan_6313": true,
+    "derived_body_matches_load_plan_6314": true,
+    "other_body_byte_equal_6314": true,
+    "old_actual_request_exact_historical_bytes": true,
+    "historical_trace_only_embedded_tracer_bytes_change": true,
+    "historical_old_tracer_equals_baseline": true,
+    "exact_2569B_tx_original_and_historical": true,
+    "calldata_hash_and_minprofit": true,
+    "owner_EXEC_value_timeout_no_overrides": true,
+    "N_hash_anchor_unchanged": true,
+    "UNAPPROVED_contract_exact_reader_and_canonical_sha": true,
+    "old_INDEX_preserved_separate_new_contract_requests": true,
+    "actual_carry_63_rows_31_attempts": true,
+    "actual31_carry_fails_original27_start": true,
+    "manifest_source_hashes_match": true,
+    "manifest_derived_request_hashes_match": true,
+    "manifest_contract_file_and_canonical_hash_match": true,
+    "author_raw_hash_t669-api-shim_stdout": true,
+    "author_raw_hash_t669-api-shim_stderr": true,
+    "author_raw_rc_t669-api-shim": true,
+    "author_raw_hash_t669-final-audit_stdout": true,
+    "author_raw_hash_t669-final-audit_stderr": true,
+    "author_raw_rc_t669-final-audit": true,
+    "author_raw_hash_t669-go-re2_stdout": true,
+    "author_raw_hash_t669-go-re2_stderr": true,
+    "author_raw_rc_t669-go-re2": true,
+    "author_raw_hash_t669-load-plan_stdout": true,
+    "author_raw_hash_t669-load-plan_stderr": true,
+    "author_raw_rc_t669-load-plan": true,
+    "author_raw_hash_t669-real61_stdout": true,
+    "author_raw_hash_t669-real61_stderr": true,
+    "author_raw_rc_t669-real61": true,
+    "author_raw_hash_t669-targeted-final2_stdout": true,
+    "author_raw_hash_t669-targeted-final2_stderr": true,
+    "author_raw_rc_t669-targeted-final2": true,
+    "rerun-go-re2_rc_zero": true,
+    "rerun-targeted-hex_rc_zero": true,
+    "author_evidence_frozen_entire_review": true
+  },
+  "request_originals": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6310-eth_chainId.json",
+      "bytes": 62,
+      "sha256": "197334bb730b128b1b049b81da3acb6873c8100117023003db8da7c4ae5e7d2a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6311-eth_getBlockByNumber.json",
+      "bytes": 85,
+      "sha256": "b8f185de1a6454ff004cdaf3a4fb433ec78a461a7c81403a05aaa2dcf122bf6f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6312-eth_syncing.json",
+      "bytes": 62,
+      "sha256": "1fa83c7aa770765d51cf39f2b76737030c5ab4145cda6727e7b3f912db3bf937"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6313-debug_traceCall.json",
+      "bytes": 20699,
+      "sha256": "27a6c252c576875519092334edf926c6480b1e69c9b06866d4ad6a11d8402abb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/derived-requests/6314-eth_getBlockByNumber.json",
+      "bytes": 88,
+      "sha256": "c7580e3549f10f654060c20f280853edef1e8ed984a88fccf8911ab08f91ab45"
+    }
+  ],
+  "contract": {
+    "file": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/APPROVAL-CONTRACT-UNAPPROVED.json",
+      "bytes": 3213,
+      "sha256": "d168fbb52352998b9cd28de8bf85a2a2c16b0b5a97224b594c04e5641dccea2c"
+    },
+    "canonical_sha256": "cf4ec21011833487824b63472e0d3b774535c36aa665d0925e1a1cc8bfce1c08",
+    "canonical_bytes": 2987,
+    "approved": false
+  },
+  "transaction": {
+    "tx_raw_sha256": "b1a4173b44bee979627a3b9913daca0016cda13bec95c35ac9c07ba98258315f",
+    "calldata_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+    "calldata_bytes": 1220,
+    "minProfit": 36598387595494
+  },
+  "carry": {
+    "actual": {
+      "counters": {
+        "logical": 6313,
+        "raw_seq": 5690,
+        "payload_bytes": 3903488
+      },
+      "last_sha256": "c198bfd09cac488df469fcb4cec8c2ce5a3cadc532e6912bafe12bf2bebb2597",
+      "rows": 63,
+      "diagnostic_attempts": 31
+    },
+    "remaining_diagnostic_attempt_unallocated": 1,
+    "reader_start_diagnostic_attempts": 27,
+    "actual_carry_rejection": "fresh_frozen27_carry_sha_required_no_resume",
+    "old_approval_reusable": false
+  },
+  "reruns": {
+    "rerun-go-re2": {
+      "argv": [
+        "/usr/local/go/bin/go",
+        "run",
+        "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/re2_hex_compat_check.go"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence",
+      "environment": {
+        "TMPDIR": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp",
+        "GOTOOLCHAIN": "local",
+        "GOPROXY": "off",
+        "GOSUMDB": "off",
+        "GOCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-cache",
+        "GOMODCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-modcache",
+        "GOPATH": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-path",
+        "GOTELEMETRY": "off",
+        "GOENV": "off",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "T653_FIXTURE_ROOT": "UNSET",
+      "rc": 0
+    },
+    "rerun-targeted-hex": {
+      "argv": [
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "test_remaining5.TestTracer.test_T669_real_re2_failure_fixture_and_hex_boundaries"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence",
+      "environment": {
+        "TMPDIR": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp",
+        "GOTOOLCHAIN": "local",
+        "GOPROXY": "off",
+        "GOSUMDB": "off",
+        "GOCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-cache",
+        "GOMODCACHE": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-modcache",
+        "GOPATH": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp/go-path",
+        "GOTELEMETRY": "off",
+        "GOENV": "off",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "T653_FIXTURE_ROOT": "UNSET",
+      "rc": 0
+    }
+  },
+  "findings": [
+    {
+      "severity": "INFO",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/token_storage_tracer.js",
+      "line": 21,
+      "finding": "运行源仅一行修改，明确长度与固定字符正则；其余 tracer 原字节相同，reader 原 SHA 保留。"
+    },
+    {
+      "severity": "SCOPE_EXCLUSION",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/package/token_storage_tracer.js",
+      "line": 21,
+      "sha256": "6334bc5c96203aba93313558c1680b9a3474ed76a7907dada7d39e7a02fa140f",
+      "finding": "package/README-PACKAGE.txt:1 明确是 T655 历史包，仍含旧重复次数模式；根 actual-requests 也是历史 20707B 请求。本次只接受根源与 derived-requests；不能把历史包视为本次新交付。"
+    },
+    {
+      "severity": "KNOWN_CONDITION",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/remaining5_reader.py",
+      "line": 322,
+      "finding": "实际 carry 为 31，reader 仍限定 27；只读调用已证实实际 carry 被拒。本审不要求更改 carry 或重试路径。"
+    }
+  ],
+  "limitations": [
+    "实跑 Go 标准库 regexp/RE2 语法与真实 JavaScript hex 边界；未运行 Nitro VM 或新 RPC。",
+    "历史 frames=0/events=160 全为 RE2 错误，不构成 storage 容量不足证据。",
+    "实际 VM 的后续接口、事件容量和完整 storage/slot 覆盖尚未验证；本次不据此扩围修复。",
+    "ACCEPT_DATA_COMPONENT 不授予完整 VM 覆盖、生产税资格、资金终审、实盘或新 RPC 许可。"
+  ],
+  "missing_materials": [],
+  "prohibited_actions_performed": [],
+  "write_scope": [
+    "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/tmp"
+  ],
+  "source_freeze": {
+    "before": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/source-freeze-before.json",
+      "bytes": 17690,
+      "sha256": "dce11aa41a3d10fddbdfac17b772567c34701b0d0ee17aee1aaee8fe814bf257"
+    },
+    "after": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/source-freeze-after.json",
+      "bytes": 17690,
+      "sha256": "dce11aa41a3d10fddbdfac17b772567c34701b0d0ee17aee1aaee8fe814bf257"
+    },
+    "identical": true
+  },
+  "evidence": {
+    "originals_index": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/originals-index.json",
+    "author_raw_index": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/author-raw-index.json",
+    "author_commands": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/author-commands.json",
+    "rerun_commands": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/rerun-commands.json",
+    "audit_raw_prefix": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/audit-final",
+    "complete_sha256_list": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/SHA256SUMS.txt",
+    "review_helpers": [
+      "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/audit_t670.py",
+      "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/audit-initial-import-order.py.txt"
+    ],
+    "harness_initial_failure": "首次审查 helper 在预载 ssl 前替换 socket 类，导致 import TypeError；留存 rc=1 原始记录，预载 http.client 后两项抽测及50项检查通过；作者材料未改。"
+  },
+  "worktree": {
+    "HEAD": "7e9c5d1193b0fe4934ebbb176e4393bd95601a48",
+    "status_raw": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z/evidence/git-status.stdout",
+    "clean": false,
+    "note": "现有工作树存在修改；本任务只读，未清理、提交或改动工作树。"
+  }
+}

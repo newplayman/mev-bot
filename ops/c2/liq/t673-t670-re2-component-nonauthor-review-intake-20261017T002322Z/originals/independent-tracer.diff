@@ -1,0 +1,11 @@
+--- /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/token_storage_tracer.js
++++ /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/token_storage_tracer.js
+@@ -18,7 +18,7 @@
+   stop: function() { this.halted = true; this.truncated = true; this.pending = null; },
+   hex: function(v, bytes) {
+     var h = toHex(v).toLowerCase();
+-    if (!(new RegExp("^0x[0-9a-f]{" + (bytes * 2) + "}$")).test(h)) throw "invalid_hex";
++    if (h.length !== 2 + bytes * 2 || !/^0x[0-9a-f]*$/.test(h)) throw "invalid_hex";
+     return h;
+   },
+   word: function(v) {
