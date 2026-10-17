@@ -11,7 +11,7 @@ read-only probe不得读keys/钱包账本/STOP/日志正文，不安装/下载/�
 
 ## 2 固定目录fail-closed运输/解包
 只准备一份标准库receiver，复用已审T657完整验证→dir_fd新目录O_EXCL写入方法，不直接tar -xzf。固定父 `/home/ubuntu/ohio_research`，固定新base `/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z`；receiver先验证原tar280515B/SHA5df70b…和46唯一regular成员全SHA/bytes/集合/无链接无穿越，全部通过才创建base0700与stage0700，再O_EXCL|NOFOLLOW/0600写原包成员。base或stage既有即拒，失败留部分，不删除/覆盖/重试。这样不存在父目录未建却直接mkdir stage的问题。
-不创建run-out/sentinel或执行harness；它们属于后续单次性能运行。receiver只新研究包目录，不碰生产日志、钱包/账本/STOP或服务。用/ usr/bin/python3固定标准库接收器路径（实际写法无空格）前也须把其存在证据纳上述Linux probe，不能只用裸python3。
+不创建run-out/sentinel或执行harness；它们属于后续单次性能运行。receiver只新研究包目录，不碰生产日志、钱包/账本/STOP或服务。用/usr/bin/python3固定标准库接收器路径前也须把其存在证据纳上述Linux probe，不能只用裸python3。
 精确transport/stage argv绑定单一原tar/receiver stdin完整SHA。若选一条receiver直接运输+解包，明确其等效于两步，无额外helper占stage目标；若独立helper，必须与stage路径分离，不能自冲突。SSH目标沿既有t2已成功18.188.1.151通路原argv，不猜alias/私钥路径；当前只准备不运行。
 
 ## 3 完整命令/测试与交审
