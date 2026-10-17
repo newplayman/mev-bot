@@ -105,3 +105,30 @@ v3.1e 影子 2026-10-16T21:09Z → 2026-10-17T00:45Z（3 小时 36 分）：
 - 实盘机进程：影子 PID 3898929（run `20261017T045044Z`）、Base S0 PID 3696337
 - 实盘机 tmux：`c2liq-g31e-24h-20261017T0450Z`、`c2liq-g31e-watch-20261017T0450Z`
 - Mac：relay PID 89640；tmux c2-gen/c2-liq/c2-nevm/t2-c112/t2-liq 仍在但 codex 已停工
+
+---
+
+## 9. 影子 24 小时值守安排（2026-10-17T06:20Z 加）
+
+用户外出，要求影子跑满 24 小时不中断。实测增速：run 目录 0.94 MB/分 → **24 小时约 1.4 GB**（剩 8.5 GB，够）；RSS 斜率 0.29 MiB/分 → **24 小时约 550 MiB**（binary 硬帽 1200 MiB，800 MiB 提前停线约 39 小时才碰到）；would-send 约 6.3 条/小时 → 24 小时约 150 条。**资源上能跑满。**
+
+唯一风险是上次的死因：实盘机 tmux server 整个挂掉，影子随之死且按设计不自动重启。为此装了两样东西：
+
+**9.1 存活日志器（纯记录）** `/home/ubuntu/ohio_research/t1l-liveness-logger.sh`
+`setsid` 起的，不受 tmux 死亡影响，每 300 秒往 `/home/ubuntu/ohio_research/t1l-liveness.jsonl` 追加一行（存活、PID、RSS、etimes、would_send、events、磁盘%、两个端口连接数、Base S0 存活、PERMANENT_STOP 标记）。**只记录，不重启任何东西。**
+
+**9.2 三小时巡检脚本** `/home/ubuntu/ohio_research/t1l-check-and-restart.sh`
+由一级的 cron（本会话内 job `dee2f0ea`，每 3 小时 :23）调用，**不是** on-box 定时器、不是 systemd、不是循环。每次调用最多重启**一次**，且必须四条同时成立：进程不在、无 `PERMANENT_STOP.flag`、`:9642` 与 `:8548` ESTABLISHED 均为 0、磁盘 <92%。不满足就只报原因不动手。退出码：0=存活、1=已重启、10=PERMANENT_STOP、11=端口未清零、12=磁盘高、13=tmux 启动失败、14=重启后进程没起来。
+
+重启用的是一级已批准的同一条命令（`tmux new-session -d -s c2liq-g31e-r<ts> env G2_SHADOW_BASE=<BASE> bash <BASE>/bin/start-live-shadow.sh`），只换 session 名。start 脚本本身是 fail-closed 的，会自己复核包 SHA、universe/evidence/layout/tax 四个输入 SHA、`:9642` 占用、run.pid 存活、PERMANENT_STOP，任一不符拒启。
+
+**关于烧 IP 的硬线**：影子连的是 `172.31.20.134:9642`，是我们自己 VPC 内的中转器，**不是 RH 公开 feed**。重启影子不新建对外连接，与当初 183 次重连被封那件事不是一条路。即便如此仍设了"每 3 小时最多一次"的上限。
+
+**重要限制**：那个 cron 只存在于当前这一个 Claude 会话里，**会话关掉 cron 就没了**。换会话的接手人要自己重挂（CronList 先去重），或改为手工巡检。
+
+## 10. 对账基线更正（取代 §8 的 PID）
+
+- 影子现为 **PID 3898929**，run `20261017T045044Z`，tmux `c2liq-g31e-24h-20261017T0450Z`（若被 9.2 重启过，PID / run / session 名都会变，以 `run.pid`、`run.workdir` 与 `t1l-liveness.jsonl` 末行为准）
+- 存活日志器 PID 3908719（setsid，不在任何 tmux 里）
+- Base S0 仍为 PID 3696337，未触碰
+- 旧 run `20261016T210926Z` 的数据保留在原目录，是 31 条 would-send 固定样本池的来源
