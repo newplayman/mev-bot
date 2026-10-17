@@ -1,0 +1,1 @@
+Go regexp (RE2 syntax): old pattern rejected: error parsing regexp: invalid repeat count: `{2440}`; fixed explicit-length pattern checks passed: 26

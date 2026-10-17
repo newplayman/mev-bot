@@ -1,0 +1,41 @@
+--- /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/token_storage_tracer.js	2026-10-17 07:36:45
++++ /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/token_storage_tracer.js	2026-10-17 08:13:36
+@@ -18,7 +18,7 @@
+   stop: function() { this.halted = true; this.truncated = true; this.pending = null; },
+   hex: function(v, bytes) {
+     var h = toHex(v).toLowerCase();
+-    if (!(new RegExp("^0x[0-9a-f]{" + (bytes * 2) + "}$")).test(h)) throw "invalid_hex";
++    if (h.length !== 2 + bytes * 2 || !/^0x[0-9a-f]*$/.test(h)) throw "invalid_hex";
+     return h;
+   },
+   word: function(v) {
+--- /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/test_remaining5.py	2026-10-17 07:36:56
++++ /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t669-re2-hex-minimal-offline-luna-high-20261017T001243Z/evidence/test_remaining5.py	2026-10-17 08:15:38
+@@ -26,9 +26,10 @@
+ import remaining5_reader as r
+ 
+ ROOT = Path(__file__).resolve().parent
+-FIXTURE_ROOT = Path(os.environ.get("T653_FIXTURE_ROOT", "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence")).resolve()
++FIXTURE_ROOT = Path(os.environ.get("T653_FIXTURE_ROOT", ROOT)).resolve()
+ TEST_EVIDENCE_ROOT = Path(os.environ.get("TMPDIR", "/tmp")) / "t653-test-evidence"
+ REAL_TRACE = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/raw/responses/5685-6308-debug_traceCall.json")
++T668_FAILED_TRACE = ROOT / "fixtures/t668-5690-6313-debug_traceCall.json"
+ 
+ JS_HARNESS = r'''
+ const fs = require('fs'), vm = require('vm'), assert = require('assert');
+@@ -238,6 +239,15 @@
+ 
+ 
+ class TestTracer(unittest.TestCase):
++    def test_T669_real_re2_failure_fixture_and_hex_boundaries(self):
++        failed=json.loads(T668_FAILED_TRACE.read_bytes())
++        errors=[e["reason"] for e in failed["result"]["events"] if e.get("kind")=="diagnostic"]
++        self.assertEqual(len(errors),160)
++        self.assertTrue(all("^0x[0-9a-f]{2440}$" in e and "Invalid regular expression (re2)" in e for e in errors))
++        node=r'''const fs=require('fs'),vm=require('vm'),assert=require('assert');const deny=()=>{throw Error('OFFLINE_SOCKET_DENIED')};require('net').Socket.prototype.connect=deny;require('net').connect=deny;require('net').createConnection=deny;require('tls').connect=deny;require('dgram').createSocket=deny;require('http').request=deny;require('http').get=deny;require('https').request=deny;require('https').get=deny;global.fetch=deny;const s=fs.readFileSync(process.argv[1],'utf8');const ctx={toHex:v=>'0x'+Buffer.from(v).toString('hex'),toWord:()=>{},toAddress:()=>{}};const t=vm.runInNewContext(s,ctx);let checks=0;function ok(name,fn){fn();checks++;}function rejects(name,fn){assert.throws(fn,/invalid_hex/);checks++;}for(const n of [1220,1348,1536]){const b=Buffer.alloc(n,0xab), h='0x'+b.toString('hex');ok('valid_'+n,()=>assert.strictEqual(t.hex(b,n),h));rejects('short_'+n,()=>t.hex(Buffer.alloc(n-1,0xab),n));rejects('long_'+n,()=>t.hex(Buffer.alloc(n+1,0xab),n));const original=ctx.toHex;ctx.toHex=()=> '0x'+String.fromCharCode(255)+'a'.repeat(2*n-1);rejects('nonascii_'+n,()=>t.hex(b,n));ctx.toHex=()=> '0X'+'A'.repeat(2*n);ok('normalized_case_and_prefix_'+n,()=>assert.strictEqual(t.hex(b,n),'0x'+'a'.repeat(2*n)));ctx.toHex=()=> '0x'+'g'.repeat(2*n);rejects('bad_hex_'+n,()=>t.hex(b,n));ctx.toHex=()=> 'zz'+'a'.repeat(2*n);rejects('bad_prefix_'+n,()=>t.hex(b,n));ctx.toHex=original;}for(const n of [0,20,32,64])ok('small_'+n,()=>assert.strictEqual(t.hex(Buffer.alloc(n,0xcd),n),'0x'+'cd'.repeat(n)));const exact=t.input(Buffer.alloc(1536,0xab));assert.equal(exact.bytes,1536);assert.equal(exact.hex.length,3074);assert.equal(exact.capture,'OBSERVED');checks++;const over=t.input(Buffer.alloc(1537,0xab));assert.equal(over.bytes,1537);assert.equal(over.hex.length,3074);assert.equal(over.capture,'UNKNOWN_TRUNCATED');checks++;console.log(JSON.stringify({passed:checks,actualFailureFixture:T668_FAILED_TRACE_SHA}));'''.replace('T668_FAILED_TRACE_SHA',json.dumps(hashlib.sha256(T668_FAILED_TRACE.read_bytes()).hexdigest()))
++        p=subprocess.run(["node","-e",node,str(ROOT/"token_storage_tracer.js")],capture_output=True,text=True,timeout=30)
++        self.assertEqual(p.returncode,0,p.stderr[:2000]);self.assertEqual(json.loads(p.stdout)["passed"],27)
++
+     def test_actual_js_body_node_official_api_shim(self):
+         completed = subprocess.run(["node", "-e", JS_HARNESS, str(ROOT / "token_storage_tracer.js"), str(FIXTURE_ROOT / "inputs/original-request.json")], capture_output=True, text=True, timeout=30)
+         suffix = str(time.time_ns())

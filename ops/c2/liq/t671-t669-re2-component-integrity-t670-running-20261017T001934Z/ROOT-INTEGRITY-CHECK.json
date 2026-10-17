@@ -1,0 +1,15 @@
+{
+  "source_request_fixture_helper_test_output_SHA_checked": 22,
+  "sha_errors": [],
+  "actual_tracer_delta_one_statement": true,
+  "reader_unchanged_1d8b05be": true,
+  "new_6313_bytes": 20699,
+  "new_6313_sha256": "27a6c252c576875519092334edf926c6480b1e69c9b06866d4ad6a11d8402abb",
+  "original_tx_N_equal_and_no_overrides": true,
+  "author_exit": "2026-10-17T00:16:59.726726+00:00",
+  "review_actual_pid": 47282,
+  "review_start_utc": "2026-10-17T00:17:02.227643+00:00",
+  "verdict": "INTEGRITY_ONLY_PENDING_T670_NONAUTHOR_REVIEW",
+  "not_new_RPC_authority": true,
+  "carry31_and_old_approval_unchanged": true
+}
