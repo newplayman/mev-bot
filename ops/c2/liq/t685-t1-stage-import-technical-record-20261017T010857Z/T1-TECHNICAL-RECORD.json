@@ -1,0 +1,102 @@
+{
+  "C2_actions_now": "record preparation and local byte freezing only, no SSH/stage/import execution",
+  "NOT_FUNDS_ACCEPT": true,
+  "T2_selfcheck": [
+    "read current T1 technical record and all exact source/binding/package/stdin SHA before transmission; transmit same verified bytes",
+    "reuse established SSH authentication file reference only; HOME expansion belongs to existing local shell semantics, no key-content inspection by task",
+    "verify fixed parent chain real/no symlinks and expected uid/mode; reject existing fixed base/stage, never delete or reuse",
+    "verify fixed interpreter version/architecture and retained dependency metadata; actual import remains untested until step2",
+    "verify final argv and stdin framing exactly as f3c bindings; no extra modules imported merely to satisfy artificial requirements",
+    "after stage, verify 46 regular members/bytes/SHA against accepted tar, no run-out or perf started"
+  ],
+  "accepted_component_scope": [
+    "T677 PERF_ONLY harness logic accepted separately; no performance execution",
+    "T681 receiver ACCEPT_STAGE_RECEIVER_ONLY",
+    "T682 IMPORT_ONLY component accepted by Root nonauthor review"
+  ],
+  "actor": "t2-liq only after its own current selfcheck",
+  "authority": "T1K-AUTHORITY-ORIGINAL.txt; C2 does not originate funds authorization",
+  "decision": "T2_SELFCHECK_THEN_ONCE_STAGE_AND_ONCE_LINUX_IMPORT_ONLY",
+  "forbidden": [
+    "PERF harness main/run or performance scan",
+    "real key contents/stat outside task sentinel design",
+    "production ledger or wallet lock access",
+    "RPC, transactions/sign/submit",
+    "genesis/init, service enable/stop/restart",
+    "remote package install or dependency/network fallback"
+  ],
+  "future_perf": "requires separate T1 decision after stage/import evidence; not authorized by this record",
+  "interpreter": "/home/ubuntu/probe_venv/bin/python3",
+  "prepared_by": "c2-liq under T1K explicit current instruction",
+  "prepared_utc": "2026-10-17T01:08:57.877011+00:00",
+  "record_output": [
+    "full exact argv and stdin SHA/bytes",
+    "start/end UTC, rc, raw stdout/stderr",
+    "stage member hashes and import result only; never label as performance/C4/funds pass"
+  ],
+  "remote_paths": {
+    "base": "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z",
+    "current_base_stage_existence": "UNKNOWN",
+    "current_parent_identity": "UNKNOWN",
+    "parent": "/home/ubuntu/ohio_research",
+    "receiver_refuses_existing_base": true,
+    "run_out": "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z/run-out",
+    "stage": "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z/stage"
+  },
+  "required_files": {
+    "execution_bindings_sha256": "f3c7c1e14c7bf61882b1638db00907fc456f5991bd2fe991817a69c6ea33211b",
+    "harness_sha256": "c38762bd78cc55b0f8e3f045e28fa6ab8d7507c62842548e6f52a060691b8a78",
+    "importer_sha256": "c1b542dce97ed9ed42a4436e8a4f39c0f9ccd6b132e8d866cc1b028964dc0c50",
+    "package_bytes": 280515,
+    "package_regular_members": 46,
+    "package_sha256": "5df70b637fc3e6fe83dd87af6dcb1a6579fb084ae18fcae027013ebf6bff2dbf",
+    "receiver_sha256": "0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13"
+  },
+  "schema": "T1_TECHNICAL_STAGE_IMPORT_ONLY/v1",
+  "steps": [
+    {
+      "action": "fixed_receiver_stage_only",
+      "creates": "only fixed new base/stage 0700 and package regular members O_EXCL/NOFOLLOW 0600; not run-out",
+      "framing": "4-byte network order receiver length + exact receiver bytes + original tar bytes",
+      "max_invocations": 1,
+      "order": 1,
+      "ssh_argv_template": [
+        "/usr/bin/ssh",
+        "-T",
+        "-i",
+        "$HOME/.ssh/aws-rh.pem",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "ubuntu@18.188.1.151",
+        "/home/ubuntu/probe_venv/bin/python3 -B -c 'import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<receiver>\",\"exec\"))'"
+      ],
+      "stdin_bytes": 291875,
+      "stdin_file": "stage.stdin.bin",
+      "stdin_sha256": "8055cf5435884b399587e139c06bd3230e6d0c7b495f6a88840cdf623fe0faed"
+    },
+    {
+      "action": "fixed_Linux_import_only",
+      "expected_result_marker": "IMPORT_ONLY_NOT_PERF_NOT_C4",
+      "framing": "4-byte network order importer length + exact importer bytes",
+      "harness_main_or_run_invoked": false,
+      "max_invocations": 1,
+      "order": 2,
+      "remote_argv": [
+        "/home/ubuntu/probe_venv/bin/python3",
+        "-B",
+        "-c",
+        "import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<import-only>\",\"exec\"))"
+      ],
+      "requires": "step1 rc0 and independent package identity verification; no partial reuse",
+      "stdin_bytes": 5528,
+      "stdin_file": "import.stdin.bin",
+      "stdin_sha256": "c21c8a3e1bff220bd10dba9b9c904e3343d9d741b37fc32abf706d7171cd7d4a"
+    }
+  ],
+  "stop_rule": "any mismatch, unexpected directory/parent, nonzero or UNKNOWN at either step: stop, retain full/partial originals; no retry, fallback, cleanup, replacement or extra task",
+  "target": "ubuntu@18.188.1.151"
+}
