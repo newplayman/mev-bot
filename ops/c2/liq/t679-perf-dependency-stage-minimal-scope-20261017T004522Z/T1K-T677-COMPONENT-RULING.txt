@@ -1,0 +1,1 @@
+T677独立luna窄审ACCEPT_COMPONENT；Root亦已核46成员SHA/bytes全同、37冻结源与T672逐字节同、6tests rc0。接受harness c38762bd78cc55b0f8e3f045e28fa6ab8d7507c62842548e6f52a060691b8a78的PERF_ONLY逻辑，尚无Ohio可运行/性能结论。保留明确deps缺口和stage草案；等具体补齐方案，当前不执行。
