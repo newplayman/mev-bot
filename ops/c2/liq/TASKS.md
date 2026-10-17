@@ -3034,3 +3034,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T664 | T659备选增量收档：5现存SHA0差/3original缺，非stageACCEPT | 根保全不重复派审 | 20261016T2359Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t664-t659-unselected-two-helper-increment-archive-20261016T235645Z；实际采用T657/T663 |
 
 | T665 | T651自然退出后新luna/high修资源余量2GiB/2M/10s、>=147MB验证 | 非模型守护35792 | 20261016T235856Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t665-cursor-batch-window-bounded-headroom-luna-high-20261016T235856Z spec43f1dc1baee300cf2a280fddc200524244f0ae12a88266d3c59420f70ed083d6；0生产/RPC |
+
+| T666 | STOP/ESCALATE：创建许可时approvals父目录缺失；许可未写、未run、0新RPC | 已批一次创建失败即停，无重试 | 20261017T000229Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t666-approved-remaining5-diagnostic-once-20261017T000151Z；需最窄固定父目录新裁 |

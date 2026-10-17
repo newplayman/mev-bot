@@ -1,0 +1,13 @@
+{
+  "status": "STOP_AFTER_APPROVAL_CREATE_FAILURE_NO_RETRY",
+  "failure": "missing existing directory /data2/liq-research-scope/approvals",
+  "remote_write_reached": false,
+  "approval_file_created": false,
+  "collector_run_invoked": false,
+  "new_RPC_attempts": 0,
+  "no_parent_mkdir_authorized_or_executed": true,
+  "local_approval_bytes": 3359,
+  "local_approval_sha256": "3dd766534a0882438ca9aa0c4da626f41d7651cc0b08e8065ad9897a048806fe",
+  "carry_not_read_during_failed_action": "parent path open failed before carry check; last known baseline is T1K 23:58:55",
+  "next_action_requires_new_T1_decision": "Create exact missing approvals parent only (0700/no-link/no-overwrite), then separately reauthorize approval O_EXCL and exact run; no fallback performed"
+}

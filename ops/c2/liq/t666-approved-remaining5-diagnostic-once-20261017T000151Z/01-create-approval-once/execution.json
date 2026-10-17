@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/python3",
+    "-B",
+    "-"
+  ],
+  "stdin_sha256": "9e6472541ccfe85f492a5b78d9ae817237922cf523655a0c816a496053e1c364",
+  "stdin_bytes": 6540,
+  "start_utc": "2026-10-17T00:02:28.709888+00:00",
+  "rc": 1,
+  "end_utc": "2026-10-17T00:02:29.056958+00:00"
+}
