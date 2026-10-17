@@ -1,0 +1,141 @@
+{
+  "component_status": "COMPONENT_PENDING_ROOT_REVIEW",
+  "frozen_files": {
+    "config_path": "bundle/perf-config.json",
+    "config_sha256": "cc2239c9a5dc5f270cca7d16294b907b38bef8ae8ad3efe8dd48682bc61d9572",
+    "harness_path": "bundle/perf_cursor.py",
+    "harness_sha256": "c38762bd78cc55b0f8e3f045e28fa6ab8d7507c62842548e6f52a060691b8a78",
+    "policy_path": "bundle/perf-cursor-policy.json",
+    "policy_sha256": "53dbd40f30f092f10885c14cccae515b56f85ea9fd49288cdfaa65041551871d"
+  },
+  "funds_c4_performance_passed": false,
+  "linux_import_only": {
+    "argv": [
+      "/home/ubuntu/probe_venv/bin/python3",
+      "-B",
+      "-c",
+      "import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<import-only>\",\"exec\"))"
+    ],
+    "bytes": 5524,
+    "cwd": "SSH default cwd; helper uses fixed absolute stage bundle",
+    "lazy_signer_only_modules": [
+      "eth_account"
+    ],
+    "local_shell_pipeline": "python3 -c 'import pathlib,struct,sys; p=pathlib.Path('\"'\"'/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence/import_perf_only.py'\"'\"'); b=p.read_bytes(); sys.stdout.buffer.write(struct.pack(\"!I\",len(b))+b)' | /usr/bin/ssh -T -i \"$HOME/.ssh/aws-rh.pem\" -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 ubuntu@18.188.1.151 '/home/ubuntu/probe_venv/bin/python3 -B -c '\"'\"'import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<import-only>\",\"exec\"))'\"'\"''",
+    "prepared_script": "import_perf_only.py",
+    "remote_argv": [
+      "/home/ubuntu/probe_venv/bin/python3",
+      "-B",
+      "-c",
+      "import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<import-only>\",\"exec\"))"
+    ],
+    "required_runtime_modules": [
+      "eth_utils",
+      "Crypto"
+    ],
+    "script_transport": "stdin frame: 4-byte big-endian helper source length + exact import_perf_only.py bytes; no remote helper file is created",
+    "sha256": "c1b542dce97ed9ed42a4436e8a4f39c0f9ccd6b132e8d866cc1b028964dc0c50",
+    "status": "DRAFT_NOT_EXECUTED; PENDING_ROOT_REVIEW",
+    "stdin_bytes": 5528,
+    "stdin_components_sha256": {
+      "helper_source": "c1b542dce97ed9ed42a4436e8a4f39c0f9ccd6b132e8d866cc1b028964dc0c50"
+    },
+    "stdout_marker": "IMPORT_ONLY_NOT_PERF_NOT_C4"
+  },
+  "mac_real_import_regression": {
+    "argv": [
+      "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+      "-B",
+      "-c",
+      "import importlib.util,json,socket,sys; from pathlib import Path; sys.dont_write_bytecode=True; deny=lambda *a,**k: (_ for _ in ()).throw(RuntimeError('TEST_NETWORK_BLOCKED')); socket.create_connection=deny; [setattr(socket.socket,n,deny) for n in ('connect','connect_ex','send','sendall','sendto','sendmsg') if hasattr(socket.socket,n)]; hs=importlib.util.spec_from_file_location('t682_import_helper_regression','/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence/import_perf_only.py'); h=importlib.util.module_from_spec(hs); hs.loader.exec_module(h); bundle=Path('/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle'); calls=[]; sys.setprofile(lambda f,e,a: calls.append(f.f_code.co_name) if e=='call' and f.f_globals.get('__name__')=='t677_real_import_regression' and f.f_code.co_name in ('main','run') else None); ts=importlib.util.spec_from_file_location('t677_real_import_regression',bundle/'perf_cursor.py'); t=importlib.util.module_from_spec(ts); ts.loader.exec_module(t); sys.setprofile(None); r=h.verify_loaded(t,bundle,sys.modules); r.update({'scope':'MAC_LOCAL_T677_IMPORT_ONLY_NOT_OHIO','main_called':('main' in calls),'run_called':('run' in calls),'network_attempts':t.NETWORK_ATTEMPTS,'eth_account_loaded':('eth_account' in sys.modules)}); print(json.dumps(r,sort_keys=True))"
+    ],
+    "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence",
+    "environment": {
+      "PATH": "/opt/homebrew/Caskroom/codex/0.162.1/codex-path:/Users/bendu/.local/bin:/Users/bendu/.local/bin:/Users/bendu/.grok/bin:/Users/bendu/.opencode/bin:/Users/bendu/.mavis/bin:/Users/bendu/.local/bin:/Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/usr/local/go/bin:/opt/homebrew/bin:/Volumes/My Passport/Local-Migrations/codex-t2/home/tmp/arg0/codex-arg02G44oy:/opt/homebrew/Caskroom/codex/0.162.1/codex-path:/Users/bendu/.local/bin:/Users/bendu/.grok/bin:/Users/bendu/.opencode/bin:/Users/bendu/.mavis/bin:/Library/Frameworks/Python.framework/Versions/3.13/bin:/Volumes/My Passport/Local-Migrations/codex-t2/home/tmp/arg0/codex-arg0W5dv3T:/Volumes/My Passport/Local-Migrations/codex-t2/bin:/Users/bendu/.foundry/bin:/Users/bendu/.foundry/bin",
+      "PYTHONPATH": "unset",
+      "TMPDIR": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/tmp",
+      "inherited_variables": [],
+      "python_bytecode": "-B; sys.dont_write_bytecode=True"
+    },
+    "performed_locally": true,
+    "rc": "T677-REAL-IMPORT.rc",
+    "remote_execution_performed": false,
+    "returncode": 0,
+    "scope": "MAC_LOCAL_T677_IMPORT_ONLY_NOT_OHIO",
+    "stderr": "T677-REAL-IMPORT.stderr",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout": "T677-REAL-IMPORT.stdout",
+    "stdout_sha256": "d31d00fbb827085dff133b3a9cebf4ed7998b8a8a6f3fc06fa8239dd1bf2c68e"
+  },
+  "perf_only_future_argv": [
+    "/home/ubuntu/probe_venv/bin/python3",
+    "-B",
+    "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z/stage/bundle/perf_cursor.py",
+    "--mode",
+    "perf-only",
+    "--config",
+    "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z/stage/bundle/perf-config.json"
+  ],
+  "perf_status": "PERF_ONLY_NOT_C4; PENDING_ROOT_REVIEW/PENDING_LINUX_IMPORT",
+  "receiver": {
+    "bytes": 11356,
+    "file": "receive_perf_package.py",
+    "remote_bootstrap_argv": [
+      "/home/ubuntu/probe_venv/bin/python3",
+      "-B",
+      "-c",
+      "import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<receiver>\",\"exec\"))"
+    ],
+    "remote_effect": "create base 0700 and stage 0700, then bundle/ files O_EXCL|O_NOFOLLOW 0600; never creates run-out or sentinel",
+    "remote_python_cwd": "SSH default cwd; receiver anchors absolute parent with O_DIRECTORY|O_NOFOLLOW",
+    "script_transport": "stdin frame: 4-byte big-endian receiver source length + exact helper source bytes + exact tar bytes",
+    "sha256": "0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13"
+  },
+  "remote_execution_performed": false,
+  "remote_paths": {
+    "base": "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z",
+    "current_base_stage_existence": "UNKNOWN",
+    "current_parent_identity": "UNKNOWN",
+    "parent": "/home/ubuntu/ohio_research",
+    "receiver_refuses_existing_base": true,
+    "run_out": "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z/run-out",
+    "stage": "/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z/stage"
+  },
+  "run_out_created": false,
+  "schema": "T682_EXECUTION_BINDINGS/v1",
+  "source_package": {
+    "bytes": 280515,
+    "delivery_manifest_sha256": "64dd1b9724de021f2887ba5ad9f505a9c1c6100e8cda3878ab4d8cc642b4e8af",
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/t677-ohio-cursor-perf-package.tar.gz",
+    "regular_members": 46,
+    "sha256": "5df70b637fc3e6fe83dd87af6dcb1a6579fb084ae18fcae027013ebf6bff2dbf"
+  },
+  "stage_created": false,
+  "state": "COMPONENT_PENDING_ROOT_REVIEW",
+  "transport": {
+    "auth": "reuse established t2 identity reference ~/.ssh/aws-rh.pem; key contents never read",
+    "components_sha256": {
+      "package": "5df70b637fc3e6fe83dd87af6dcb1a6579fb084ae18fcae027013ebf6bff2dbf",
+      "receiver_source": "0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13"
+    },
+    "local_shell_pipeline": "python3 -c 'import pathlib,struct,sys; p=pathlib.Path('\"'\"'/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/receive_perf_package.py'\"'\"'); b=p.read_bytes(); sys.stdout.buffer.write(struct.pack(\"!I\",len(b))+b)' | cat - '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/t677-ohio-cursor-perf-package.tar.gz' | /usr/bin/ssh -T -i \"$HOME/.ssh/aws-rh.pem\" -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 ubuntu@18.188.1.151 '/home/ubuntu/probe_venv/bin/python3 -B -c '\"'\"'import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<receiver>\",\"exec\"))'\"'\"''",
+    "performed": false,
+    "ssh_argv": [
+      "/usr/bin/ssh",
+      "-T",
+      "-i",
+      "$HOME/.ssh/aws-rh.pem",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectionAttempts=1",
+      "-o",
+      "ConnectTimeout=10",
+      "ubuntu@18.188.1.151",
+      "/home/ubuntu/probe_venv/bin/python3 -B -c 'import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<receiver>\",\"exec\"))'"
+    ],
+    "stdin_bytes": 291875,
+    "target": "ubuntu@18.188.1.151",
+    "working_directory": "not required; all local file references are absolute"
+  }
+}

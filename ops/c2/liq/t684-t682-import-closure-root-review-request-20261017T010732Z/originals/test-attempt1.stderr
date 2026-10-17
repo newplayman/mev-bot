@@ -1,0 +1,33 @@
+test_01_original_46_member_tar_installs_byte_identically (__main__.MaterialTests.test_01_original_46_member_tar_installs_byte_identically) ... ok
+test_02_existing_base_is_fail_closed (__main__.MaterialTests.test_02_existing_base_is_fail_closed) ... ok
+test_03_existing_base_symlink_is_rejected (__main__.MaterialTests.test_03_existing_base_symlink_is_rejected) ... ok
+test_04_parent_symlink_rejected_before_creation (__main__.MaterialTests.test_04_parent_symlink_rejected_before_creation) ... ok
+test_05_traversal_member_rejected_before_any_write (__main__.MaterialTests.test_05_traversal_member_rejected_before_any_write) ... ok
+test_06_member_sha_mismatch_rejected_before_any_write (__main__.MaterialTests.test_06_member_sha_mismatch_rejected_before_any_write) ... ok
+test_07_archive_digest_rejected_before_any_write (__main__.MaterialTests.test_07_archive_digest_rejected_before_any_write) ... ok
+test_08_metadata_does_not_claim_import_or_ohio_runnable (__main__.MaterialTests.test_08_metadata_does_not_claim_import_or_ohio_runnable) ... ok
+test_09_synthetic_required_set_excludes_lazy_signer (__main__.MaterialTests.test_09_synthetic_required_set_excludes_lazy_signer) ... ok
+test_10_each_required_actual_module_must_be_present (__main__.MaterialTests.test_10_each_required_actual_module_must_be_present) ... ok
+test_11_module_path_and_harness_identity_errors_refuse (__main__.MaterialTests.test_11_module_path_and_harness_identity_errors_refuse) ... ERROR
+test_12_import_only_never_calls_harness_or_sensitive_io (__main__.MaterialTests.test_12_import_only_never_calls_harness_or_sensitive_io) ... ok
+test_13_real_t677_bundle_import_regression_mac_only (__main__.MaterialTests.test_13_real_t677_bundle_import_regression_mac_only) ... ok
+
+======================================================================
+ERROR: test_11_module_path_and_harness_identity_errors_refuse (__main__.MaterialTests.test_11_module_path_and_harness_identity_errors_refuse)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence/test_perf_execution_materials.py", line 85, in test_11_module_path_and_harness_identity_errors_refuse
+    root,mod,modules=self._fake_obs(); original=importer.EXPECTED_PERF_SHA; importer.EXPECTED_PERF_SHA='0'*64
+                     ~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence/test_perf_execution_materials.py", line 68, in _fake_obs
+    root=self.root/'bundle'; root.mkdir(); p=root/'perf_cursor.py'
+                             ~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 722, in mkdir
+    os.mkdir(self, mode)
+    ~~~~~~~~^^^^^^^^^^^^
+FileExistsError: [Errno 17] File exists: '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/tmp/t682-fixture-r1in5rzq/bundle'
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.446s
+
+FAILED (errors=1)

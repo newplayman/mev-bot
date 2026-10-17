@@ -1,0 +1,15 @@
+{
+  "task": "T682",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "session_uuid": "01a14755-7d0b-76f3-be9e-8d33e61df82c",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T682-T681-ACTUAL-PERF-IMPORT-CLOSURE-ONLY-20261017T005734Z.md",
+  "spec_sha256": "80f570f53696a2cffea814bf078f5514670af9b9539c33eaf5af6d75dc19cfd4",
+  "stage": "SAME_AUTHOR_RESUME_AFTER_OLD_EXIT",
+  "zero_rpc_ssh_production": true,
+  "actual_pid": 73482,
+  "start_utc": "2026-10-17T00:57:34.276501+00:00"
+}

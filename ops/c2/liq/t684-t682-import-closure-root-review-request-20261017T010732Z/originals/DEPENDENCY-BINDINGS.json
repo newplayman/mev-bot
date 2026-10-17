@@ -1,0 +1,512 @@
+{
+  "actual_import": "MAC_T677_REAL_IMPORT_PASS_LINUX_NOT_EXECUTED",
+  "direct_runtime_distribution_bindings": [
+    {
+      "distribution": "eth-utils",
+      "file_count": 35,
+      "file_manifest_sha256": "e603a048e6f9bad248fb83d2b5154208d6673a7589e418c7ae03107ee7d1e118",
+      "metadata_match": true,
+      "module": "eth_utils",
+      "version": "6.0.0"
+    },
+    {
+      "distribution": "pycryptodome",
+      "file_count": 352,
+      "file_manifest_sha256": "dfd9da47b96f9d8d6a16e4dfa75ffbafe28223625cb741374a3bcb8743f205a9",
+      "metadata_match": true,
+      "module": "Crypto",
+      "version": "3.23.0"
+    }
+  ],
+  "frozen_t672_source_file_count": 37,
+  "import_closure_method": "AST recursive local-import traversal rooted at bundle/perf_cursor.py; excludes test files as roots/dependencies",
+  "interpreter": {
+    "actual_import": "NOT_EXECUTED",
+    "architecture": "aarch64",
+    "path": "/home/ubuntu/probe_venv/bin/python3",
+    "platform": "Linux-7.0.0-1006-aws-aarch64-with-glibc2.43",
+    "system": "Linux",
+    "version": "3.14.4"
+  },
+  "lazy_signer_only_bindings": [
+    {
+      "distribution": "eth-account",
+      "file_count": 47,
+      "file_manifest_sha256": "f511f96411a07904322c1265a3810e5f0be27f181395e756e067aad8a094e3e7",
+      "metadata_match": true,
+      "module": "eth_account",
+      "version": "0.13.7"
+    }
+  ],
+  "lazy_signer_only_modules": [
+    "eth_account"
+  ],
+  "member_count": 46,
+  "metadata_interpretation": "The original 15 T680 distribution metadata/filehash records are preserved unchanged as installed-metadata facts. They do not imply that every distribution must appear in sys.modules or prove import success. The clean T677 import observed eth_utils and Crypto as required roots; eth_account is metadata-present but absent on this perf-only import path and is lazy signer-only. sitecustomize is a static but unobserved root on this path.",
+  "metadata_packages": [
+    {
+      "file_count": 35,
+      "file_manifest_sha256": "e603a048e6f9bad248fb83d2b5154208d6673a7589e418c7ae03107ee7d1e118",
+      "name": "eth-utils",
+      "version": "6.0.0"
+    },
+    {
+      "file_count": 17,
+      "file_manifest_sha256": "c3d70850210d4f401285d0d1a15c8ae0bf3f28117e083ca22b9085d970911933",
+      "name": "eth-hash",
+      "version": "0.8.0"
+    },
+    {
+      "file_count": 17,
+      "file_manifest_sha256": "8550a185fbf558fc47648549566681f40c84c400340f32a914da2011d8ea8056",
+      "name": "eth-typing",
+      "version": "6.0.0"
+    },
+    {
+      "file_count": 54,
+      "file_manifest_sha256": "e1c88b500cd975115972273ab9de1842faa98e3175389e6c68ccdf5d2d775cab",
+      "name": "cytoolz",
+      "version": "1.1.0"
+    },
+    {
+      "file_count": 40,
+      "file_manifest_sha256": "887d7e88f4d0dc3905df133efb6b006fd7105c6fba78863a2d5e2dafb1044663",
+      "name": "toolz",
+      "version": "1.1.0"
+    },
+    {
+      "file_count": 113,
+      "file_manifest_sha256": "30983c3fa31557b83de01c0af2487a743ceb0c55b1a9e7bde1a378970a543692",
+      "name": "pydantic",
+      "version": "2.13.5"
+    },
+    {
+      "file_count": 12,
+      "file_manifest_sha256": "268011b632df8189d63d92267a0b9d131597916589874d762263b354c90a2b1f",
+      "name": "pydantic-core",
+      "version": "2.46.5"
+    },
+    {
+      "file_count": 9,
+      "file_manifest_sha256": "2497de28e5d8ad6fb80ff7e425525e72be950dbdf2aa740ba5ba19683c143536",
+      "name": "annotated-types",
+      "version": "0.8.0"
+    },
+    {
+      "file_count": 7,
+      "file_manifest_sha256": "b7cf13c15661764fb7d7d0f344872d954b579822fc04ae9f031899a22c5ef9fa",
+      "name": "typing-extensions",
+      "version": "4.16.0"
+    },
+    {
+      "file_count": 11,
+      "file_manifest_sha256": "6186c9b1e3fc51abe37dea158d607fd5cc962b71ac8f5b6fe4aba480f8d0c101",
+      "name": "typing-inspection",
+      "version": "0.4.4"
+    },
+    {
+      "file_count": 352,
+      "file_manifest_sha256": "dfd9da47b96f9d8d6a16e4dfa75ffbafe28223625cb741374a3bcb8743f205a9",
+      "name": "pycryptodome",
+      "version": "3.23.0"
+    },
+    {
+      "file_count": 47,
+      "file_manifest_sha256": "f511f96411a07904322c1265a3810e5f0be27f181395e756e067aad8a094e3e7",
+      "name": "eth-account",
+      "version": "0.13.7"
+    },
+    {
+      "file_count": 41,
+      "file_manifest_sha256": "4bd4693bab087a687f6cfa752c52f03bd9f731a2bacf499b824cf8249a809b3d",
+      "name": "eth-abi",
+      "version": "6.0.0"
+    },
+    {
+      "file_count": 20,
+      "file_manifest_sha256": "2022be0b97b429744a37b5b77c94c2779171f33cf2cde40f65385b95923a7972",
+      "name": "hexbytes",
+      "version": "2.0.0"
+    },
+    {
+      "file_count": 21,
+      "file_manifest_sha256": "dde37bc8010a58b7c879908525839525ed8802685b7a9b2175b410362304d3ec",
+      "name": "rlp",
+      "version": "5.0.0"
+    }
+  ],
+  "metadata_packages_count": 15,
+  "metadata_requirement_names_not_in_selected_15": {
+    "eth-account": [
+      "bitarray",
+      "ckzg",
+      "eth-keyfile",
+      "eth-keys",
+      "eth-rlp"
+    ],
+    "eth-utils": [],
+    "pycryptodome": []
+  },
+  "metadata_source": {
+    "call_id": "call_0c9b6554c5b44b4d9d5106521d81bd4b",
+    "chunk_id": "9f824f",
+    "classification": "METADATA_SOURCE_HASH_ONLY_NOT_IMPORT_PROOF",
+    "extraction_provenance_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t680-root-linux-dependency-metadata-exact-chunk-20261017T004740Z/EXTRACTION-PROVENANCE.json",
+    "selected_exit_code": 0,
+    "source_jsonl_lf_sha256": "20c21b85f0b5a39a9747c65748a4b11a8b48d3127c7a4d59e924f07ad5c67d1f",
+    "stdout_bytes": 7325,
+    "stdout_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t680-root-linux-dependency-metadata-exact-chunk-20261017T004740Z/dependency-stdout.original",
+    "stdout_sha256": "9db3422aa1ebf0719f6f612b74a747801128f894eeddf04242028cc8df2393ad"
+  },
+  "metadata_status": "METADATA_AND_FILEHASH_ONLY",
+  "missing_direct_metadata": [],
+  "missing_module_file_paths_or_shas": "T680 has distribution-wide manifests, not per-module paths. The T682 Mac regression captures real loaded module paths and SHA; Linux per-module paths remain unverified.",
+  "ohio_runnable": false,
+  "required_runtime_modules": [
+    "eth_utils",
+    "Crypto"
+  ],
+  "runtime_import_closure": [
+    {
+      "bytes": 6430,
+      "import_roots": [
+        "argparse",
+        "hashlib",
+        "http",
+        "json",
+        "os",
+        "pathlib",
+        "resource",
+        "socket",
+        "ssl",
+        "sys",
+        "time",
+        "urllib"
+      ],
+      "local_imports": [
+        "bundle/src/r7_batch.py"
+      ],
+      "path": "bundle/perf_cursor.py",
+      "sha256": "c38762bd78cc55b0f8e3f045e28fa6ab8d7507c62842548e6f52a060691b8a78"
+    },
+    {
+      "bytes": 63882,
+      "import_roots": [
+        "argparse",
+        "contextlib",
+        "dataclasses",
+        "datetime",
+        "hashlib",
+        "json",
+        "os",
+        "pathlib",
+        "re",
+        "stat",
+        "sys",
+        "tempfile",
+        "time",
+        "typing"
+      ],
+      "local_imports": [
+        "bundle/src/arb_runtime_adapter.py",
+        "bundle/src/frozen_bridge.py",
+        "bundle/src/frozen_bridge_binding.py",
+        "bundle/src/record_inputs.py"
+      ],
+      "path": "bundle/src/r7_batch.py",
+      "sha256": "67502af326b6f3c041ec0b9dc8db2c9f1f744fc8a2e7e8ead285f3fec0d66d1d"
+    },
+    {
+      "bytes": 127310,
+      "import_roots": [
+        "argparse",
+        "dataclasses",
+        "datetime",
+        "eth_account",
+        "eth_utils",
+        "fcntl",
+        "hashlib",
+        "http",
+        "json",
+        "os",
+        "pathlib",
+        "re",
+        "record_inputs",
+        "stat",
+        "subprocess",
+        "sys",
+        "tax_scope",
+        "tempfile",
+        "time",
+        "typing",
+        "urllib"
+      ],
+      "local_imports": [
+        "bundle/src/arb_candidate.py",
+        "bundle/src/frozen_bridge.py",
+        "bundle/src/frozen_bridge_binding.py",
+        "bundle/src/record_inputs.py",
+        "bundle/src/sender_primitive.py",
+        "bundle/src/tax_scope.py"
+      ],
+      "path": "bundle/src/arb_runtime_adapter.py",
+      "sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf"
+    },
+    {
+      "bytes": 30699,
+      "import_roots": [
+        "Crypto",
+        "argparse",
+        "eth_utils",
+        "hashlib",
+        "json",
+        "os",
+        "re",
+        "sitecustomize",
+        "sys",
+        "typing"
+      ],
+      "local_imports": [],
+      "path": "bundle/src/frozen_bridge.py",
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+    },
+    {
+      "bytes": 22404,
+      "import_roots": [
+        "dataclasses",
+        "json",
+        "pathlib",
+        "re",
+        "record_inputs",
+        "time"
+      ],
+      "local_imports": [
+        "bundle/src/arb_runtime_adapter.py",
+        "bundle/src/record_inputs.py"
+      ],
+      "path": "bundle/src/tax_scope.py",
+      "sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044"
+    },
+    {
+      "bytes": 13136,
+      "import_roots": [
+        "dataclasses",
+        "json",
+        "os",
+        "pathlib",
+        "tax_scope",
+        "time"
+      ],
+      "local_imports": [
+        "bundle/src/arb_runtime_adapter.py",
+        "bundle/src/tax_scope.py"
+      ],
+      "path": "bundle/src/record_inputs.py",
+      "sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e"
+    },
+    {
+      "bytes": 13099,
+      "import_roots": [
+        "hashlib",
+        "pathlib",
+        "re",
+        "typing"
+      ],
+      "local_imports": [
+        "bundle/src/frozen_bridge.py"
+      ],
+      "path": "bundle/src/frozen_bridge_binding.py",
+      "sha256": "dbe0452de71e0df3e2f1a8a4a460bd9752cbc721ddc8ecc64e1f7805aad02b7c"
+    },
+    {
+      "bytes": 4424,
+      "import_roots": [
+        "eth_utils",
+        "http",
+        "typing",
+        "urllib"
+      ],
+      "local_imports": [],
+      "path": "bundle/src/sender_primitive.py",
+      "sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e"
+    },
+    {
+      "bytes": 55367,
+      "import_roots": [
+        "ast",
+        "dataclasses",
+        "datetime",
+        "eth_utils",
+        "fcntl",
+        "hashlib",
+        "http",
+        "importlib",
+        "json",
+        "os",
+        "pathlib",
+        "re",
+        "stat",
+        "sys",
+        "time",
+        "typing"
+      ],
+      "local_imports": [
+        "bundle/src/r7_batch.py",
+        "bundle/src/sender_primitive.py"
+      ],
+      "path": "bundle/src/arb_candidate.py",
+      "sha256": "853612ccf980ac6c40857d7c963342c98167a7fa7cd7b310468f222650226509"
+    }
+  ],
+  "runtime_import_observation": {
+    "eth_account_loaded": false,
+    "main_called": false,
+    "module_name": "t677_real_import_regression",
+    "network_attempts": 0,
+    "observed_abi": {
+      "implementation": "CPython",
+      "machine": "arm64",
+      "platform": "darwin",
+      "system": "Darwin",
+      "version": "3.13.2"
+    },
+    "observed_local_module_paths_sha256": [
+      {
+        "module": "arb_candidate",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/arb_candidate.py",
+        "sha256": "853612ccf980ac6c40857d7c963342c98167a7fa7cd7b310468f222650226509"
+      },
+      {
+        "module": "arb_runtime_adapter",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/arb_runtime_adapter.py",
+        "sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf"
+      },
+      {
+        "module": "frozen_bridge",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/frozen_bridge.py",
+        "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+      },
+      {
+        "module": "frozen_bridge_binding",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/frozen_bridge_binding.py",
+        "sha256": "dbe0452de71e0df3e2f1a8a4a460bd9752cbc721ddc8ecc64e1f7805aad02b7c"
+      },
+      {
+        "module": "head_gate",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/base/head_gate.py",
+        "sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac"
+      },
+      {
+        "module": "native_wei",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/base/native_wei.py",
+        "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+      },
+      {
+        "module": "r2_sender",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/base/r2_sender.py",
+        "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+      },
+      {
+        "module": "r7_batch",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/r7_batch.py",
+        "sha256": "67502af326b6f3c041ec0b9dc8db2c9f1f744fc8a2e7e8ead285f3fec0d66d1d"
+      },
+      {
+        "module": "record_inputs",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/record_inputs.py",
+        "sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e"
+      },
+      {
+        "module": "sender_primitive",
+        "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle/src/sender_primitive.py",
+        "sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e"
+      }
+    ],
+    "observed_third_party_module_roots": {
+      "Crypto": {
+        "distribution": "pycryptodome",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/Crypto/__init__.py",
+        "sha256": "4051cc37a6a43b5ca1cd6bc08284ba3593831a92f71d9faa46f559eeffe9bd4f"
+      },
+      "annotated_types": {
+        "distribution": "annotated-types",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/annotated_types/__init__.py",
+        "sha256": "4729cbb112941062342a2997c9d943d5f6447c4cd6c03a345289f7cce2a11b54"
+      },
+      "cytoolz": {
+        "distribution": "cytoolz",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/cytoolz/__init__.py",
+        "sha256": "4778451e39d23eb24e7102cc8d0597c8ff4ac47658dee21581d11d85ae759921"
+      },
+      "eth_hash": {
+        "distribution": "eth-hash",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/eth_hash/__init__.py",
+        "sha256": "ad6c4641e1ba23f70786d3ca841aeb74874d064b3cb483e1e36914c1325d5d36"
+      },
+      "eth_typing": {
+        "distribution": "eth-typing",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/eth_typing/__init__.py",
+        "sha256": "9b9e04fabd42fe9d17738a2cee8898f325f76a4fbfd7c9c3e701f03a25abe49b"
+      },
+      "eth_utils": {
+        "distribution": "eth-utils",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/eth_utils/__init__.py",
+        "sha256": "d02aeedf1395fb1f41cb5558d2bb5993c0c9b33b11e22463beaee0ff2162c498"
+      },
+      "pydantic": {
+        "distribution": "pydantic",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/pydantic/__init__.py",
+        "sha256": "e62127278c07bf5384cdd2903f368a69929f3b8a524000bae4e0eb608ebf4bc6"
+      },
+      "pydantic_core": {
+        "distribution": "pydantic-core",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/pydantic_core/__init__.py",
+        "sha256": "9cad6292b75254af606a970aae9bff6e5ae9f0b08089cd63acafa391b60794d2"
+      },
+      "toolz": {
+        "distribution": "toolz",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/toolz/__init__.py",
+        "sha256": "f7d49e00a3888d25c2b691aae94aff3d87d55e65a38e1e9ad553fdc622129c8f"
+      },
+      "typing_extensions": {
+        "distribution": "typing-extensions",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/typing_extensions.py",
+        "sha256": "433d11d170d3a24d2eb065ebc1bfe848cea7e3d7ce68567ab52bea2d4c2f7ed8"
+      },
+      "typing_inspection": {
+        "distribution": "typing-inspection",
+        "path": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/typing_inspection/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "rc": 0,
+    "required_runtime_modules": [
+      "eth_utils",
+      "Crypto"
+    ],
+    "run_called": false,
+    "sitecustomize_loaded": false,
+    "source": "fresh isolated python3 -B child imported original T677 bundle/perf_cursor.py, then passed actual module object and sys.modules to import_perf_only.verify_loaded; no fake third-party modules",
+    "stderr_bytes": 0,
+    "stderr_path": "T677-REAL-IMPORT.stderr",
+    "stdout_path": "T677-REAL-IMPORT.stdout",
+    "stdout_sha256": "d31d00fbb827085dff133b3a9cebf4ed7998b8a8a6f3fc06fa8239dd1bf2c68e",
+    "tested_on": "Mac local only; not Ohio/Linux"
+  },
+  "schema": "T682_DEPENDENCY_BINDINGS/v1",
+  "source_delivery_manifest_sha256": "64dd1b9724de021f2887ba5ad9f505a9c1c6100e8cda3878ab4d8cc642b4e8af",
+  "source_package": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/t677-ohio-cursor-perf-package.tar.gz",
+  "source_package_bytes": 280515,
+  "source_package_sha256": "5df70b637fc3e6fe83dd87af6dcb1a6579fb084ae18fcae027013ebf6bff2dbf",
+  "static_external_import_roots": [
+    "Crypto",
+    "eth_account",
+    "eth_utils",
+    "sitecustomize"
+  ],
+  "static_unobserved_import_roots": [
+    "eth_account",
+    "sitecustomize"
+  ],
+  "unresolved_nonstdlib_import_roots": []
+}

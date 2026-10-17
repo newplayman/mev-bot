@@ -1,0 +1,15 @@
+test_01_original_46_member_tar_installs_byte_identically (__main__.MaterialTests.test_01_original_46_member_tar_installs_byte_identically) ... ok
+test_02_existing_base_and_stage_are_fail_closed (__main__.MaterialTests.test_02_existing_base_and_stage_are_fail_closed) ... ok
+test_03_existing_base_symlink_is_rejected_without_target_change (__main__.MaterialTests.test_03_existing_base_symlink_is_rejected_without_target_change) ... ok
+test_04_parent_symlink_rejected_before_creation (__main__.MaterialTests.test_04_parent_symlink_rejected_before_creation) ... ok
+test_05_traversal_member_rejected_before_any_write (__main__.MaterialTests.test_05_traversal_member_rejected_before_any_write) ... ok
+test_06_member_sha_mismatch_rejected_before_any_write (__main__.MaterialTests.test_06_member_sha_mismatch_rejected_before_any_write) ... ok
+test_07_archive_digest_rejected_before_any_write (__main__.MaterialTests.test_07_archive_digest_rejected_before_any_write) ... ok
+test_08_metadata_does_not_claim_import_or_ohio_runnable (__main__.MaterialTests.test_08_metadata_does_not_claim_import_or_ohio_runnable) ... ok
+test_09_import_only_never_calls_harness_or_sensitive_io (__main__.MaterialTests.test_09_import_only_never_calls_harness_or_sensitive_io) ... ok
+test_10_real_t677_bundle_import_regression_mac_only (__main__.MaterialTests.test_10_real_t677_bundle_import_regression_mac_only) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.446s
+
+OK

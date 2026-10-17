@@ -3068,3 +3068,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T682 | T681required import闭包窄修+原T677真实import回归 | 同gpt-6-luna high；守护73479非模型 | 20261017T005734Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z spec80f570f53696a2cffea814bf078f5514670af9b9539c33eaf5af6d75dc19cfd4；receiver不改/0SSH |
 
 | T683 | receiver0f5独立ACCEPT_STAGE_RECEIVER_ONLY归档 | 原SHA根核同 | 20261017T005853Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t683-t681-receiver-only-technical-acceptance-20261017T005853Z；等T682冻结后T2自核/当前不执行 |
+
+| T684 | T682总清单SHA0差/receiver0f5未改/真T677仅import回归齐，待根审 | 原件请求交齐 | 20261017T010732Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t684-t682-import-closure-root-review-request-20261017T010732Z；无Ohio执行 |

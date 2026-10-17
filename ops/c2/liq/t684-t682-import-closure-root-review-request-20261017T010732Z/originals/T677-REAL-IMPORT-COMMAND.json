@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-B",
+    "-c",
+    "import importlib.util,json,socket,sys; from pathlib import Path; sys.dont_write_bytecode=True; deny=lambda *a,**k: (_ for _ in ()).throw(RuntimeError('TEST_NETWORK_BLOCKED')); socket.create_connection=deny; [setattr(socket.socket,n,deny) for n in ('connect','connect_ex','send','sendall','sendto','sendmsg') if hasattr(socket.socket,n)]; hs=importlib.util.spec_from_file_location('t682_import_helper_regression','/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence/import_perf_only.py'); h=importlib.util.module_from_spec(hs); hs.loader.exec_module(h); bundle=Path('/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t677-t672-profiler-cursor-performance-package-luna-high-20261017T003438Z/evidence/bundle'); calls=[]; sys.setprofile(lambda f,e,a: calls.append(f.f_code.co_name) if e=='call' and f.f_globals.get('__name__')=='t677_real_import_regression' and f.f_code.co_name in ('main','run') else None); ts=importlib.util.spec_from_file_location('t677_real_import_regression',bundle/'perf_cursor.py'); t=importlib.util.module_from_spec(ts); ts.loader.exec_module(t); sys.setprofile(None); r=h.verify_loaded(t,bundle,sys.modules); r.update({'scope':'MAC_LOCAL_T677_IMPORT_ONLY_NOT_OHIO','main_called':('main' in calls),'run_called':('run' in calls),'network_attempts':t.NETWORK_ATTEMPTS,'eth_account_loaded':('eth_account' in sys.modules)}); print(json.dumps(r,sort_keys=True))"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/evidence",
+  "environment": {
+    "PATH": "/opt/homebrew/Caskroom/codex/0.162.1/codex-path:/Users/bendu/.local/bin:/Users/bendu/.local/bin:/Users/bendu/.grok/bin:/Users/bendu/.opencode/bin:/Users/bendu/.mavis/bin:/Users/bendu/.local/bin:/Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/usr/local/go/bin:/opt/homebrew/bin:/Volumes/My Passport/Local-Migrations/codex-t2/home/tmp/arg0/codex-arg02G44oy:/opt/homebrew/Caskroom/codex/0.162.1/codex-path:/Users/bendu/.local/bin:/Users/bendu/.grok/bin:/Users/bendu/.opencode/bin:/Users/bendu/.mavis/bin:/Library/Frameworks/Python.framework/Versions/3.13/bin:/Volumes/My Passport/Local-Migrations/codex-t2/home/tmp/arg0/codex-arg0W5dv3T:/Volumes/My Passport/Local-Migrations/codex-t2/bin:/Users/bendu/.foundry/bin:/Users/bendu/.foundry/bin",
+    "PYTHONPATH": "unset",
+    "TMPDIR": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t682-t681-import-runtime-closure-same-luna-high-20261017T005734Z/tmp",
+    "inherited_variables": [],
+    "python_bytecode": "-B; sys.dont_write_bytecode=True"
+  },
+  "returncode": 0,
+  "stderr_bytes": 0,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_bytes": 6007,
+  "stdout_sha256": "d31d00fbb827085dff133b3a9cebf4ed7998b8a8a6f3fc06fa8239dd1bf2c68e"
+}

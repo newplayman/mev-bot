@@ -1,0 +1,50 @@
+{
+  "artifacts": {
+    "DEPENDENCY-BINDINGS.json": {
+      "bytes": 10675,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/DEPENDENCY-BINDINGS.json",
+      "sha256": "b5755b04ccc774140af114acc234bd5c9fc0cc4df2fff11159dd4771516f859c"
+    },
+    "EXECUTION-BINDINGS.json": {
+      "bytes": 6157,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/EXECUTION-BINDINGS.json",
+      "sha256": "28d9eff7ee6e1a61c08ec9407088810537c291b0d1ab818b75c39550ed409721"
+    },
+    "TOTAL-MANIFEST.json": {
+      "bytes": 2980,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/TOTAL-MANIFEST.json",
+      "sha256": "512d5ef9663ffb4f6ea6be560597ee837f3103e90b8bd2faf40f1dd909800d18"
+    },
+    "import_perf_only.py": {
+      "bytes": 4167,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/import_perf_only.py",
+      "sha256": "1685feefd04b40f989c19a5a78016460d8b435e243ddfa405a1de2bface25386"
+    },
+    "receive_perf_package.py": {
+      "bytes": 11356,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/receive_perf_package.py",
+      "sha256": "0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13"
+    },
+    "test_perf_execution_materials.py": {
+      "bytes": 8029,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/test_perf_execution_materials.py",
+      "sha256": "aaceaef7e9fff0d904bc70482ade9ae7cee7bb36782a8b17fcba067b818ef846"
+    },
+    "test_perf_execution_materials.rc": {
+      "bytes": 2,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/test_perf_execution_materials.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "test_perf_execution_materials.stderr": {
+      "bytes": 1352,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/test_perf_execution_materials.stderr",
+      "sha256": "b0fa4f333e3d6020fa4ac4b862b5c749cda9db6d9ce3d4199eecea6c03bfd959"
+    },
+    "test_perf_execution_materials.stdout": {
+      "bytes": 1257,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/test_perf_execution_materials.stdout",
+      "sha256": "643a435053fb1881f70388144bef5fc1df762ad7cf3391a31f08001a748fa3a7"
+    }
+  },
+  "source": "read-only T681 output; no files modified"
+}

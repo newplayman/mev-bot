@@ -1,0 +1,23 @@
+{
+  "scope": "INTEGRITY_ONLY_PENDING_ROOT_COMPONENT_REVIEW",
+  "manifest_checked": 21,
+  "SHA_errors": [],
+  "receiver_original_accepted_sha256": "0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13",
+  "importer_sha256": "c1b542dce97ed9ed42a4436e8a4f39c0f9ccd6b132e8d866cc1b028964dc0c50",
+  "real_import_status": "IMPORT_ONLY_NOT_PERF_NOT_C4",
+  "real_import_scope": "MAC_LOCAL_T677_IMPORT_ONLY_NOT_OHIO",
+  "real_import_abi": {
+    "implementation": "CPython",
+    "machine": "arm64",
+    "platform": "darwin",
+    "system": "Darwin",
+    "version": "3.13.2"
+  },
+  "eth_account_loaded": false,
+  "main_called": false,
+  "run_called": false,
+  "network_attempts": 0,
+  "actual_Linux_import_not_done": true,
+  "no_remote_stage": true,
+  "not_Ohio_perf_or_C4": true
+}

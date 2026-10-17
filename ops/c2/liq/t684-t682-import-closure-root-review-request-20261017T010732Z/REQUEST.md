@@ -1,0 +1,3 @@
+T1K：T682同作者自然退出，receiver保持0f5cc64d，仅import/helper测试及必要binding字段改。完整helper/diff/原Mac真实T677仅import回归和10tests原件已齐；请沿现有窄审复核，不重复派审。实际Linux import/stage/PERF均未执行，metadata不能冒import。
+
+新importer SHA c1b542dce97ed9ed42a4436e8a4f39c0f9ccd6b132e8d866cc1b028964dc0c50；真实module回归显示eth_utils/Crypto加载、eth_account不加载、main/run均false、network0。
