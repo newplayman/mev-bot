@@ -1,0 +1,15 @@
+{
+  "source_path": "/Users/bendu/.codex/sessions/2026/10/17/rollout-2026-10-17T02-18-39-01a145f0-00be-7f52-9eda-2946d4cf4d74.jsonl",
+  "payload_type": "custom_tool_call_output",
+  "call_id": "call_0c9b6554c5b44b4d9d5106521d81bd4b",
+  "source_line_bytes": 13070,
+  "source_line_LF_sha256": "20c21b85f0b5a39a9747c65748a4b11a8b48d3127c7a4d59e924f07ad5c67d1f",
+  "selected_chunk_id": "9f824f",
+  "selected_exit_code": 0,
+  "selected_stdout_bytes": 7325,
+  "selected_stdout_sha256": "9db3422aa1ebf0719f6f612b74a747801128f894eeddf04242028cc8df2393ad",
+  "only_selected_exec_output_archived": true,
+  "other_pane_output_not_used": true,
+  "classification": "METADATA_SOURCE_HASH_ONLY_NOT_IMPORT_PROOF",
+  "no_new_remote_execution": true
+}

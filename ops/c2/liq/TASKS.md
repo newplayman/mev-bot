@@ -3061,3 +3061,6 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T678 | T1K技术裁定归档：ACCEPT_DATA_COMPONENT排除旧package；余1冻结 | 原文/范围核同 | 20261017T003828Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t678-t669-t670-t1k-technical-ruling-20261017T003828Z；税审T1K所有不重复派 |
 
 | T679 | T677组件接受归档；执行材料补齐最小范围已交 | 准确venv候选/版本SHA证据方案/固定目录stage | 20261017T004522Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t679-perf-dependency-stage-minimal-scope-20261017T004522Z；0SSH/安装/执行；traffic到期闭环 |
+
+| T680 | Root指定chunk9f824f依赖stdout精确归档 | 无新探测 | 20261017T004906Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t680-root-linux-dependency-metadata-exact-chunk-20261017T004740Z；metadata非import |
+| T681 | 固定46包receiver/确切argv/依赖绑定本地准备 | 新gpt-6-luna high；守护67578非模型 | 20261017T004906Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z specf50483cc74783d0407accc20740d872ad5d3acefbb7524caf65a24b3d72f9b39；不重复依赖探测 |
