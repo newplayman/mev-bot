@@ -1,0 +1,1 @@
+T681 receiver独立luna ACCEPT_STAGE_RECEIVER_ONLY：0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13，46成员与T677 tar/MEMBERS/manifest逐字节全同，framing正确，先全验后固定base/stage独占写，不含run-out。Root亦读全码、实际local/remote bootstrap compileOK。此为技术接受，先等import-only窄修冻结后统一给T2做非资金stage/import自核，尚不启动Ohio。

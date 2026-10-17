@@ -1,0 +1,11 @@
+{
+  "verdict": "ACCEPT_STAGE_RECEIVER_ONLY",
+  "authority": "T1K current ruling / existing independent luna review",
+  "receiver_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t681-perf-execution-materials-receiver-luna-high-20261017T004906Z/evidence/receive_perf_package.py",
+  "receiver_sha256": "0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13",
+  "package_sha256": "5df70b637fc3e6fe83dd87af6dcb1a6579fb084ae18fcae027013ebf6bff2dbf",
+  "regular_members": 46,
+  "does_not_create_run_out": true,
+  "wait_import_only_T682_freeze_before_T2_nonfunds_selfcheck": true,
+  "not_remote_stage_or_Ohio_start_permission": true
+}
