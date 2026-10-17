@@ -1,0 +1,118 @@
+# (a) 代币零税静态证明 —— 一级裁决：范围、判据、白名单
+
+> 一级 T1L，2026-10-17T06:00Z。配合 `../T1L-SENDER-T595-A-REVIEW-20261017T0530Z/REVIEW.md` 与 `CHANGE-SPEC-B.md`。
+> 本文确定**首轮的代币与池白名单**，以及我将据以判定 `PROVEN_ZERO_TAX` 的**判据**。
+> 逐代币的最终 PASS/FAIL 在 §5，待字节码提取原件到齐后填入；**在 §5 填满之前本裁决不构成任何放行**。
+
+---
+
+## 1. 为什么 (a) 不需要改代码
+
+`src/record_inputs.py:129-154` 的 `_qualify_sender_asset_registry` 已经是一个按代币的零税闸，且已在生产路径上（`qualify_route` 与 `derive_intent` 都调它）。它要求 `inputs['qualification']['tokens']` 每行 `state == "PROVEN_ZERO_TAX"`，且其引用的每份原件逐字段满足：
+
+| 字段 | 必须等于 |
+|---|---|
+| `schema` | `rh-asset-tax-proof/v1` |
+| `chain_id` | `4663` |
+| `token` | 该代币地址（小写） |
+| `state` | `PROVEN_ZERO_TAX` |
+| `origin` | `primary` |
+| `evidence_kind` | `asset_tax_gate` |
+
+此外：路线每条腿的 `token_in`/`token_out` 都必须在 admitted 集合内，否则 `ROUTE_TAX_PROOF_MISSING`；`qualification['approved_v3_pools']` 必须与 `config.approved_v3_pools` **完全相等**，且每条腿的池都在其中，否则 `ROUTE_POOL_QUALIFICATION_MISMATCH`。
+
+**结论：(a) 是补原件 + 收窄白名单，零代码改动。** 这也意味着 (a) 的风险面比 (b) 小得多，可以先落地。
+
+---
+
+## 2. 首轮代币白名单（3 个）
+
+依据：2026-10-16T21:09Z–2026-10-17T00:45Z 影子 run `20261016T210926Z` 的 31 条 would-send，逐条用 `universe.json` 反查池与代币（样本池原件 `ops/c2/liq/t1l-posthoc-pop-20261017T0455Z/would-send-events-31.jsonl`，SHA256 `836391bcec92ec3bf061e6324093f118b6947f396ee05736ebd6ef94bbf92cbe`）。
+
+| 代币 | 出现在 31 条中 | T423 税表状态 |
+|---|---|---|
+| `0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73`（RH WETH） | 31 | `ZERO_TAX_OBSERVED`, `exact_tax_bps=0` |
+| `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` | 22 | `ZERO_TAX_OBSERVED`, `exact_tax_bps=0` |
+| `0x2E8c31162b855A2ffa90F6F8634643Ad6F111e18` | 13 | `ZERO_TAX_OBSERVED`, `exact_tax_bps=0` |
+
+T423 的 `proofscope` 是 `TRANSFER_SCREEN`，是筛查不是生产证明 —— 这正是 §4 判据要补上的那一层。
+
+## 3. 首轮池白名单（11 个，全 V3）
+
+把 31 条路线限制为"代币 ⊆ §2 三个"**且所有腿 kind=V3**后，得到 **9 条路线、11 个池**。
+（原先按代币筛出 12 条，其中 **3 条含一条 V2 腿**被我剔除 —— 池 `0x4c84F2CF264D561B8441C14Ec2306e1bCeA6cfba` 的 `kind` 是 `V2`、无 `fee_pips`/`tick_spacing`。授权原文规定首轮仅纯 V3、所有腿 venue=3，含 V2 候选须由解码器 fail-closed 拒绝且不计发送次数，故不得进白名单。）
+
+`approved_v3_pools`（**必须与 `config.approved_v3_pools` 逐项相等，顺序不限，不得多也不得少**）：
+
+| 池 | fee_pips | tick_spacing | code_hash |
+|---|---|---|---|
+| `0x0759985D218520B758d257D17C8b1e8050adf42C` | 150 | 200 | `0x880456b9b38fe0743ca5fb71155ff5ebb28dd0a65baf05e4dcd109dc217dccef` |
+| `0x153cd4CDAAa208C30cFFa65A8ca168c72eA3f4df` | 2540 | 200 | `0x880456b9b38fe0743ca5fb71155ff5ebb28dd0a65baf05e4dcd109dc217dccef` |
+| `0x16679e2ac1A798865eCf1c1639e67693ddB1C220` | 77 | 10 | `0xda57657ec68ddfb0987ba1352a44cefe40433e55585f3e4555b8ced4bbeb540d` |
+| `0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca` | 100 | 1 | `0x3298b5dd4e6f115074c526a55ad05a36fd73a0034ac22ec6cbaab32cc9c1e8d2` |
+| `0x61e1210D8826d9B83702A5C833BBB541eB67B9D6` | 2000 | 40 | `0xede1f83eeb5ebee03f939ef0904b18aff60632c90d887e68455024b306460315` |
+| `0x647bfD55CC873F3a4165064CF423D505D95289CD` | 2000 | 1 | `0x700cee14f1e53ea97cd5fc495e2525777425faa027c36323295225b0f371c76e` |
+| `0x8C6A1726427e088575D39d6f0e2Ff6bD892b3FEa` | 2000 | 10 | `0xda57657ec68ddfb0987ba1352a44cefe40433e55585f3e4555b8ced4bbeb540d` |
+| `0xC2eD0B7255182D216da1904DCA43919a14A80bDe` | 500 | 10 | `0xaa5184689e100c1542de609e8d9bd65fe1de69d9ccc542b67cb613b5ea43dfc6` |
+| `0xc4a21f9d6485FC5893DD4A491B320a83DAF4Da1D` | 10000 | 200 | `0x835e0c486fda16ef0986fc4ea64080580cbadc8fefed60d9a1c8db62c5c905bb` |
+| `0xD78480CAFEf722D75519e13B9f516e5704D0D659` | 3000 | 60 | `0x6f5d42ffbd440bd958c2f00b7e6c453e4d00af4aa097b2f470da3733a81bbcb0` |
+| `0xF4D0171f995D576b972Aa982080eAf4dA456Cf9e` | 50 | 10 | `0xb8d2e89a3cbe0ba9660e19c12dd8f43a26570d6e62e235309805013fb5f415c1` |
+
+这 11 个池涉及的代币恰好是 §2 的 3 个，无外溢。
+
+**首轮机会量（这 9 条，3 小时 36 分窗口内）**：净利 min `1.744e13`、中位 `7.059e13`、max `4.813e15`、合计 `5.313e15` wei。约 2.5 条/小时 → 20 笔的次数上限大约对应 8 小时影子，不会一开跑就打满。
+
+---
+
+## 4. 我判定 `PROVEN_ZERO_TAX` 的判据
+
+对 §2 每个代币，必须同时满足 A–E。**任何一项做不到就是 FAIL，不许用"观测到零税"顶替。**
+
+**A. 代码身份锚定。** 在一个固定查询块 N（带 N 的十进制、十六进制与 block hash）取 `eth_getCode`，记录 runtime 字节长度、`sha256` 与 `keccak256`。原件必须含该次 JSON-RPC 的逐字请求与响应。
+
+**B. 代理闭包完整。** 读 EIP-1967 实现槽 `0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc`；另须记录 OZ legacy 槽 `0x7050c9e0…` 与 EIP-1822 槽 `0xc5f16f0f…` 的值（零或非零）。槽非零则对实现地址递归重做 A、B，直到实现槽为零。**三个槽全零才可判 DIRECT。** 槽全零不等于没有别的代理方式 —— 若在 D 的反汇编里出现 `DELEGATECALL`，则必须把其目标解析清楚，否则 FAIL。
+
+**C. 选择器齐备。** 分发表里必须有 `0xa9059cbb`(transfer)、`0x23b872dd`(transferFrom)、`0x70a08231`(balanceOf)、`0x18160ddd`(totalSupply)。缺 transfer/transferFrom 的合约不是我们以为的 ERC-20，FAIL。
+
+**D. transfer / transferFrom 可达切片无扣费证据。** 从各自入口做静态可达性收集，逐条满足：
+1. 切片内**没有任何对转账金额做缩减的算术**：不得出现 `MUL`/`DIV`/`MOD`/`EXP` 作用在转账金额上；`SUB` 只允许出现在"余额 − 金额"与"授权额 − 金额"这类**恒等守恒**的位置，且必须能指出对应的 `SSTORE` 槽。
+2. 切片内每个 `SSTORE` 都能归因到：发送方余额、接收方余额、授权额（transferFrom）这三类之一。**出现无法归因的 `SSTORE` 即 FAIL**（那是费用累计、黑名单标记或重基计数的典型位置）。
+3. 切片内不得出现 `CALL`/`DELEGACALL`/`STATICCALL` 到非白名单地址（即不得有转账钩子、路由回调、费用分发）。出现即 FAIL。
+4. 切片内 `LOG*` 必须只有标准 `Transfer`（topic0 = `keccak("Transfer(address,address,uint256)")`）与 transferFrom 的 `Approval`。多出来的事件要能解释，否则 FAIL。
+5. **`UNRESOLVED_JUMP` 数量必须为 0。** 有一个解析不出的跳转，就等于有一段我没看过的代码，一律 FAIL —— 不接受"覆盖率 95% 应该没问题"。
+
+**E. 费率常量扫描。** 切片内 1..100000 范围的 `PUSH` 常量全部列出。出现 100 / 250 / 300 / 500 / 1000 / 10000 这类典型 bps 值且无法解释其用途的，FAIL。
+
+**另外三条程序性要求：**
+- 原件必须由非我本人产出（本轮由 agy/gemini 做机械提取），我只做判定；提取脚本与其输出一并入证，且**反汇编必须可复现**（重跑一次字节一致）。
+- 代币代码在首轮期间可能变。`sim_assert.prepare`（见 CHANGE-SPEC-B §3.1）每笔签前都会用 `eth_getCode` 的 keccak 与本裁决登记的 `runtime_keccak256` 比对，不符即拒。**所以本裁决的有效性绑定在代码哈希上，不绑定时间。**
+- 11 个池的 `code_hash` 同样由 `sim_assert.prepare` 每笔核对，与本裁决 §3 表格登记值不符即拒。
+
+---
+
+## 5. 逐代币判定
+
+**状态：待原件。** 机械提取已派给 agy（gemini-3.8-flash high，spec `SPEC-T1L-TOKEN-CODE-EXTRACT.md`，工作树 `wt-liq-t1l-inventory-20261017T0500Z`），交付物为 `t1l-token-code-20261017/REPORT.md` 及逐地址原件。
+
+| 代币 | A 身份 | B 代理闭包 | C 选择器 | D 切片 | E 常量 | 判定 |
+|---|---|---|---|---|---|---|
+| `0x0Bd7D308…`（WETH） | 待 | 待 | 待 | 待 | 待 | **PENDING** |
+| `0x5fc5360D…` | 待 | 待 | 待 | 待 | 待 | **PENDING** |
+| `0x2E8c3116…` | 待 | 待 | 待 | 待 | 待 | **PENDING** |
+
+已知旁证（来自 `LIMITATIONS-T595.md`，**不作为本裁决证据，仅供交叉核对**）：WETH `0x0bd7d308…` 是代理，runtime 2202 B，实现 `0xc6b81b429797e0f555440b70cd99e032d7ae947e`，实现代码 6961 B；`0x5fc5360d…` 是代理，runtime 170 B，实现 `0x68184c449e1a8f34fa18d289737129fd27b66f8f`，代码 18644 B。第三个代币 `0x2E8c3116…` 此前没有定位过代码证据，是本轮的新工作量。
+
+**§5 填满且三行全 PASS 之前，不得生成任何 `rh-asset-tax-proof/v1` 原件，不得把 `state` 写成 `PROVEN_ZERO_TAX`。**
+
+---
+
+## 6. 与授权原文的关系
+
+现行 `USER-AUTH-FINAL.txt`（SHA `7d241507a03179e2…`）第 5 条把放行绑定在"逐候选 FULL_SWAP_BALANCE_ATTRIBUTION 证据包"的终审上，而该闸已被 A 审判定不可满足。换成 (a)+(b) 需要用户本人在 t2-liq 贴一段新的授权原文，其中至少要覆盖：
+
+1. 把生产税闸的判据由"逐候选全额余额归因证据包"改为 (a) 按代币静态零税证明 + (b) 逐候选 `eth_simulateV1` 真实断言，两者**并列必过**；
+2. 首轮代币白名单 = §2 的 3 个，池白名单 = §3 的 11 个，仅纯 V3，不得在本轮内扩充；
+3. 明确 `eth_simulateV1` 断言只排除"报价本身是假的"，**不保证**下一个块仍能成交 —— 竞争失败由 `min_profit` 地板与 status0 熔断承担；
+4. 其余资金闸、次数帽、日/累计 gas 帽、余额底线、熔断、扩展账本记账规则、`rh_official` 单路由、回执 ≥15 确认等**全部沿用不变**。
+
+**这段原文不由我起草**（一级不代写资金授权文字）。c2（codex）已无额度，建议由 agy 按本裁决与 CHANGE-SPEC-B 起草，我逐 SHA 审后交用户贴出。
