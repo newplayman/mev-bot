@@ -1,0 +1,40 @@
+{
+  "self_excluded": true,
+  "files": [
+    {
+      "path": "remote_single_get_readonly.py",
+      "bytes": 2340,
+      "sha256": "fe629c83a6773ab4c36ea9369cc98d888c4c968f879f4f85988427ecc92923f2"
+    },
+    {
+      "path": "stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "response-body.bin",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "stdout-original.bin",
+      "bytes": 676,
+      "sha256": "309b5df66049c7612201470642f94852cd4cd71be0ecc59f232fe91ec6ede471"
+    },
+    {
+      "path": "rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "execution.json",
+      "bytes": 449,
+      "sha256": "e42157e1abbde3ceb48f60179af8eea16feb2ccd181904214c60ceacf0e6e7ee"
+    },
+    {
+      "path": "HTTP-METADATA.json",
+      "bytes": 676,
+      "sha256": "309b5df66049c7612201470642f94852cd4cd71be0ecc59f232fe91ec6ede471"
+    }
+  ]
+}
