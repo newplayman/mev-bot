@@ -3046,3 +3046,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T670 | 排队：T669退出后非作者sol/high定向独审 | 非模型守护44746，新gpt-6.1-sol high | 20261017T001321Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t670-t669-re2-hex-nonauthor-sol-high-20261017T001321Z speca75df16134a16310d9d913252774887838c5695a1c8880726da1dc22c74d96c0；0RPC |
 
 | T671 | T669完整性SHA0差/仅hex一语句，T67047282实际独审中 | 根核，不冒独审通过 | 20261017T001934Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t671-t669-re2-component-integrity-t670-running-20261017T001934Z；0RPC/新许可 |
+
+| T672 | T665累计REJECT后唯一early-stat/alias窄修 | 新gpt-6-luna high；启动守护50312非模型 | 20261017T002130Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z spec88a9a36328fb9bac917d826c7a5f0238dddd58a7b4471330ec9cf787e54d28df；后sol审/0生产 |

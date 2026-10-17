@@ -1,0 +1,14 @@
+{
+  "task": "T672",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "fresh_session": true,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t665-cursor-batch-window-bounded-headroom-luna-high-20261016T235856Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t672-readonly-early-key-stat-identity-luna-high-20261017T002130Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T672-C4-EARLY-KEY-STAT-IDENTITY-ONLY-20261017T002130Z.md",
+  "spec_sha256": "88a9a36328fb9bac917d826c7a5f0238dddd58a7b4471330ec9cf787e54d28df",
+  "stage": "EARLY_METADATA_AUDIT_OFFLINE_ONLY",
+  "zero_rpc_ssh_production": true,
+  "guard_pid_nonmodel": 50312
+}
