@@ -1,0 +1,239 @@
+{
+  "member_count": 46,
+  "members": [
+    {
+      "bytes": 1264,
+      "path": "bundle/ARGV-DRAFT.json",
+      "sha256": "7f7875673593b7d6ba8d1db9e0566d4c25806c1c23aa59061dba48db42a2a687"
+    },
+    {
+      "bytes": 989,
+      "path": "bundle/INPUT-SOURCE-EVIDENCE.json",
+      "sha256": "eda7beda51dda9df0eb656ba743d64d1e67f34d9a31df3e24c35c5b74553e97c"
+    },
+    {
+      "bytes": 2076,
+      "path": "bundle/NINE-PINS-T665.json",
+      "sha256": "2aa2754099718ed5688bf68bed0ab79f6fd8e5952eb846221559bd8460ecfa02"
+    },
+    {
+      "bytes": 10193,
+      "path": "bundle/PACKAGE-MANIFEST.json",
+      "sha256": "43c74a685ae9bed8700314dea6e1c370835c5c7c0514915fcd0f663d4a20d040"
+    },
+    {
+      "bytes": 15998,
+      "path": "bundle/T672-SOURCE-MANIFEST.json",
+      "sha256": "31080e52bad7b243ed7116ed7745d8ac081fa09cd14d2a1f30bd6d934c1880bf"
+    },
+    {
+      "bytes": 1394,
+      "path": "bundle/perf-config.json",
+      "sha256": "cc2239c9a5dc5f270cca7d16294b907b38bef8ae8ad3efe8dd48682bc61d9572"
+    },
+    {
+      "bytes": 617,
+      "path": "bundle/perf-cursor-policy.json",
+      "sha256": "53dbd40f30f092f10885c14cccae515b56f85ea9fd49288cdfaa65041551871d"
+    },
+    {
+      "bytes": 6430,
+      "path": "bundle/perf_cursor.py",
+      "sha256": "c38762bd78cc55b0f8e3f045e28fa6ab8d7507c62842548e6f52a060691b8a78"
+    },
+    {
+      "bytes": 55367,
+      "path": "bundle/src/arb_candidate.py",
+      "sha256": "853612ccf980ac6c40857d7c963342c98167a7fa7cd7b310468f222650226509"
+    },
+    {
+      "bytes": 127310,
+      "path": "bundle/src/arb_runtime_adapter.py",
+      "sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf"
+    },
+    {
+      "bytes": 45076,
+      "path": "bundle/src/base/create_entrypoint-audited-reference.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    {
+      "bytes": 70090,
+      "path": "bundle/src/base/early_smoke.py",
+      "sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+    },
+    {
+      "bytes": 10652,
+      "path": "bundle/src/base/head_gate.py",
+      "sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac"
+    },
+    {
+      "bytes": 39928,
+      "path": "bundle/src/base/native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+    },
+    {
+      "bytes": 25026,
+      "path": "bundle/src/base/r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    {
+      "bytes": 14231,
+      "path": "bundle/src/base/runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "bytes": 45076,
+      "path": "bundle/src/create_entrypoint.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    {
+      "bytes": 30699,
+      "path": "bundle/src/frozen_bridge.py",
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+    },
+    {
+      "bytes": 13099,
+      "path": "bundle/src/frozen_bridge_binding.py",
+      "sha256": "dbe0452de71e0df3e2f1a8a4a460bd9752cbc721ddc8ecc64e1f7805aad02b7c"
+    },
+    {
+      "bytes": 10652,
+      "path": "bundle/src/head_gate.py",
+      "sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac"
+    },
+    {
+      "bytes": 14533,
+      "path": "bundle/src/initcode.bin",
+      "sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+    },
+    {
+      "bytes": 19312,
+      "path": "bundle/src/native_ledger_rebuild.py",
+      "sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8"
+    },
+    {
+      "bytes": 39928,
+      "path": "bundle/src/native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+    },
+    {
+      "bytes": 25026,
+      "path": "bundle/src/r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    {
+      "bytes": 63882,
+      "path": "bundle/src/r7_batch.py",
+      "sha256": "67502af326b6f3c041ec0b9dc8db2c9f1f744fc8a2e7e8ead285f3fec0d66d1d"
+    },
+    {
+      "bytes": 30455,
+      "path": "bundle/src/r7_extension_bootstrap_once.py",
+      "sha256": "e00c6b66c93b9eea9a81139c19aabe0be80622af2cb6fd90379df0de69cb5a08"
+    },
+    {
+      "bytes": 13136,
+      "path": "bundle/src/record_inputs.py",
+      "sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e"
+    },
+    {
+      "bytes": 14231,
+      "path": "bundle/src/runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "bytes": 4424,
+      "path": "bundle/src/sender_primitive.py",
+      "sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e"
+    },
+    {
+      "bytes": 22404,
+      "path": "bundle/src/tax_scope.py",
+      "sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044"
+    },
+    {
+      "bytes": 11958,
+      "path": "bundle/src/test_t626_component.py",
+      "sha256": "3c5348595649c421700f4d4dc1142f0550fd95b4c3d452140cc1e521ad2ed014"
+    },
+    {
+      "bytes": 82539,
+      "path": "bundle/src/test_t638_startup_bootstrap.py",
+      "sha256": "822c4e4869f2306e5e0d61daeac8883668104758e92ba08948404c4952dbddcf"
+    },
+    {
+      "bytes": 2175,
+      "path": "bundle/src/tests/offline_cli_entry.py",
+      "sha256": "221fa392a5d51c261e831c25ca1589c7cad9aae498f28833e8fcd29e5302be80"
+    },
+    {
+      "bytes": 7461,
+      "path": "bundle/src/tests/synthetic_scope_support.py",
+      "sha256": "41093f8efb37a330b7a62116ea91aee79ec158619fd36bed41ad0ec274874e13"
+    },
+    {
+      "bytes": 13327,
+      "path": "bundle/src/tests/test_bridge_integration.py",
+      "sha256": "9853cc9d3215b3091cb1da107b4ef76ecb8807ce4f1fc63de8ca11c996836c6a"
+    },
+    {
+      "bytes": 5897,
+      "path": "bundle/src/tests/test_runtime_bridge_adapter.py",
+      "sha256": "34e5385b8afdb767363f317292cd52a1a90ab33df52aa2fde4af0f6c8d663595"
+    },
+    {
+      "bytes": 14996,
+      "path": "bundle/src/tests/test_t500_native_rebase.py",
+      "sha256": "07f6494a730c4a18c090fed7dd121ace0497d78ce417fae7bb20b7890a3fce88"
+    },
+    {
+      "bytes": 16899,
+      "path": "bundle/src/tests/test_t506_r4_policy_and_tightening.py",
+      "sha256": "2984ee9064bd7cabe30ece19f7cf422deccdf32b84293553464a3fe0699f17f8"
+    },
+    {
+      "bytes": 13277,
+      "path": "bundle/src/tests/test_t518_native_loader_authority.py",
+      "sha256": "7ab01ee27ff960349363d3aeb5b51818dab5c9f46156a4ba52aa2566744522c8"
+    },
+    {
+      "bytes": 15145,
+      "path": "bundle/src/tests/test_t538_nonce_authority.py",
+      "sha256": "a13632aa784d889d518f29e8a7e85d1cf3f0a1f537e8ea528269d6686f3a271f"
+    },
+    {
+      "bytes": 24052,
+      "path": "bundle/src/tests/test_t545_two_attempt_serial_sender.py",
+      "sha256": "8d7a250dde722b3c78f87c366ea5414c53ac5174390155727f8ce7a8dd03d097"
+    },
+    {
+      "bytes": 29075,
+      "path": "bundle/src/tests/test_t566_counterexamples.py",
+      "sha256": "daa844b7cf46471fad3b198ac797ad8907da5fd467808244ba672e6f7959cfd4"
+    },
+    {
+      "bytes": 13047,
+      "path": "bundle/src/tests/test_t566_r7_contract.py",
+      "sha256": "049df101e7781f12f659926d9ce3712f7542eb1fdb1788d72d719b611b6f7d4e"
+    },
+    {
+      "bytes": 37773,
+      "path": "bundle/src/tests/test_t579_complete_cli.py",
+      "sha256": "ec17b7ddaf9885aed597dd0922368ad20b7b32987e4c860e487f88915acfd5a7"
+    },
+    {
+      "bytes": 12548,
+      "path": "bundle/src/tests/test_t595_scope.py",
+      "sha256": "fb106c27cc0dab559c919fe411c30ac53c131fc80e7de0c6d78b872a49f5b5c2"
+    },
+    {
+      "bytes": 5959,
+      "path": "bundle/tests/test_perf_cursor.py",
+      "sha256": "f9c4f4d4919b8fc14b13c48038b455c06f3536a2612aa81b23024b6eac101579"
+    }
+  ],
+  "package_sha256": "5df70b637fc3e6fe83dd87af6dcb1a6579fb084ae18fcae027013ebf6bff2dbf",
+  "receiver_sha256": "0f5cc64d00ecd4f4eb25a9369a6b7410290872500805178c963c2e9d919f9d13",
+  "result": "PASS_LOCAL_ARCHIVE_MEMBERS_MATCH_RECEIVER_ALLOWLIST",
+  "stage_stdin_sha256": "8055cf5435884b399587e139c06bd3230e6d0c7b495f6a88840cdf623fe0faed"
+}

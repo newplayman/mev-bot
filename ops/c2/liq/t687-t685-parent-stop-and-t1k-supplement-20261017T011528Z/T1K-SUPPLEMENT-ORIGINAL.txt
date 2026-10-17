@@ -1,0 +1,1 @@
+Root已独立只读核T685停点：Ohio parent dev66305/ino305778 uid=gid1000 mode0775；ubuntu组显式成员[]，主组成员UID只有[1000]，base不存在。Root原“组不可写”追加条件对同一执行用户组过严，已向T2发当前补充裁定：不改权限，重新身份/组成员同且无他写/链接/base不存在才继续原stage/import各未执行一次；Python按原helper3.14.4，禁自加3.12.3。请将补充与停点原件归档，非资金/不批PERF。

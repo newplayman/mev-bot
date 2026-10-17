@@ -1,0 +1,35 @@
+{
+  "stage": {
+    "local_producer_argv": [
+      "/home/ubuntu/probe_venv/bin/python3",
+      "-c",
+      "import pathlib,struct,sys; p=pathlib.Path(\"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t685-t1-stage-import-technical-record-20261017T010857Z/stage.stdin.bin\"); b=p.read_bytes(); sys.stdout.buffer.write(b)"
+    ],
+    "remote_argv": [
+      "/usr/bin/ssh",
+      "-T",
+      "-i",
+      "$HOME/.ssh/aws-rh.pem",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectionAttempts=1",
+      "-o",
+      "ConnectTimeout=10",
+      "ubuntu@18.188.1.151",
+      "/home/ubuntu/probe_venv/bin/python3 -B -c 'import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<receiver>\",\"exec\"))'"
+    ],
+    "stdin_sha256": "8055cf5435884b399587e139c06bd3230e6d0c7b495f6a88840cdf623fe0faed",
+    "attempted": false
+  },
+  "import": {
+    "remote_argv": [
+      "/home/ubuntu/probe_venv/bin/python3",
+      "-B",
+      "-c",
+      "import sys,struct;s=sys.stdin.buffer;n=struct.unpack(\"!I\",s.read(4))[0];exec(compile(s.read(n),\"<import-only>\",\"exec\"))"
+    ],
+    "stdin_sha256": "c21c8a3e1bff220bd10dba9b9c904e3343d9d741b37fc32abf706d7171cd7d4a",
+    "attempted": false
+  }
+}

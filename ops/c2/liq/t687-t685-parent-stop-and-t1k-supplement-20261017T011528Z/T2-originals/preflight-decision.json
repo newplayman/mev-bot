@@ -1,0 +1,13 @@
+{
+  "decision": "STOP_BEFORE_STAGE_AND_IMPORT",
+  "remote_preflight_rc": 0,
+  "remote_parent_lstat_rc": 0,
+  "hard_blocker": "parent /home/ubuntu/ohio_research mode 0775 has group-write bit; T1K supplement requires no group/other write",
+  "base_exists": false,
+  "stage_exists": false,
+  "stage_attempted": false,
+  "import_attempted": false,
+  "local_checker_note": "An initial local wrapper added an unsupported Python 3.12.3 equality assumption and exited 3. The technical record pins interpreter path but no version. This self-imposed comparison is disclosed and not used as the formal blocker; the parent mode alone requires stopping.",
+  "no_remote_mutation": true,
+  "funds_accept": false
+}

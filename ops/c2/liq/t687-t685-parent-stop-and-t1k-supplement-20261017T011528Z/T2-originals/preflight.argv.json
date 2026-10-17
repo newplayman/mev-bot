@@ -1,0 +1,18 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-i",
+    "/Users/bendu/.ssh/aws-rh.pem",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "ubuntu@18.188.1.151",
+    "/home/ubuntu/probe_venv/bin/python3 -B -c 'import os,stat,json,sys,platform,importlib.metadata as md\npaths=[\"/\",\"/home\",\"/home/ubuntu\",\"/home/ubuntu/ohio_research\"]\nchain=[]\nfor p in paths:\n s=os.lstat(p);chain.append({\"path\":p,\"uid\":s.st_uid,\"gid\":s.st_gid,\"mode\":oct(stat.S_IMODE(s.st_mode)),\"is_dir\":stat.S_ISDIR(s.st_mode),\"is_symlink\":stat.S_ISLNK(s.st_mode)})\nbase=\"/home/ubuntu/ohio_research/t677-cursor-perf-20261017T003438Z\"\nprint(json.dumps({\"uid\":os.getuid(),\"hostname\":__import__(\"socket\").gethostname(),\"chain\":chain,\"base_exists\":os.path.lexists(base),\"stage_exists\":os.path.lexists(base+\"/stage\"),\"run_out_exists\":os.path.lexists(base+\"/run-out\"),\"python\":sys.executable,\"python_version\":platform.python_version(),\"machine\":platform.machine(),\"deps\":{\"eth-utils\":md.version(\"eth-utils\"),\"pycryptodome\":md.version(\"pycryptodome\")}},sort_keys=True,separators=(\",\",\":\")))'"
+  ],
+  "utc_start": "2026-10-17T01:12:16.605932+00:00"
+}
