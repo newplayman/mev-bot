@@ -1,0 +1,19 @@
+{
+  "source_files_checked": 37,
+  "source_SHA_errors": [],
+  "batch_only_exact_resource_constants_delta": true,
+  "limits": {
+    "bytes": 2147483648,
+    "lines": 2000000,
+    "scan_ns": 10000000000
+  },
+  "dataset_original_location": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t665-cursor-batch-window-bounded-headroom-luna-high-20261016T235856Z/evidence/data/SYNTHETIC_SIZE_SCALE-run/nodestate-events.jsonl",
+  "dataset_bytes": 147639088,
+  "dataset_sha256": "c48da41134e46477984713e1af95581b2883611c42d03d0744e6c69853b1cef9",
+  "classification": "SYNTHETIC_SIZE_SCALE_MAC_ONLY_NOT_OHIO",
+  "author_tests": "6 passed 111 deselected; raw preserved; not represented as independent full tests",
+  "genesis_not_created": true,
+  "production_not_ready": true,
+  "next_step": "T1 review resource component + minimal cursor-only readonly harness source/actual argv before any live performance test or one-shot genesis",
+  "no_remote_rpc_by_this_intake": true
+}

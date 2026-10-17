@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "producer_clock_basis",
+    "journal_path",
+    "producer_journal_path",
+    "producer_run_path",
+    "max_prefix_bytes",
+    "max_prefix_lines",
+    "max_scan_ns",
+    "max_line_bytes",
+    "readonly_idle_ns"
+  ],
+  "properties": {
+    "schema": {
+      "const": "t638-startup-cursor-policy/v1"
+    },
+    "producer_clock_basis": {
+      "enum": [
+        "linux:CLOCK_MONOTONIC",
+        "T566_TEST:CLOCK_MONOTONIC"
+      ]
+    },
+    "journal_path": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "producer_journal_path": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "producer_run_path": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "max_prefix_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483648
+    },
+    "max_prefix_lines": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000000
+    },
+    "max_scan_ns": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000000000
+    },
+    "max_line_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2097152
+    },
+    "readonly_idle_ns": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120000000000
+    }
+  },
+  "description": "T665 finite reviewed scan resources: 2GiB/2000000 lines/10s/2MiB per line; configured policy may only tighten. No auto raise, repeat cursor, full-file allocation or mmap. readonly wait unchanged. Live fixed UTC-to-monotonic mapping and regressions fail closed.",
+  "x-path-rules": {
+    "journal_path": "producer_run_path/nodestate-events.jsonl",
+    "producer_journal_path": "producer_run_path/nodestate/nodestate-would-send-journal.jsonl",
+    "identity": "pinned O_RDONLY|O_NOFOLLOW regular file FDs beneath pinned run/nodestate O_DIRECTORY|O_NOFOLLOW FDs"
+  }
+}

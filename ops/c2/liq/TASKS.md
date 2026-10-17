@@ -3038,3 +3038,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T666 | STOP/ESCALATE：创建许可时approvals父目录缺失；许可未写、未run、0新RPC | 已批一次创建失败即停，无重试 | 20261017T000229Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t666-approved-remaining5-diagnostic-once-20261017T000151Z；需最窄固定父目录新裁 |
 
 | T668 | ESCALATE：原许可落盘成功；唯一run第4trace RE2 SyntaxError/UNKNOWN停；4raw组/63行31次收齐 | 已批一次执行，不重试 | 20261017T000618Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t668-corrected-approved-parent-create-and-five-once-20261017T000609Z；diag余1未授权支出/非税资金 |
+
+| T667 | T665资源实物收：37源SHA0差/仅资源常量；147639088B合成SHA同 | 根diff/SHA核，待T1审 | 20261017T000812Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t667-t665-resource-policy-root-intake-20261017T000812Z；非Ohio性能/非生产 |

@@ -1,0 +1,28 @@
+{
+  "component_status": "COMPONENT_ONLY",
+  "production_init_status": "NOT_PRODUCTION_INIT_READY",
+  "stages": [
+    "FINAL_SENDER_INCLUDING_TAX_CODE_FROZEN",
+    "INDEPENDENT_FULL_SENDER_CODE_REVIEW",
+    "T1_FULL_CODE_A_REVIEW",
+    "T2_ORIGINAL_R7_SELFCHECK_AND_CONCRETE_SINGLE_GENESIS_APPROVAL",
+    "ONE_EXISTING_LOCK_GENESIS_BOUND_FINAL_DIGEST_CONFIG_NATIVE_HISTORY",
+    "BYTE_IDENTICAL_REAL_PRODUCTION_COPY_READONLY_C4",
+    "FINAL_FUNDS_LEVEL1_BINDING",
+    "SENDER_START_SEPARATE_APPROVAL"
+  ],
+  "not_new_human_paste_gate": true,
+  "t2_opinion": "T2自核意见，不是新用户授权",
+  "genesis_record_permissions": [
+    "CREATE_ARB_EXTENSION_GENESIS"
+  ],
+  "genesis_record_cannot_authorize": [
+    "key",
+    "sign",
+    "send",
+    "LIVE"
+  ],
+  "changed_digest_action": "REJECT_KEEP_OLD_ARTIFACT_NO_REBUILD",
+  "current_tax_implementation": "FROZEN_NOT_IMPLEMENTED_HERE",
+  "last_funds_accept_is_bootstrap_precondition": false
+}

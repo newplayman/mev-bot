@@ -1,0 +1,86 @@
+--- T651/r7_batch.py
++++ T665/r7_batch.py
+@@ -376,7 +376,7 @@
+ 
+ # Static upper bounds are part of the reviewed generator; policy may only tighten.
+ CURSOR_SCHEMA = "t638-startup-cursor-policy/v1"
+-CURSOR_LIMITS = {"max_prefix_bytes": 128 * 1024 * 1024, "max_prefix_lines": 131_072,
++CURSOR_LIMITS = {"max_prefix_bytes": 2 * 1024**3, "max_prefix_lines": 2_000_000,
+                  "max_scan_ns": 10_000_000_000, "max_line_bytes": 2 * 1024 * 1024,
+                  "readonly_idle_ns": 120_000_000_000}
+ 
+--- T651/test_t638_startup_bootstrap.py
++++ T665/test_t638_startup_bootstrap.py
+@@ -955,12 +955,13 @@
+ 
+ 
+ # T651 size/clock fixtures: synthetic datasets never represent production bytes.
+-T651_SCALE_TARGET = 100_087_011
+-T651_FIRST10 = Path("/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t641-same-author-directed-closeout-20261016T225217Z/evidence/data/first10/nodestate-events.jsonl.raw")
++T651_SCALE_TARGET = 147_638_656
++T651_FIRST10 = ROOT / "data/first10/nodestate-events.jsonl.raw"
+ 
+ 
+ def t651_generate_scale():
+-    import inspect
++    import inspect, resource
++    generation_started=time.perf_counter_ns()
+     raw=T651_FIRST10.read_bytes()
+     assert len(raw)==10972066 and rt.sha256(raw)==FIRST10_SHA
+     originals=[json.loads(line) for line in raw.splitlines()]
+@@ -1014,6 +1015,9 @@
+         producer_journal_sha256=rt.sha256(journal.read_bytes()),generator_function_sha256=rt.sha256(inspect.getsource(t651_generate_scale).encode()),
+         host="MAC_OFFLINE_NOT_OHIO",production_prefix_sha_equality="NOT_CLAIMED",liveclock="NOT_CLAIMED")
+     write(ROOT/"data/SYNTHETIC_SIZE_SCALE.json",meta)
++    rss=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
++    rss_factor=1 if sys.platform=="darwin" else 1024
++    write(ROOT/"data/SYNTHETIC-GENERATION-MEASUREMENT.json",dict(classification="SYNTHETIC_SIZE_SCALE_GENERATION_ONLY",elapsed_ns=time.perf_counter_ns()-generation_started,ru_maxrss_raw=rss,ru_maxrss_units="bytes" if rss_factor==1 else "KiB",ru_maxrss_bytes=rss*rss_factor,includes_generator_and_loaded_source=True,cursor_scan_included=False))
+     print(json.dumps(meta,sort_keys=True))
+     return 0
+ 
+@@ -1024,6 +1028,7 @@
+     run=Path(meta["path"]).parent;path=Path(meta["path"]);policy=policy_for(path)
+     if case=="byte":policy["max_prefix_bytes"]=meta["bytes"]-1
+     elif case=="line":policy["max_prefix_lines"]=meta["lines"]-1
++    elif case=="128m":policy["max_prefix_bytes"]=128*1024*1024
+     elif case=="time":policy["max_scan_ns"]=1
+     folder=fresh("t651-scan-"+case+"-");pref=write(folder/"POLICY.json",policy)
+     policy,policysha=batch.load_cursor_policy(Path(pref["path"]),journal=path,
+@@ -1077,18 +1082,35 @@
+     meta=json.loads(path.read_bytes())
+     assert meta["generator_function_sha256"]==rt.sha256(inspect.getsource(t651_generate_scale).encode())
+     assert meta["bytes"]>=T651_SCALE_TARGET
++    assert meta["bytes"]<=2*1024**3 and meta["lines"]<=2_000_000
+     return meta
+ 
+ 
++def test_t665_resource_policy_exact_ceiling_and_tightening():
++    assert batch.CURSOR_LIMITS["max_prefix_bytes"] == 2 * 1024**3
++    assert batch.CURSOR_LIMITS["max_prefix_lines"] == 2_000_000
++    assert batch.CURSOR_LIMITS["max_scan_ns"] == 10_000_000_000
++    folder=fresh("t665-policy-boundary-"); path=folder/"nodestate-events.jsonl"
++    producer=folder/"nodestate/nodestate-would-send-journal.jsonl"
++    accepted=policy_for(path,max_prefix_bytes=2*1024**3,max_prefix_lines=2_000_000)
++    pref=write(folder/"accepted-policy.json",accepted)
++    parsed,_=batch.load_cursor_policy(pref["path"],journal=path,producer_journal=producer,test_fixture=True)
++    assert parsed["max_prefix_bytes"]==2*1024**3 and parsed["max_prefix_lines"]==2_000_000
++    for field,value in (("max_prefix_bytes",2*1024**3+1),("max_prefix_lines",2_000_001)):
++        rejected=accepted|{field:value}; ref=write(folder/(field+"-over-policy.json"),rejected)
++        with pytest.raises(batch.BatchFailure):
++            batch.load_cursor_policy(ref["path"],journal=path,producer_journal=producer,test_fixture=True)
++
++
+ @pytest.mark.parametrize("case,code",[("normal",None),("byte","CURSOR_PREFIX_BYTE_LIMIT"),
+-    ("line","CURSOR_PREFIX_LINE_LIMIT"),("time","CURSOR_PREFIX_TIME_LIMIT")])
++    ("128m","CURSOR_PREFIX_BYTE_LIMIT"),("line","CURSOR_PREFIX_LINE_LIMIT"),("time","CURSOR_PREFIX_TIME_LIMIT")])
+ def test_t651_100mb_real_cursor_measurement_and_resource_stops(scale_dataset,case,code):
+     # The cursor/JSON parser/clock checks run without substitutes in a fresh child.
+     result=t651_subcommand("02-scale-"+case,["--t651-scan-child",case])
+     assert result.returncode==(0 if case=="normal" else 2),result.stderr.decode()
+     observed=json.loads(result.stdout)
+     assert observed["code"]==code and observed["dataset"]["sha256"]==scale_dataset["sha256"]
+-    assert observed["policy"]["max_prefix_bytes"]<=128*1024*1024
++    assert observed["policy"]["max_prefix_bytes"]<=2*1024**3
+ 
+ 
+ @pytest.mark.parametrize("fault,code",[("wall_back","CURSOR_FOLLOW_WALL_CLOCK_REGRESSION_OR_INVALID"),
