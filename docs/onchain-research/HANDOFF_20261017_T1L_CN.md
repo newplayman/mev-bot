@@ -20,10 +20,10 @@
 |---|---|---|
 | ① 实时候选通道（v3.1e 完整 calldata） | **达标** | 旧 run `g31e-…/runs/20261016T210926Z`：`nodestate-events.jsonl` 中 31 条带 `calldata_hex`，与 `nodestate-would-send-journal.jsonl` 31 行 1:1；抽 5 条按 hex 解码重算 sha256 与记录内 `calldata_sha256` **全 MATCH**（长度 1540/1220/900/1572/1252 字节） |
 | ② 最小 sender 最终版（非作者独审 + 一级完整 A 审 + 实盘 readonly 到签前） | **未完成** | 源已冻结、独审已派（T590 线），一级 A 审未出，实盘 readonly 未跑 |
-| ③ POSTHOC 最近 20 条 ≥14/20 | **失败** | `REPORT-T570`/`T574` 线："fixed20 milestone failure，要求 raw evidence closure" |
+| ③ POSTHOC 最近 20 条 ≥14/20 | **已达成（原判定失败是误读）** | `LIMITATIONS-T595.md`："14/20原final在原N eth_call返回0x是已完成的历史可执行性数据项，不再说C3完全未做"；T1K 已给 DATA_ONLY ACCEPT。卡住的不是计数，是它不能当税资格依据 |
 | ④ 一级"首轮批量逐 SHA 终审 ACCEPT"记录 | **未出** | ART 无该记录；这是用户授权原文第 5 条的唯一绑定源 |
 
-**结论：离实盘首单还差 ②③④。其中 ②④ 属资金路径，必须一级亲做，不可派 gemini；③ 是纯只读，可派 gemini。**
+**更正后的结论（见 `ops/c2/liq/reviews/T1L-SENDER-T595-A-REVIEW-20261017T0530Z/REVIEW.md`）：①③ 已过；真正的阻断是 ② 的生产税闸不可满足，一级 A 审裁决 REJECT，因此 ④ 不出具。首单需要用户本人裁决闸门替换方案。**
 
 ---
 
