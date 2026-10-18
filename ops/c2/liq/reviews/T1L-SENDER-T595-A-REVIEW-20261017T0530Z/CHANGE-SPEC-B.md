@@ -173,3 +173,22 @@ RPC 方法白名单需新增 `eth_simulateV1`（只读）。实测自有节点 `
 - `eth_simulateV1` 在块 N 末态成功，**不等于**我们的交易在块 N+1 会成功 —— 状态会被别人改。它只排除"报价本身是假的"，不排除竞争失败。这是本轮的已知风险，由 `min_profit` 地板与 status0 熔断承担。
 - 不含 `traceTransfers` 的逐转账余额归因，**所以它不证明代币零税**。零税由 (a) 的按代币静态证明承担，两者分工明确，不可互相顶替。
 - 它不替代回执核验：落地后仍必须按既有流程核 ≥15 canonical 确认、`ArbExecutedN` 逐字段身份、fee ≤ 预留、余额差严格等于实费。
+
+
+---
+
+## 8. 修订（2026-10-18T06:40Z，采纳 Fable 挑刺 `FABLE-CHALLENGE-FIRST-ROUND-20261018/CHALLENGE.md` B2/S2/S3/N3；与上文冲突处以本节为准）
+
+**8.1 净利来源改为事件（B2）。** `executeArbN` 没有返回值，成功时 `returnData` 为 `0x`。§3.2 中"`returnData` 解出的净利 ≥ minProfit"一条作废，改为：
+- `calls[0].returnData` 必须为 `"0x"`（非空即 `SIM_UNEXPECTED_RETURN_DATA`）；
+- 在 `calls[0].logs` 中取 `address == config.contract` 且 `topics[0] == keccak("ArbExecutedN(uint256,uint256,uint256)")` 的日志，**恰好一条**（否则 `SIM_ARB_EVENT_NOT_UNIQUE`）；事件三个参数均非 indexed，全部在 `data`（正则 `0x[0-9a-fA-F]{192}`，与回执核 `arb_runtime_adapter.py` ~1738–1743 同口径）；
+- `words[0] == len(expected['legs'])`、`words[1] == int(expected['amount_in_wei'])`、`words[2] >= int(expected['min_profit_wei'])`，任一不符 `SIM_EVENT_AMOUNTS_INCONSISTENT`；`words[2]` 即净利，写入返回值 `net_profit_wei`。
+- §6 第 2 条反例清单中 `SIM_NET_PROFIT_BELOW_MIN` 改为"事件第 3 字 < minProfit"的用例，并新增 `SIM_UNEXPECTED_RETURN_DATA` 反例。
+
+**8.2 `prepare` 补实现槽核对（S2）。** 对每个 `proxy_kind == EIP1967` 的代币，除 `eth_getCode` 外再 `eth_getStorageAt(proxy, 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc, hex(block_number))`，低 20 字节必须等于资产原件登记的 `implementation`，否则 `SIM_PROXY_IMPLEMENTATION_CHANGED`。EIP-1167 目标在字节码内，`getCode` 比对已覆盖。RPC 只读白名单因此还需含 `eth_getStorageAt`（T595 已含）。
+
+**8.3 refresh 合并（S3）。** §3.3 三个调用点的重复 `simulate` 合并为**签前最后一次**（`estimate_final_shape` 之后、签名之前）；前两个调用点只做 `prepare` 比对（代码哈希/实现槽不变）。目的：把"候选→签名完成"链路压到一个块时间以内。
+
+**8.4 耗时必须量出来（S3）。** 实盘 readonly 全路径（§6 第 4 条）必须记录并报出每笔"候选块观测 → 签名完成"的耗时（ns），与 RH 出块间隔（~114 ms）对比，给出中位/p90。若中位 > 80 ms，`max_block_number` 是否允许收紧为 `N_obs+2` 由用户决定，本规格不自行放宽。
+
+**8.5 引擎侧 minProfit 口径（B1，非本规格范围，记录依赖）。** 本规格不改 sender 的签前地板 `required_min_profit`（1.3×gas × min(prepared_max_fee, 3×baseFee) + 2e13）。候选能否过地板取决于影子引擎写进 calldata 的 `minProfit`；24h 数据 39/39 为 `fee + 10% gross`，0/39 过地板。修法在影子包（`--safety-margin-bps` / `--min-profit-wei` 或源码），见裁决与新授权原文；sender 侧**不得**为此放宽。
