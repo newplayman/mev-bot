@@ -1,0 +1,11 @@
+{
+  "contract": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "delegatecall_count": 1,
+  "delegatecalls": [
+    {
+      "pc": 168,
+      "pc_hex": "0xa8",
+      "target": null
+    }
+  ]
+}

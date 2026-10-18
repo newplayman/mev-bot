@@ -236,3 +236,54 @@ D′ 差分转账模拟原件：`ops/c2/liq/t1l-tax-sim-evidence-20261018/`（�
 - D′ 证明的是"在块 N 转 X 恰好到账 X"。代币代码若升级（代理换实现）证明即失效——由每笔签前 `eth_getCode` keccak 比对兜底，不符即拒。
 - `transferFrom` 未直接测量（见 2.1）。
 - 五个代币均为 TRANSFER_SCREEN 观测零税 + 本轮 D′ 精确；但本裁决**不**证明代币没有暂停/黑名单/所有者铸销等管理员权限——那类风险由单笔 gas 上限、日帽与 status0 熔断承担，不由税闸承担。
+
+---
+
+# 修订 3 —— 2026-10-18T06:46Z（一级 T1M）：两方向补测 + 新增 5 代币；白名单 v3 = 9 代币 / 43 池
+
+决策背景：用户 10/18 选 B 路线（引擎口径 g31f + 白名单扩到前 10 代币）。前 10 = 24h run `20261017T045044Z` 189 条 would-send 按路线代币出现频次取前 10（一级从 `would-send-events-24h.jsonl` 重算，见 §3.1）。
+
+## 修订 3.1 原件与复核方式
+
+- 两方向（Fable S1）：`ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-3-20261018/`（旧 5 代币）；新 5 代币全套：`…/t1l-tax-sim-4-20261018/`（代码身份、三槽、反汇编、三档 D′、两方向）。spec 同目录 `SPEC-T1L-TAX-SIM-3-DIRECTIONS.md`、`SPEC-T1L-TAX-SIM-4.md`。执行者 agy gemini-3.8-flash high，两次均一次交付。
+- **一级独立复核（不采信交付报告）**：逐个请求核结构（调用个数/顺序/from/to/calldata 逐字、锚 `"0x567af3d"`、无 override、`validation:false`）；逐个响应核 `parentHash` = 锚点哈希、`number` = 90681150；Δ、`status`、该代币发出的标准 Transfer 日志条数与 `from/to/value` 全部从原始 `returnData`/`logs` 重算；runtime keccak256 用独立实现（pycryptodome，空串向量通过）对 `eth_getCode` 原始响应重算；操作码扫描用一级自写的、跳过 PUSH 数据的线性扫描，而非 agy 的 `runtime.asm`。
+- 两方向结构：同一 `eth_simulateV1` 内 `H→K transfer(X)`（方向 A，池→我方合约）、`K→H transfer(X)`（方向 B，我方合约→池），K = `0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE`，X = 1e12。
+
+## 修订 3.2 判定（在修订 2.1 之上追加；旧 5 行判定不变，仅补两方向列）
+
+| 代币 | 代理 | runtime 字节 / keccak256（钉死值） | D′ 三档 | 方向 A / B | 判定 |
+|---|---|---|---|---|---|
+| `0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73` | EIP-1967 | 同修订 2.1 | 3/3 | ✓ / ✓ | **PASS** |
+| `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` | EIP-1967 | 同修订 2.1 | 3/3 | ✓ / ✓ | **PASS** |
+| `0x2E8c31162b855A2ffa90F6F8634643Ad6F111e18` | EIP-1167 | 同修订 2.1 | 3/3 | ✓ / ✓ | **PASS** |
+| `0x813D909Bec3d16C10a6e1E5e0a6725C332F735ba` | 直接 | 同修订 2.1 | 3/3 | ✓ / ✓ | **PASS** |
+| `0x39dBED3a2bd333467115dE45665cC57F813C4571` | 直接 | 同修订 2.1 | 3/3 | ✓ / ✓ | **PASS** |
+| `0x15f3385625D7e364C5a6216FBbceadf10fa90e7d` | 直接 | 2112 B / `0xf8417e03f3c68b61da2f6266abe66d0e8aa48b4f28823f1dc96cca1a090dc2ae` | 3/3 | ✓ / ✓ | **PASS** |
+| `0x020bfC650A365f8BB26819deAAbF3E21291018b4` | 直接 | 4830 B / `0x725781ccca82a0bf9b1f8920b2fe58ea1e4facf46d0db9f50226d6409de890fe` | 3/3 | ✓ / ✓ | **PASS**（见 3.3 注） |
+| `0xc6911796042b15d7Fa4F6CDe69e245DdCd3d9c31` | 直接 | 9593 B / `0x4af7ed8b3f55d191fc8d6c2b5b3ab41c5291c07cc02aab43b58cc10bd9fcf25d` | 3/3 | ✓ / ✓ | **PASS** |
+| `0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3` | 直接 | 3248 B / `0x67d7a9d1677c238d9dae8679f500586f7d189e7bcda59964f3ce634dcf7363cf` | 3/3 | ✓ / ✓ | **PASS** |
+| `0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC` | **Beacon 代理** | 283 B / `0x6c1fdd40002dcb440c7fff6a84171404d279ccb057803b65826f7546acd65630` | 3/3 | ✓ / ✓ | **FAIL**（见 3.3） |
+
+计数：新 4 代币 D′ 12/12、两方向 8/8；旧 5 代币两方向 10/10；全部精确。四个新 PASS 代币：三个代理槽全零、全合约 DELEGATECALL 计数 0、`transfer`/`transferFrom`/`balanceOf`/`totalSupply` 选择器齐全、持币方 H 均为 universe 内 V3 池。
+
+## 修订 3.3 两处一级裁定
+
+**T10 `0xd0601CE1…` FAIL —— Beacon 代理，闭包不可钉死。** 283 字节 runtime：`PUSH32 0x…e10b6f6b275de231345c20d14ab812db62151b00` → `STATICCALL implementation()`（选择器 `0x5c60da1b`）→ 对返回地址 `DELEGATECALL`。三个标准槽全零。实现地址每笔由 beacon 动态给出：beacon 一换实现，代币自身字节码与三槽都不变，`sim_assert.prepare` 的 `eth_getCode` keccak 比对与 EIP-1967 槽比对**都发现不了**。按修订 1.2"DELEGATECALL 目标无法静态解析即 FAIL"判 FAIL。agy 交付把该目标记为 `null` 且未识别 beacon、未递归，记为执行器判断类缺陷（不影响测量原件本身）。若以后要纳入，需在 `prepare` 加 beacon `implementation()` 比对与实现代码 keccak 钉死，属 sender 改动，不在本轮。
+
+**T7 `0x020bfC65…` PASS（附注）。** 全合约唯一外部调用是 `STATICCALL` 写死的工厂 `0x1f7d7550b1b028f7571e69a784071f0205fd2efa` 的 `getPool(self, WETH, 10000)`（选择器 `0x1698ee82`）——即代币会识别自己的 WETH/1% 池并可能对其另作处理。一级在块 N `eth_call` 该工厂得 `0xa70fc67c9f69da90b63a0e4c05d229954574e313`，**正是 D′ 三档与两方向使用的持币方 H**；对该池转出、转入合约、合约转回该池均精确。风险注记：若其特殊逻辑依赖时间或开关，块 N 的测量不覆盖未来状态，由 (b) 逐候选 `eth_simulateV1` 净利事件断言兜底。
+另：T6 `0x15f33856…` 线性扫描见 1 个 `STATICCALL`（目标为地址 `0x01` 的 ecrecover 预编译，permit 签名）与 1 个 "CALL"（位于 `INVALID` 之后的常量区，是 Transfer topic0 常量字节被当作操作码，不可达），均不影响判定。
+
+## 修订 3.4 首轮白名单 v3（取代修订 2.2）
+
+- 文件：`ops/c2/liq/t1l-posthoc-pop-20261017T0455Z/whitelist-v3-9tokens.json`，SHA256 `05d54c8cbc48b430054c30b65961c9dfcb03e4072dfb65b75b575b0fb5d8ec78`。
+- 代币 9 个（上表 PASS 行）；筛选：所有腿 kind=V3 且路线代币 ⊆ 9 个；池 = 命中路线的池并集，**43 个，全部 V3**，所含代币恰为这 9 个，无外溢；v2 的 27 池全部包含在内。
+- 24h 覆盖：79 条路线，净利合计 `6.213e15` wei（旧口径），中位 `1.857e13`。
+- 按 g31f 口径（`--safety-margin-bps 6667 --min-profit-wei 1e13`）回放：16 条/24h 出候选；按 sender 地板最严口径（maxFee = 3×baseFee）**11 条/24h 过地板**（v2 五代币仅 3 条）。
+- 需钉死代码哈希的地址：9 代币 + 3 实现 + 43 池 = **55 个**。
+- 未纳入：T10（3.3）；第 11 名起不扩（首单优先，样本已够）。
+
+## 修订 3.5 风险项（追加到修订 2.4）
+
+- 两方向补测覆盖"池→我方合约""我方合约→池"，但 H 只是每个代币的一个池；对**其它池**单独收税的写法不在测量内（N5），由 (b) 逐候选净利事件断言兜底。
+- T7 的池识别逻辑见 3.3。
+- 修订 2.4 三条仍有效。

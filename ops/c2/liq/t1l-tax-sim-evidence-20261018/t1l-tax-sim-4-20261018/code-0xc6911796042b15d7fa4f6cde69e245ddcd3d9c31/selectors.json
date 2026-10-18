@@ -1,0 +1,69 @@
+{
+  "all_dispatcher_selectors": {
+    "0x01ffc9a7": "0x19d4",
+    "0x022d63fb": "0x1998",
+    "0x06fdde03": "0x18bb",
+    "0x095ea7b3": "0x1779",
+    "0x0aa6220b": "0x1693",
+    "0x18160ddd": "0x1657",
+    "0x181f5a77": "0x15a1",
+    "0x23b872dd": "0x154b",
+    "0x248a9ca3": "0x14f8",
+    "0x282c51f3": "0x149f",
+    "0x2f2ff15d": "0x143b",
+    "0x313ce567": "0x13df",
+    "0x36568abe": "0x1250",
+    "0x40c10f19": "0x1051",
+    "0x42966c68": "0x100e",
+    "0x634e93da": "0xeb7",
+    "0x649a5ec7": "0xc87",
+    "0x70a08231": "0xc22",
+    "0x79cc6790": "0x956",
+    "0x84ef8ffc": "0xbd0",
+    "0x8da5cb5b": "0xbd0",
+    "0x8fd6a6ac": "0xb7e",
+    "0x91d14854": "0xb05",
+    "0x95d89b41": "0x9ac",
+    "0x9dc29fac": "0x956",
+    "0xa1eda53c": "0x8d1",
+    "0xa217fddf": "0x897",
+    "0xa8fa343c": "0x7ec",
+    "0xa9059cbb": "0x79d",
+    "0xc630948d": "0x6ac",
+    "0xc91ddc20": "0x653",
+    "0xcc8463c8": "0x60a",
+    "0xcefc1429": "0x4cc",
+    "0xcf6eefb7": "0x441",
+    "0xd5391393": "0x3e8",
+    "0xd547741f": "0x353",
+    "0xd5abeb01": "0x2fa",
+    "0xd602b9fd": "0x261",
+    "0xdd62ed3e": "0x1cc"
+  },
+  "key_selectors": {
+    "0xa9059cbb": {
+      "signature": "transfer(address,uint256)",
+      "present": true,
+      "jump_dest": 1949,
+      "jump_dest_hex": "0x79d"
+    },
+    "0x23b872dd": {
+      "signature": "transferFrom(address,address,uint256)",
+      "present": true,
+      "jump_dest": 5451,
+      "jump_dest_hex": "0x154b"
+    },
+    "0x70a08231": {
+      "signature": "balanceOf(address)",
+      "present": true,
+      "jump_dest": 3106,
+      "jump_dest_hex": "0xc22"
+    },
+    "0x18160ddd": {
+      "signature": "totalSupply()",
+      "present": true,
+      "jump_dest": 5719,
+      "jump_dest_hex": "0x1657"
+    }
+  }
+}

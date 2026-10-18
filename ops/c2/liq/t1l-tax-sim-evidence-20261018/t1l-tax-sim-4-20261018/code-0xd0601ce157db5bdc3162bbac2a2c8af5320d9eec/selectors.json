@@ -1,0 +1,29 @@
+{
+  "all_dispatcher_selectors": {},
+  "key_selectors": {
+    "0xa9059cbb": {
+      "signature": "transfer(address,uint256)",
+      "present": false,
+      "jump_dest": null,
+      "jump_dest_hex": null
+    },
+    "0x23b872dd": {
+      "signature": "transferFrom(address,address,uint256)",
+      "present": false,
+      "jump_dest": null,
+      "jump_dest_hex": null
+    },
+    "0x70a08231": {
+      "signature": "balanceOf(address)",
+      "present": false,
+      "jump_dest": null,
+      "jump_dest_hex": null
+    },
+    "0x18160ddd": {
+      "signature": "totalSupply()",
+      "present": false,
+      "jump_dest": null,
+      "jump_dest_hex": null
+    }
+  }
+}

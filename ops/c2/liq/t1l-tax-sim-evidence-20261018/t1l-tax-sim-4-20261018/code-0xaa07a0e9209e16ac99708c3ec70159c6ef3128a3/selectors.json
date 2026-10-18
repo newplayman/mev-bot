@@ -1,0 +1,48 @@
+{
+  "all_dispatcher_selectors": {
+    "0x06fdde03": "0x6b1",
+    "0x095ea7b3": "0x609",
+    "0x18160ddd": "0x5ec",
+    "0x23b872dd": "0x5b4",
+    "0x313ce567": "0x599",
+    "0x42966c68": "0x57c",
+    "0x536dac9b": "0x538",
+    "0x53cd512a": "0x4ac",
+    "0x70a08231": "0x475",
+    "0x7165485d": "0x431",
+    "0x7284e416": "0x416",
+    "0x79cc6790": "0x3e4",
+    "0x95d89b41": "0x2f0",
+    "0xa9059cbb": "0x2bf",
+    "0xabb1dc44": "0x1aa",
+    "0xd5f39488": "0x166",
+    "0xdd62ed3e": "0x116",
+    "0xfb7f21eb": "0xdf"
+  },
+  "key_selectors": {
+    "0xa9059cbb": {
+      "signature": "transfer(address,uint256)",
+      "present": true,
+      "jump_dest": 703,
+      "jump_dest_hex": "0x2bf"
+    },
+    "0x23b872dd": {
+      "signature": "transferFrom(address,address,uint256)",
+      "present": true,
+      "jump_dest": 1460,
+      "jump_dest_hex": "0x5b4"
+    },
+    "0x70a08231": {
+      "signature": "balanceOf(address)",
+      "present": true,
+      "jump_dest": 1141,
+      "jump_dest_hex": "0x475"
+    },
+    "0x18160ddd": {
+      "signature": "totalSupply()",
+      "present": true,
+      "jump_dest": 1516,
+      "jump_dest_hex": "0x5ec"
+    }
+  }
+}

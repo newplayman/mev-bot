@@ -1,0 +1,394 @@
+{
+  "T6": {
+    "token_address": "0x15f3385625d7e364c5a6216fbbceadf10fa90e7d",
+    "status": "FOUND",
+    "selected_holder": "0xDec74a2AfABD34aA6f268c5161D2E9e210ca7185",
+    "selected_holder_kind": "V3",
+    "bal_h_dec": "3320892480454383584893446413",
+    "bal_h_int": 3320892480454383584893446413,
+    "max_overall_pool": "0xDec74a2AfABD34aA6f268c5161D2E9e210ca7185",
+    "max_overall_kind": "V3",
+    "max_overall_bal_dec": "3320892480454383584893446413",
+    "max_overall_bal_int": 3320892480454383584893446413,
+    "max_v3_pool": "0xDec74a2AfABD34aA6f268c5161D2E9e210ca7185",
+    "max_v3_bal_dec": "3320892480454383584893446413",
+    "max_v3_bal_int": 3320892480454383584893446413,
+    "max_v2_pool": null,
+    "max_v2_bal_dec": "-1",
+    "max_v2_bal_int": -1,
+    "candidates_count": 4,
+    "candidates": [
+      {
+        "address": "0x4a22059aD7e6f9FdCdfc5edc989a9f59647CfBeB",
+        "kind": "V3",
+        "balance_dec": "350434484286265671681185315",
+        "balance_int": 350434484286265671681185315,
+        "balance_hex": "0x00000000000000000000000000000000000000000121df637577371a9a421623"
+      },
+      {
+        "address": "0x6cA02248DBaCA0649f2279947639043f7eEe10C5",
+        "kind": "V3",
+        "balance_dec": "162163608007121611668757655",
+        "balance_int": 162163608007121611668757655,
+        "balance_hex": "0x00000000000000000000000000000000000000000086237ace128b1b9d1e9c97"
+      },
+      {
+        "address": "0xDec74a2AfABD34aA6f268c5161D2E9e210ca7185",
+        "kind": "V3",
+        "balance_dec": "3320892480454383584893446413",
+        "balance_int": 3320892480454383584893446413,
+        "balance_hex": "0x00000000000000000000000000000000000000000abafa56185003841257a90d"
+      },
+      {
+        "address": "0xEF9a8591C9f4a681a923E9e27b9480f84b60B45D",
+        "kind": "V3",
+        "balance_dec": "51627383536985902067290",
+        "balance_int": 51627383536985902067290,
+        "balance_hex": "0x000000000000000000000000000000000000000000000aeeb9dfb1499eb6ae5a"
+      }
+    ]
+  },
+  "T7": {
+    "token_address": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+    "status": "FOUND",
+    "selected_holder": "0xA70fc67C9F69da90B63a0e4C05D229954574E313",
+    "selected_holder_kind": "V3",
+    "bal_h_dec": "11934509124000378742506616",
+    "bal_h_int": 11934509124000378742506616,
+    "max_overall_pool": "0xA70fc67C9F69da90B63a0e4C05D229954574E313",
+    "max_overall_kind": "V3",
+    "max_overall_bal_dec": "11934509124000378742506616",
+    "max_overall_bal_int": 11934509124000378742506616,
+    "max_v3_pool": "0xA70fc67C9F69da90B63a0e4C05D229954574E313",
+    "max_v3_bal_dec": "11934509124000378742506616",
+    "max_v3_bal_int": 11934509124000378742506616,
+    "max_v2_pool": "0xf043803FaC16b1b839B9bd53DA01815d89150864",
+    "max_v2_bal_dec": "14428177568714008347575",
+    "max_v2_bal_int": 14428177568714008347575,
+    "candidates_count": 12,
+    "candidates": [
+      {
+        "address": "0x1B619a121D6c5bFd10D149e7246Da3c838A66B48",
+        "kind": "V3",
+        "balance_dec": "154177299696781330922246",
+        "balance_int": 154177299696781330922246,
+        "balance_hex": "0x0000000000000000000000000000000000000000000020a5f7d997e127f2bb06"
+      },
+      {
+        "address": "0x3986840e83E64C113B4EbEEEd6B3223528e06Ed9",
+        "kind": "V3",
+        "balance_dec": "247877902006588671526514",
+        "balance_int": 247877902006588671526514,
+        "balance_hex": "0x00000000000000000000000000000000000000000000347d7ced2194dcc80672"
+      },
+      {
+        "address": "0x3a38147BEb45B2f7d510675b1fa7813a190F66a3",
+        "kind": "V3",
+        "balance_dec": "15961254566349554800672",
+        "balance_int": 15961254566349554800672,
+        "balance_hex": "0x00000000000000000000000000000000000000000000036142e76dbe6ebf5820"
+      },
+      {
+        "address": "0x43781f7Ae77D99df3A52095c0b7d162828467A6e",
+        "kind": "V3",
+        "balance_dec": "298062759380531761629971",
+        "balance_int": 298062759380531761629971,
+        "balance_hex": "0x000000000000000000000000000000000000000000003f1e03ba6469ad77cb13"
+      },
+      {
+        "address": "0x4E8649Be40aE67EBbcff99C291B92eE03015917b",
+        "kind": "V3",
+        "balance_dec": "696782832043944977200916",
+        "balance_int": 696782832043944977200916,
+        "balance_hex": "0x00000000000000000000000000000000000000000000938cac4a8e4dd8597714"
+      },
+      {
+        "address": "0x5eaed561d88812A2D0ac4D1dF65f9c793f7aF316",
+        "kind": "V3",
+        "balance_dec": "1210423979051167641748",
+        "balance_int": 1210423979051167641748,
+        "balance_hex": "0x0000000000000000000000000000000000000000000000419e01d3d88fb5f094"
+      },
+      {
+        "address": "0xA5F024ad16c2eAF17351bb665573B4416ab8A5a3",
+        "kind": "V3",
+        "balance_dec": "4580174596196486411203",
+        "balance_int": 4580174596196486411203,
+        "balance_hex": "0x0000000000000000000000000000000000000000000000f84ab0f06f87c4f3c3"
+      },
+      {
+        "address": "0xA70fc67C9F69da90B63a0e4C05D229954574E313",
+        "kind": "V3",
+        "balance_dec": "11934509124000378742506616",
+        "balance_int": 11934509124000378742506616,
+        "balance_hex": "0x00000000000000000000000000000000000000000009df3b09369b03f78a0478"
+      },
+      {
+        "address": "0xF896fD1E9076355F2F2d0A1F2dC1cD7b2acD18f6",
+        "kind": "V3",
+        "balance_dec": "1280441754797144415571699",
+        "balance_int": 1280441754797144415571699,
+        "balance_hex": "0x000000000000000000000000000000000000000000010f24e2f92cd571a28ef3"
+      },
+      {
+        "address": "0xaD75BCd63ABf014E45Cb4Ce437c95746760925B2",
+        "kind": "V3",
+        "balance_dec": "64356508704141681456",
+        "balance_int": 64356508704141681456,
+        "balance_hex": "0x0000000000000000000000000000000000000000000000037d203fb0e6b32330"
+      },
+      {
+        "address": "0xd42A491087a15E5afd51FEb3606066Cc152d2b09",
+        "kind": "V3",
+        "balance_dec": "10127279265883153934800921",
+        "balance_int": 10127279265883153934800921,
+        "balance_hex": "0x000000000000000000000000000000000000000000086088e8b8ef8f07675819"
+      },
+      {
+        "address": "0xf043803FaC16b1b839B9bd53DA01815d89150864",
+        "kind": "V2",
+        "balance_dec": "14428177568714008347575",
+        "balance_int": 14428177568714008347575,
+        "balance_hex": "0x00000000000000000000000000000000000000000000030e272fcefc01a0c3b7"
+      }
+    ]
+  },
+  "T8": {
+    "token_address": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+    "status": "FOUND",
+    "selected_holder": "0x7a11bC7f32AEA2f81E83DA399C70315d9662869C",
+    "selected_holder_kind": "V3",
+    "bal_h_dec": "301412218869357977708597",
+    "bal_h_int": 301412218869357977708597,
+    "max_overall_pool": "0xd95e8e2Cd04c207625C6F23c974d365a5F3A91D3",
+    "max_overall_kind": "V2",
+    "max_overall_bal_dec": "1456118509230599341199626",
+    "max_overall_bal_int": 1456118509230599341199626,
+    "max_v3_pool": "0x7a11bC7f32AEA2f81E83DA399C70315d9662869C",
+    "max_v3_bal_dec": "301412218869357977708597",
+    "max_v3_bal_int": 301412218869357977708597,
+    "max_v2_pool": "0xd95e8e2Cd04c207625C6F23c974d365a5F3A91D3",
+    "max_v2_bal_dec": "1456118509230599341199626",
+    "max_v2_bal_int": 1456118509230599341199626,
+    "candidates_count": 10,
+    "candidates": [
+      {
+        "address": "0x1eB56966757795f78348f950A36D02079D3Dcc73",
+        "kind": "V2",
+        "balance_dec": "114156185828901184135495",
+        "balance_int": 114156185828901184135495,
+        "balance_hex": "0x00000000000000000000000000000000000000000000182c6b52e9fdd044e147"
+      },
+      {
+        "address": "0x5bf2555f600CAa737ea55e36b08d97BF7bce9f70",
+        "kind": "V3",
+        "balance_dec": "213862013738932105247",
+        "balance_int": 213862013738932105247,
+        "balance_hex": "0x00000000000000000000000000000000000000000000000b97ee8067f2c1f01f"
+      },
+      {
+        "address": "0x7a11bC7f32AEA2f81E83DA399C70315d9662869C",
+        "kind": "V3",
+        "balance_dec": "301412218869357977708597",
+        "balance_int": 301412218869357977708597,
+        "balance_hex": "0x000000000000000000000000000000000000000000003fd396d0ef4da58aa835"
+      },
+      {
+        "address": "0x817f16F5D8da83d1B089B082c0172af3923618dA",
+        "kind": "V2",
+        "balance_dec": "188474491196468193240876",
+        "balance_int": 188474491196468193240876,
+        "balance_hex": "0x0000000000000000000000000000000000000000000027e938fefa89463da72c"
+      },
+      {
+        "address": "0x851d1B0342d2257a4172826b68221D2366C1c6B5",
+        "kind": "V3",
+        "balance_dec": "20616354365090416949067",
+        "balance_int": 20616354365090416949067,
+        "balance_hex": "0x00000000000000000000000000000000000000000000045d9d6428ec4439f74b"
+      },
+      {
+        "address": "0x9cc8c4F6118419A27f113723F1DeA646685Be55F",
+        "kind": "V3",
+        "balance_dec": "201741123274952289662780",
+        "balance_int": 201741123274952289662780,
+        "balance_hex": "0x000000000000000000000000000000000000000000002ab868803c49cd01b73c"
+      },
+      {
+        "address": "0xD442400Da03acA056E19836366dfC660FD160450",
+        "kind": "V2",
+        "balance_dec": "28069954976947873886812",
+        "balance_int": 28069954976947873886812,
+        "balance_hex": "0x0000000000000000000000000000000000000000000005f1ace10289ea29b25c"
+      },
+      {
+        "address": "0xa0726Fae0881bA6041171ab86D5Ff34E980E0F27",
+        "kind": "V2",
+        "balance_dec": "103251166560831070995759",
+        "balance_int": 103251166560831070995759,
+        "balance_hex": "0x0000000000000000000000000000000000000000000015dd41c7caf332e7052f"
+      },
+      {
+        "address": "0xd95e8e2Cd04c207625C6F23c974d365a5F3A91D3",
+        "kind": "V2",
+        "balance_dec": "1456118509230599341199626",
+        "balance_int": 1456118509230599341199626,
+        "balance_hex": "0x00000000000000000000000000000000000000000001345857b1b2b98c95d10a"
+      },
+      {
+        "address": "0xee8D21C0E5AAA31269867Db4E3C66a90C3D5951D",
+        "kind": "V2",
+        "balance_dec": "123584319443576764027090",
+        "balance_int": 123584319443576764027090,
+        "balance_hex": "0x000000000000000000000000000000000000000000001a2b84f62c2569ccd0d2"
+      }
+    ]
+  },
+  "T9": {
+    "token_address": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+    "status": "FOUND",
+    "selected_holder": "0x40521592C1698C730b85f2E0f3c1a59b33ae2F98",
+    "selected_holder_kind": "V3",
+    "bal_h_dec": "1133919185039366425931243",
+    "bal_h_int": 1133919185039366425931243,
+    "max_overall_pool": "0x40521592C1698C730b85f2E0f3c1a59b33ae2F98",
+    "max_overall_kind": "V3",
+    "max_overall_bal_dec": "1133919185039366425931243",
+    "max_overall_bal_int": 1133919185039366425931243,
+    "max_v3_pool": "0x40521592C1698C730b85f2E0f3c1a59b33ae2F98",
+    "max_v3_bal_dec": "1133919185039366425931243",
+    "max_v3_bal_int": 1133919185039366425931243,
+    "max_v2_pool": null,
+    "max_v2_bal_dec": "-1",
+    "max_v2_bal_int": -1,
+    "candidates_count": 5,
+    "candidates": [
+      {
+        "address": "0x34f73F488309208b8Cb6012EB47FfEb086ca1c2D",
+        "kind": "V3",
+        "balance_dec": "466881184746582016411064",
+        "balance_int": 466881184746582016411064,
+        "balance_hex": "0x0000000000000000000000000000000000000000000062ddae036c7be8f245b8"
+      },
+      {
+        "address": "0x40521592C1698C730b85f2E0f3c1a59b33ae2F98",
+        "kind": "V3",
+        "balance_dec": "1133919185039366425931243",
+        "balance_int": 1133919185039366425931243,
+        "balance_hex": "0x00000000000000000000000000000000000000000000f01de1d757fafb63edeb"
+      },
+      {
+        "address": "0x753C3810f7dc82CEC51a80b1970Fd141A586dBd7",
+        "kind": "V3",
+        "balance_dec": "790",
+        "balance_int": 790,
+        "balance_hex": "0x0000000000000000000000000000000000000000000000000000000000000316"
+      },
+      {
+        "address": "0x75Ee717303F5212CC1bE3C52ea21f7128954902e",
+        "kind": "V3",
+        "balance_dec": "690608189003090716208815",
+        "balance_int": 690608189003090716208815,
+        "balance_hex": "0x00000000000000000000000000000000000000000000923df1e7c34edc572eaf"
+      },
+      {
+        "address": "0xcF357BA92Ad61D4F3A9E865D859C8492344B6266",
+        "kind": "V3",
+        "balance_dec": "67380145336589335119616",
+        "balance_int": 67380145336589335119616,
+        "balance_hex": "0x000000000000000000000000000000000000000000000e44af5c0451607fc700"
+      }
+    ]
+  },
+  "T10": {
+    "token_address": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+    "status": "FOUND",
+    "selected_holder": "0xd4EB21209C4D6093f80B5b84f5C45cc093EA14a3",
+    "selected_holder_kind": "V3",
+    "bal_h_dec": "11424867068563892637721",
+    "bal_h_int": 11424867068563892637721,
+    "max_overall_pool": "0xd4EB21209C4D6093f80B5b84f5C45cc093EA14a3",
+    "max_overall_kind": "V3",
+    "max_overall_bal_dec": "11424867068563892637721",
+    "max_overall_bal_int": 11424867068563892637721,
+    "max_v3_pool": "0xd4EB21209C4D6093f80B5b84f5C45cc093EA14a3",
+    "max_v3_bal_dec": "11424867068563892637721",
+    "max_v3_bal_int": 11424867068563892637721,
+    "max_v2_pool": "0x424CCe3de4C7E92980f977Da9521e9BCA0F62058",
+    "max_v2_bal_dec": "92200451611468988327",
+    "max_v2_bal_int": 92200451611468988327,
+    "candidates_count": 10,
+    "candidates": [
+      {
+        "address": "0x10B95A697ead1BeeB4e6eACf9ff0D6CdDC5000e8",
+        "kind": "V2",
+        "balance_dec": "6121535493066360476",
+        "balance_int": 6121535493066360476,
+        "balance_hex": "0x00000000000000000000000000000000000000000000000054f41019002a869c"
+      },
+      {
+        "address": "0x18A5aF4E442F8be68968Cc1f00D537F8af2D12Cd",
+        "kind": "V3",
+        "balance_dec": "381067092959764745578",
+        "balance_int": 381067092959764745578,
+        "balance_hex": "0x000000000000000000000000000000000000000000000014a85e461121890d6a"
+      },
+      {
+        "address": "0x424CCe3de4C7E92980f977Da9521e9BCA0F62058",
+        "kind": "V2",
+        "balance_dec": "92200451611468988327",
+        "balance_int": 92200451611468988327,
+        "balance_hex": "0x000000000000000000000000000000000000000000000004ff89ce3de0337fa7"
+      },
+      {
+        "address": "0x62AB521f71431f78ac374CdbadC6cda3c8916b6C",
+        "kind": "V3",
+        "balance_dec": "2332100683098078061942",
+        "balance_int": 2332100683098078061942,
+        "balance_hex": "0x00000000000000000000000000000000000000000000007e6c65ff475ac42576"
+      },
+      {
+        "address": "0x6a96dD257343974BD262D6Ad5E1773D81732eD04",
+        "kind": "V3",
+        "balance_dec": "11392549351631995441",
+        "balance_int": 11392549351631995441,
+        "balance_hex": "0x0000000000000000000000000000000000000000000000009e1a77466621c231"
+      },
+      {
+        "address": "0xC0Be1cb0f674D9737C72B2A63fC542361185b807",
+        "kind": "V3",
+        "balance_dec": "897517637595449459256",
+        "balance_int": 897517637595449459256,
+        "balance_hex": "0x000000000000000000000000000000000000000000000030a78f30240c8b0238"
+      },
+      {
+        "address": "0xF253847c7F46c7Ba100cdC316a0Df6B0e9b0A840",
+        "kind": "V3",
+        "balance_dec": "289682218083027904950",
+        "balance_int": 289682218083027904950,
+        "balance_hex": "0x00000000000000000000000000000000000000000000000fb425fa8b5a1de9b6"
+      },
+      {
+        "address": "0xF8996E22ac7A67fAe741830Ad83B3b4D5e5de203",
+        "kind": "V3",
+        "balance_dec": "69355708486233717625",
+        "balance_int": 69355708486233717625,
+        "balance_hex": "0x000000000000000000000000000000000000000000000003c280f967eb817b79"
+      },
+      {
+        "address": "0xd4EB21209C4D6093f80B5b84f5C45cc093EA14a3",
+        "kind": "V3",
+        "balance_dec": "11424867068563892637721",
+        "balance_int": 11424867068563892637721,
+        "balance_hex": "0x00000000000000000000000000000000000000000000026b57e18351a13a9019"
+      },
+      {
+        "address": "0xdac1904D823F7d6bcAaF431ceEe40c934fEd321b",
+        "kind": "V3",
+        "balance_dec": "1296328112750652160696",
+        "balance_int": 1296328112750652160696,
+        "balance_hex": "0x000000000000000000000000000000000000000000000046462a9e4e5725fab8"
+      }
+    ]
+  }
+}
