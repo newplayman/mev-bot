@@ -1,0 +1,18 @@
+{
+  "schema": "rh-cross-sender-ledger-reconcile/v1",
+  "chain_id": 4663,
+  "deployer": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "open_intents": 0,
+  "unknown_unresolved": 0,
+  "uncovered_nonces": 0,
+  "verdict": "RECONCILED",
+  "source_files": [
+    {
+      "path": "create-closeout-archive.json",
+      "sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+      "source_class": "family_archive",
+      "archive_id": "c2-create-closeout-family-20261015T155406Z",
+      "sender_budget_count": 0
+    }
+  ]
+}

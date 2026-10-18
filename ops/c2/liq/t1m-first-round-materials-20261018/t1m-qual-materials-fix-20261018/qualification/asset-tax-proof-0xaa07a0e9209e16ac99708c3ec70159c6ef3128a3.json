@@ -1,0 +1,84 @@
+{
+  "schema": "rh-asset-tax-proof/v1",
+  "chain_id": 4663,
+  "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+  "state": "PROVEN_ZERO_TAX",
+  "origin": "primary",
+  "evidence_kind": "asset_tax_gate",
+  "token_checksum": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+  "proxy_kind": "DIRECT",
+  "implementation": null,
+  "runtime_keccak256": "0x67d7a9d1677c238d9dae8679f500586f7d189e7bcda59964f3ce634dcf7363cf",
+  "implementation_runtime_keccak256": null,
+  "runtime_keccak256_by_address": {
+    "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3": "0x67d7a9d1677c238d9dae8679f500586f7d189e7bcda59964f3ce634dcf7363cf"
+  },
+  "anchor_block": 90681149,
+  "anchor_block_hex": "0x567af3d",
+  "anchor_block_hash": "0x8482c3408786fc7f6e42847776b04bb7e14fae56512f67a1710c0d3cea797074",
+  "differential_sim": [
+    {
+      "tier": "small",
+      "x_wei": "1",
+      "request_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-small-request.json",
+      "request_sha256": "3db6d5c5937c495c912a7d0f4213802e8fac2a8a6f97616b5cf6f13ebf4a4bbf",
+      "response_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-small-response.json",
+      "response_sha256": "0b0113cfff004c7ef3094d6a408af362203744e72cc15546afe7f59ed295bf40",
+      "h_delta_wei": "1",
+      "r_delta_wei": "1",
+      "transfer_log_value_wei": "1",
+      "exact": true
+    },
+    {
+      "tier": "mid",
+      "x_wei": "1000000000000",
+      "request_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-mid-request.json",
+      "request_sha256": "93d0924c7b0f893f7b6cde3adcfa0ba3a3044c6b563190efa4f583a84abe3316",
+      "response_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-mid-response.json",
+      "response_sha256": "ac927119d05897bc641fc8a9e9bae7d5656baf94950ae3da5390b935ef05e505",
+      "h_delta_wei": "1000000000000",
+      "r_delta_wei": "1000000000000",
+      "transfer_log_value_wei": "1000000000000",
+      "exact": true
+    },
+    {
+      "tier": "large",
+      "x_wei": "566959592519683212965621",
+      "request_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-large-request.json",
+      "request_sha256": "294e112686c174a81b94700f3e24e20c9d555846c8114742ebb192aed5d40c6d",
+      "response_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-large-response.json",
+      "response_sha256": "db09d7fe8c7a5968030d475690f3f81d5f94f387faa9fa6791cc7e9f3a802662",
+      "h_delta_wei": "566959592519683212965621",
+      "r_delta_wei": "566959592519683212965621",
+      "transfer_log_value_wei": "566959592519683212965621",
+      "exact": true
+    }
+  ],
+  "directional_sim": {
+    "request_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-dirs-request.json",
+    "request_sha256": "cde5b01ab496a96e79b55e1966dcffa69e4bec666bbb5b9fc7bd11120796a726",
+    "response_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/sim-dirs-response.json",
+    "response_sha256": "01f69c52d1304fd4e0b5252acf83b8d3aabba20c584f843e5702d8548e6a2ee2",
+    "exact_A": true,
+    "exact_B": true
+  },
+  "code_identity": [
+    {
+      "address": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "getcode_request_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/code-0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/request-getcode.json",
+      "getcode_request_sha256": "0c2465ef13b5a70556a6b7f6182a24f3247ff08483be3cd1b21f109d4e346563",
+      "getcode_response_path": "ops/c2/liq/t1l-tax-sim-evidence-20261018/t1l-tax-sim-4-20261018/code-0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3/response-getcode.json",
+      "getcode_response_sha256": "0b50f81918a9a9aae5aab4d75a9edccd679bde77203ad033c7eb98abe1bf09d2",
+      "runtime_hex_sha256": "2f35274bba05e7769da609c07d835cbe76564588a9221d259a8c1271a2e49909",
+      "runtime_bytes": 3248
+    }
+  ],
+  "ruling": {
+    "path": "ops/c2/liq/reviews/T1L-ASSET-TAX-RULING-20261017T0600Z/RULING.md",
+    "sha256": "10fd174805c4a1bb5ca07ae5aab29ab83e3c98bda39782e0aa5a75e14c004edf",
+    "section": "修订 3"
+  },
+  "transferfrom_note": "ALLOWANCE_UNAVAILABLE; not directly measured; see ruling 修订 2.1",
+  "author_id": "agy-gemini-3.8-flash-high-20261018b",
+  "shape_fix": "T1M 2026-10-18: runtime_keccak256 scalarized and implementation_runtime_keccak256 added to match sim_assert.asset_identities(); six consumer-checked fields unchanged"
+}

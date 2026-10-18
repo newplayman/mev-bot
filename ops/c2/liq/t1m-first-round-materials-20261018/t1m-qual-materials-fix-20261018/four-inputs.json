@@ -1,0 +1,26 @@
+{
+  "schema": "t579-four-inputs/v1",
+  "test_only_fixture": false,
+  "inputs": {
+    "gas": {
+      "path": "inputs/gas-plan.json",
+      "sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923"
+    },
+    "asset": {
+      "path": "inputs/asset-plan.json",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+    },
+    "deploy": {
+      "path": "inputs/deployment-evidence.json",
+      "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf"
+    },
+    "cross": {
+      "path": "inputs/cross-sender-ledger.json",
+      "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+    }
+  },
+  "arb_qualification": {
+    "path": "qualification/arb-qualification-draft.json",
+    "sha256": "ba4457ddc9e7d561dfe29bb9f0d9ae3263ce9ddadbf7a84494119e9666d77dde"
+  }
+}
