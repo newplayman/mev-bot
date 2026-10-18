@@ -1,0 +1,38 @@
+{
+  "token": "T4",
+  "token_address": "0x813D909Bec3d16C10a6e1E5e0a6725C332F735ba",
+  "tier": "small",
+  "x": 1,
+  "x_dec": "1",
+  "status": "0x1",
+  "h_before": 44078403223004279933,
+  "h_before_dec": "44078403223004279933",
+  "h_after": 44078403223004279932,
+  "h_after_dec": "44078403223004279932",
+  "h_delta": 1,
+  "h_delta_dec": "1",
+  "r_before": 0,
+  "r_before_dec": "0",
+  "r_after": 1,
+  "r_after_dec": "1",
+  "r_delta": 1,
+  "r_delta_dec": "1",
+  "exact_sender": true,
+  "exact_recipient": true,
+  "transfer_logs_count": 1,
+  "transfer_log_value": 1,
+  "transfer_log_value_dec": "1",
+  "log_value_exact": true,
+  "matching_transfer_logs": [
+    {
+      "address": "0x813d909bec3d16c10a6e1e5e0a6725c332f735ba",
+      "topics": [
+        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+        "0x0000000000000000000000006ca02248dbaca0649f2279947639043f7eee10c5",
+        "0x000000000000000000000000b9848821eeffeec00f0ca06ec3155f6f2b9fa91a"
+      ],
+      "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "decoded_value": 1
+    }
+  ]
+}

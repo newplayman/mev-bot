@@ -1,0 +1,43 @@
+{
+  "all_dispatcher_selectors": {
+    "0x06fdde03": "0x696",
+    "0x095ea7b3": "0x607",
+    "0x18160ddd": "0x5e2",
+    "0x23b872dd": "0x4ed",
+    "0x2ff2e9dc": "0x4ca",
+    "0x313ce567": "0x4af",
+    "0x3644e515": "0x413",
+    "0x70a08231": "0x3e1",
+    "0x7ecebe00": "0x3af",
+    "0x95d89b41": "0x349",
+    "0xa9059cbb": "0x2ba",
+    "0xd505accf": "0xe0",
+    "0xdd62ed3e": "0xa8"
+  },
+  "key_selectors": {
+    "0xa9059cbb": {
+      "signature": "transfer(address,uint256)",
+      "present": true,
+      "jump_dest": 698,
+      "jump_dest_hex": "0x2ba"
+    },
+    "0x23b872dd": {
+      "signature": "transferFrom(address,address,uint256)",
+      "present": true,
+      "jump_dest": 1261,
+      "jump_dest_hex": "0x4ed"
+    },
+    "0x70a08231": {
+      "signature": "balanceOf(address)",
+      "present": true,
+      "jump_dest": 993,
+      "jump_dest_hex": "0x3e1"
+    },
+    "0x18160ddd": {
+      "signature": "totalSupply()",
+      "present": true,
+      "jump_dest": 1506,
+      "jump_dest_hex": "0x5e2"
+    }
+  }
+}

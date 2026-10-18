@@ -1,0 +1,60 @@
+{
+  "all_dispatcher_selectors": {
+    "0x06fdde03": "0xa10",
+    "0x0861ac61": "0x9d6",
+    "0x089fe6aa": "0x997",
+    "0x095ea7b3": "0x915",
+    "0x12f16a07": "0x8d7",
+    "0x18160ddd": "0x8ba",
+    "0x23b872dd": "0x7d5",
+    "0x313ce567": "0x7ba",
+    "0x3de35b79": "0x777",
+    "0x536dac9b": "0x734",
+    "0x53cd512a": "0x6a8",
+    "0x665a11ca": "0x67d",
+    "0x66a88d96": "0x43c",
+    "0x70a08231": "0x646",
+    "0x70bffe1b": "0x5c9",
+    "0x7284e416": "0x5ae",
+    "0x791b98bc": "0x56b",
+    "0x8036d590": "0x566",
+    "0x8c0b5e22": "0x566",
+    "0x95d89b41": "0x472",
+    "0xa9059cbb": "0x441",
+    "0xaa4bde28": "0x43c",
+    "0xabb1dc44": "0x326",
+    "0xb8d8fbb4": "0x2e3",
+    "0xbaed0765": "0x2a9",
+    "0xd00efb2f": "0x26f",
+    "0xd5f39488": "0x22c",
+    "0xdd62ed3e": "0x1d8",
+    "0xfb7f21eb": "0x1a5",
+    "0xff8ea3e5": "0x163"
+  },
+  "key_selectors": {
+    "0xa9059cbb": {
+      "signature": "transfer(address,uint256)",
+      "present": true,
+      "jump_dest": 1089,
+      "jump_dest_hex": "0x441"
+    },
+    "0x23b872dd": {
+      "signature": "transferFrom(address,address,uint256)",
+      "present": true,
+      "jump_dest": 2005,
+      "jump_dest_hex": "0x7d5"
+    },
+    "0x70a08231": {
+      "signature": "balanceOf(address)",
+      "present": true,
+      "jump_dest": 1606,
+      "jump_dest_hex": "0x646"
+    },
+    "0x18160ddd": {
+      "signature": "totalSupply()",
+      "present": true,
+      "jump_dest": 2234,
+      "jump_dest_hex": "0x8ba"
+    }
+  }
+}

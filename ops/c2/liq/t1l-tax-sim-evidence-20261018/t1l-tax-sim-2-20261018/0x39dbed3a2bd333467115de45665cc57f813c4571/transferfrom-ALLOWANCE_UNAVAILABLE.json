@@ -1,0 +1,11 @@
+{
+  "token": "T5",
+  "token_address": "0x39dBED3a2bd333467115dE45665cC57F813C4571",
+  "holder_h": "0x10CC6BD38112cAc182db90B6a71d8Bb5939526bA",
+  "spender_r": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "block_number": "0x567af3d",
+  "allowance_dec": "0",
+  "allowance_int": 0,
+  "status": "ALLOWANCE_UNAVAILABLE",
+  "reason": "allowance(H, R) is 0 on block N. State overrides are forbidden by specification, so simulation was skipped."
+}
