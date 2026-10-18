@@ -1,0 +1,336 @@
+{
+  "transfer": {
+    "instruction_count": 58,
+    "total_instructions": 4279,
+    "coverage_pct": 1.36,
+    "unresolved_jumps": [
+      5584
+    ],
+    "opcode_counts": {
+      "JUMPDEST": 6,
+      "CALLVALUE": 1,
+      "DUP1": 6,
+      "ISZERO": 2,
+      "PUSH2": 8,
+      "JUMPI": 3,
+      "PUSH1": 9,
+      "REVERT": 3,
+      "POP": 2,
+      "CALLDATASIZE": 1,
+      "JUMP": 3,
+      "CALLDATALOAD": 1,
+      "SHL": 1,
+      "SUB": 2,
+      "DUP2": 2,
+      "AND": 1,
+      "EQ": 1,
+      "SWAP2": 1,
+      "SWAP1": 1,
+      "DUP4": 2,
+      "DUP6": 1,
+      "SLT": 1
+    },
+    "key_opcodes": {
+      "SSTORE": [],
+      "SLOAD": [],
+      "MUL": [],
+      "DIV": [],
+      "MOD": [],
+      "SUB": [
+        {
+          "pc": 5567
+        },
+        {
+          "pc": 5593
+        }
+      ],
+      "ADD": [],
+      "EXP": [],
+      "CALL": [],
+      "STATICCALL": [],
+      "DELEGATECALL": [],
+      "LOG0": [],
+      "LOG1": [],
+      "LOG2": [],
+      "LOG3": [],
+      "LOG4": [],
+      "REVERT": [
+        {
+          "pc": 963
+        },
+        {
+          "pc": 5579
+        },
+        {
+          "pc": 5603
+        }
+      ]
+    },
+    "constants_1_to_100000": [
+      {
+        "value": 1,
+        "hex": "0x1",
+        "count": 2,
+        "pcs": [
+          5560,
+          5562
+        ]
+      },
+      {
+        "value": 4,
+        "hex": "0x4",
+        "count": 1,
+        "pcs": [
+          973
+        ]
+      },
+      {
+        "value": 64,
+        "hex": "0x40",
+        "count": 1,
+        "pcs": [
+          5589
+        ]
+      },
+      {
+        "value": 160,
+        "hex": "0xa0",
+        "count": 1,
+        "pcs": [
+          5564
+        ]
+      },
+      {
+        "value": 431,
+        "hex": "0x1af",
+        "count": 1,
+        "pcs": [
+          966
+        ]
+      },
+      {
+        "value": 964,
+        "hex": "0x3c4",
+        "count": 1,
+        "pcs": [
+          956
+        ]
+      },
+      {
+        "value": 979,
+        "hex": "0x3d3",
+        "count": 1,
+        "pcs": [
+          969
+        ]
+      },
+      {
+        "value": 5557,
+        "hex": "0x15b5",
+        "count": 1,
+        "pcs": [
+          5609
+        ]
+      },
+      {
+        "value": 5580,
+        "hex": "0x15cc",
+        "count": 1,
+        "pcs": [
+          5572
+        ]
+      },
+      {
+        "value": 5585,
+        "hex": "0x15d1",
+        "count": 1,
+        "pcs": [
+          975
+        ]
+      },
+      {
+        "value": 5604,
+        "hex": "0x15e4",
+        "count": 1,
+        "pcs": [
+          5596
+        ]
+      },
+      {
+        "value": 5613,
+        "hex": "0x15ed",
+        "count": 1,
+        "pcs": [
+          5605
+        ]
+      }
+    ]
+  },
+  "transferFrom": {
+    "instruction_count": 59,
+    "total_instructions": 4279,
+    "coverage_pct": 1.38,
+    "unresolved_jumps": [
+      5584
+    ],
+    "opcode_counts": {
+      "JUMPDEST": 6,
+      "CALLVALUE": 1,
+      "DUP1": 6,
+      "ISZERO": 2,
+      "PUSH2": 8,
+      "JUMPI": 3,
+      "PUSH1": 10,
+      "REVERT": 3,
+      "POP": 2,
+      "CALLDATASIZE": 1,
+      "JUMP": 3,
+      "CALLDATALOAD": 1,
+      "SHL": 1,
+      "SUB": 2,
+      "DUP2": 2,
+      "AND": 1,
+      "EQ": 1,
+      "SWAP2": 1,
+      "SWAP1": 1,
+      "DUP5": 2,
+      "DUP7": 1,
+      "SLT": 1
+    },
+    "key_opcodes": {
+      "SSTORE": [],
+      "SLOAD": [],
+      "MUL": [],
+      "DIV": [],
+      "MOD": [],
+      "SUB": [
+        {
+          "pc": 5567
+        },
+        {
+          "pc": 5637
+        }
+      ],
+      "ADD": [],
+      "EXP": [],
+      "CALL": [],
+      "STATICCALL": [],
+      "DELEGATECALL": [],
+      "LOG0": [],
+      "LOG1": [],
+      "LOG2": [],
+      "LOG3": [],
+      "LOG4": [],
+      "REVERT": [
+        {
+          "pc": 521
+        },
+        {
+          "pc": 5579
+        },
+        {
+          "pc": 5647
+        }
+      ]
+    },
+    "constants_1_to_100000": [
+      {
+        "value": 1,
+        "hex": "0x1",
+        "count": 2,
+        "pcs": [
+          5560,
+          5562
+        ]
+      },
+      {
+        "value": 4,
+        "hex": "0x4",
+        "count": 1,
+        "pcs": [
+          531
+        ]
+      },
+      {
+        "value": 96,
+        "hex": "0x60",
+        "count": 1,
+        "pcs": [
+          5633
+        ]
+      },
+      {
+        "value": 160,
+        "hex": "0xa0",
+        "count": 1,
+        "pcs": [
+          5564
+        ]
+      },
+      {
+        "value": 431,
+        "hex": "0x1af",
+        "count": 1,
+        "pcs": [
+          524
+        ]
+      },
+      {
+        "value": 522,
+        "hex": "0x20a",
+        "count": 1,
+        "pcs": [
+          514
+        ]
+      },
+      {
+        "value": 537,
+        "hex": "0x219",
+        "count": 1,
+        "pcs": [
+          527
+        ]
+      },
+      {
+        "value": 5557,
+        "hex": "0x15b5",
+        "count": 1,
+        "pcs": [
+          5653
+        ]
+      },
+      {
+        "value": 5580,
+        "hex": "0x15cc",
+        "count": 1,
+        "pcs": [
+          5572
+        ]
+      },
+      {
+        "value": 5627,
+        "hex": "0x15fb",
+        "count": 1,
+        "pcs": [
+          533
+        ]
+      },
+      {
+        "value": 5648,
+        "hex": "0x1610",
+        "count": 1,
+        "pcs": [
+          5640
+        ]
+      },
+      {
+        "value": 5657,
+        "hex": "0x1619",
+        "count": 1,
+        "pcs": [
+          5649
+        ]
+      }
+    ]
+  }
+}

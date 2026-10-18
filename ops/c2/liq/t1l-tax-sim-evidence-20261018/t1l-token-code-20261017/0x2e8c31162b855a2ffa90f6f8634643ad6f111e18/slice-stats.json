@@ -1,0 +1,56 @@
+{
+  "transfer": {
+    "instruction_count": 0,
+    "total_instructions": 23,
+    "coverage_pct": 0.0,
+    "unresolved_jumps": [],
+    "opcode_counts": {},
+    "key_opcodes": {
+      "SSTORE": [],
+      "SLOAD": [],
+      "MUL": [],
+      "DIV": [],
+      "MOD": [],
+      "SUB": [],
+      "ADD": [],
+      "EXP": [],
+      "CALL": [],
+      "STATICCALL": [],
+      "DELEGATECALL": [],
+      "LOG0": [],
+      "LOG1": [],
+      "LOG2": [],
+      "LOG3": [],
+      "LOG4": [],
+      "REVERT": []
+    },
+    "constants_1_to_100000": []
+  },
+  "transferFrom": {
+    "instruction_count": 0,
+    "total_instructions": 23,
+    "coverage_pct": 0.0,
+    "unresolved_jumps": [],
+    "opcode_counts": {},
+    "key_opcodes": {
+      "SSTORE": [],
+      "SLOAD": [],
+      "MUL": [],
+      "DIV": [],
+      "MOD": [],
+      "SUB": [],
+      "ADD": [],
+      "EXP": [],
+      "CALL": [],
+      "STATICCALL": [],
+      "DELEGATECALL": [],
+      "LOG0": [],
+      "LOG1": [],
+      "LOG2": [],
+      "LOG3": [],
+      "LOG4": [],
+      "REVERT": []
+    },
+    "constants_1_to_100000": []
+  }
+}

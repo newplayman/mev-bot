@@ -1,0 +1,38 @@
+{
+  "token": "T2",
+  "token_address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+  "tier": "small",
+  "x": 1,
+  "x_dec": "1",
+  "status": "0x1",
+  "h_before": 4878047878628,
+  "h_before_dec": "4878047878628",
+  "h_after": 4878047878627,
+  "h_after_dec": "4878047878627",
+  "h_delta": 1,
+  "h_delta_dec": "1",
+  "r_before": 0,
+  "r_before_dec": "0",
+  "r_after": 1,
+  "r_after_dec": "1",
+  "r_delta": 1,
+  "r_delta_dec": "1",
+  "exact_sender": true,
+  "exact_recipient": true,
+  "transfer_logs_count": 1,
+  "transfer_log_value": 1,
+  "transfer_log_value_dec": "1",
+  "log_value_exact": true,
+  "matching_transfer_logs": [
+    {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "topics": [
+        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+        "0x00000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "0x000000000000000000000000b9848821eeffeec00f0ca06ec3155f6f2b9fa91a"
+      ],
+      "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "decoded_value": 1
+    }
+  ]
+}
