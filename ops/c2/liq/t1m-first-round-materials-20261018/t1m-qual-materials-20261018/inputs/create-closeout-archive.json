@@ -1,0 +1,33 @@
+{
+  "archive_id": "c2-create-closeout-family-20261015T155406Z",
+  "chain_id": 4663,
+  "closeout_verification_block": 89344519,
+  "closeout_verification_utc": "2026-10-15T15:50:06.141571+00:00",
+  "contract_address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "create_block_hash": "0x23514505c1455045af01fad2cc58dcca4a7b1aa6104637036c509b5a851f0b81",
+  "create_block_number": 89340107,
+  "create_effective_gas_price_wei": 22074000,
+  "create_gas_used": 3177725,
+  "create_tx_fee_wei": 70145101650000,
+  "deployer": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "immutable_caps_wei": {
+    "create_cap_wei": 300000000000000,
+    "day_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "native_floor_wei": 400000000000000,
+    "smoke_cap_wei": 30000000000000
+  },
+  "native_balance_wei": 1798089999990939,
+  "nonce_after_create": 319,
+  "nonce_before_create": 318,
+  "provenance_class": "family_archive",
+  "raw_evidence_source_shas": {
+    "ledger-readonly-snapshot.jsonl": "769e45f341475bab12e8da9d2f5cba87d7c57377abf36e102e6681106c5ae84e",
+    "result.json": "e3c6ae4a136f5d25725c5fc071d3c30b7f6b1971c66ca6d6527521e69264c251",
+    "t2-live-result.json": "b2551adc5a5b7e4f6a92d421e9c62d2248dac817398bd359c334c351e562c391",
+    "t2-pre-sign-proof.json": "18f62bce58aaec2f7a25a39dd076c94664c734cc9cce142970043ad7efe03b9b"
+  },
+  "schema": "rh-create-closeout-archive/v1",
+  "settled_create_tx": "0xa4e4315cc20b2b6bc4bdf6d3eb253fbcdb1b90605fbf2a0aa5813a647ea93c1c",
+  "source_reference": "ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z"
+}
