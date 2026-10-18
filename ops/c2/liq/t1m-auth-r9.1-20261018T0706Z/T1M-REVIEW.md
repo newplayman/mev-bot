@@ -8,7 +8,7 @@
 |---|---|---|
 | `USER-AUTH-R9.1-DRAFT.txt`（本目录） | `2fe2ce84fffaa4d605e2c6cbcd54980bd0dce88d36d093b76f34f8e280c0ccc7` | **建议用户贴出的版本** |
 | `DIFF-VS-R7-R9.1.md`（本目录） | `022d8b9c5f1af327cfb34a1a3a23495a6a92bd875f984544b89d5f833586682b` | 逐条差异表 |
-| R7 基线 `ops/c2/liq/t560-batch-auth-r7-paste-final-20261016T181008Z/USER-AUTH-FINAL.txt` | `7d241507a03179e2c65a6c8e317c24fef7f2d592f7dc484196144e5cf4ce4ae6` | 已于 2026-10-18T00:00Z 自行到期 |
+| R7 基线 `ops/c2/liq/t560-batch-auth-r7-paste-final-20261016T181008Z/USER-AUTH-FINAL.txt` | `7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e` | 已于 2026-10-18T00:00Z 自行到期 |
 | 中间稿 `USER-AUTH-R9-DRAFT.txt`（本目录） | `f0e867818c114329477ad84363450fffe98156217f875a8762bea1a254d81bef` | 被 R9.1 取代，**不要贴** |
 
 起草：agy gemini-3.8-flash high，spec `SPEC-T1M-AUTH-DRAFT-2.md`（R9）、`SPEC-T1M-AUTH-DRAFT-2-FIX1.md`（R9.1），均在本目录。
@@ -39,3 +39,11 @@
 ## 4. 结论
 
 **R9.1 文本审核 ACCEPT（仅文本）。** 可交用户本人决定是否在 t2-liq 贴出。贴出后仍为 NOT_READY，直到：sender (b) 非作者独审 ACCEPT + 一级 A 审 ACCEPT + 实盘 readonly 到签前 PASS（含耗时分布）+ 资格材料 `review_verdict` 由一级填写 + 一级出具晚于贴出时刻的"首轮批量逐 SHA 终审 ACCEPT"记录。注意 R9.1 第 5 条规定**终审记录不得早于用户贴出时刻**，所以贴出必须在终审之前。
+
+---
+
+# 更正 1 —— 2026-10-18T08:20Z（一级 T1M 自纠）
+
+**R7 基线 SHA 之前写错，已改。** 正确值 `7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e`（对 `USER-AUTH-FINAL.txt` 实算，且与冻结源 `arb_runtime_adapter.py:42` 的 `R7_USER_AUTH_SHA256` 常量逐字一致，两个独立来源互证）。
+
+错误来源：起草方 agy 在 `DIFF-VS-R7-R9.md` / `DIFF-VS-R7-R9.1.md` 中写的是 `7d241507a03179e2c65a6c8e317c24fef7f2d592f7dc484196144e5cf4ce4ae6`——**前 16 位正确、其后全部编造**（两个不同全值共享 16 位前缀在数学上不可能同时为真）。一级上一版审核记录**直接引用了该值而未自行重算**，属一级验证漏洞，与起草方的编造并列记过。本轮 §2 的其它复核（句级比对、白名单逐项、R9→R9.1 字节比对、g31f 与 POSTHOC 新钉值）均为一级独立实算，不受影响。两份 DIFF 文档保持原样留证，不改。
