@@ -1,0 +1,64 @@
+{
+  "schema": "t1m-shadow-cutover-approval/v1",
+  "decision": "APPROVE_ONE_SHADOW_CUTOVER_ONLY",
+  "reviewer": "T1M",
+  "created_utc": "2026-10-18T06:24:00Z",
+  "user_scope": "User (10/18, T1M brief): '3.1 影子 g31f：g31e 加 --safety-margin-bps 6667 --min-profit-wei 10000000000000，你批准、先停旧再启新、前 10 分钟盯 RSS'. Record-only shadow; not the first-batch financial ACCEPT.",
+  "funds_actions_authorized": false,
+  "sender_live_authorized": false,
+  "auto_restart": false,
+  "target": "ubuntu@18.188.1.151",
+  "old_base": "/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+  "new_base": "/home/ubuntu/ohio_research/g31f-20261018T062215Z",
+  "change_kind": "ENGINE_QUOTE_KNOBS_ONLY (decision B / Fable B1). Must be listed as a minimal item in the new auth text (handoff 3.5 item 2) with the g31f SHA256SUMS pinned.",
+  "engine_semantics": {
+    "source": "ops/c2/liq/t446-calldata-bridge-inputs-20261016T100723Z/frozen-source/bin/g2_live_shadow.rs:154,172,824-836,884",
+    "defaults_before": {"safety_margin_bps": 1000, "min_profit_wei": "1000000000000"},
+    "after": {"safety_margin_bps": 6667, "min_profit_wei": "10000000000000"},
+    "candidate_condition": "basis - gas_cost - basis*bps/1e4 > min_profit_wei",
+    "calldata_minProfit": "gas_cost + basis*bps/1e4 (min_profit_wei is NOT in calldata)",
+    "sender_floor_unchanged": "1.3*gas*min(prepared_max_fee,3*basefee)+2e13 (arb_candidate.py:386-390), not relaxed"
+  },
+  "package": {
+    "binary_sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+    "binary_unchanged_vs_g31e": true,
+    "SHA256SUMS_sha256": "18aed70f1748f2f564cb8e7fd66eb483d8dd9134b2196a79361db1440b317662",
+    "changed_files": {
+      "bin/start-live-shadow.sh": {"old": "ba802ee32d6e1d67057d9356bc7afbd4bd098f6833089d5abb3d1a1d0dedce8a", "new": "b8607ac8e51cdf36ee8b474c1f89ca6855a8ad96c71ac278f2a08fa1819dbab2", "diff": "line 116 only: inserted '--safety-margin-bps 6667 --min-profit-wei 10000000000000' before '--mode shadow'"},
+      "config/live-shadow.conf": {"old": "4d03fb9cdd9f324b91caa2231d45e88a6ad9c561523627fc2a37efe9150af270", "new": "d35b85985f1350d7a07f0cea83edc92e5c27236d9bad89df93324e28228e14c8", "diff": "lines 12/14/16/18 path prefix g31e-20261016T200108Z -> g31f-20261018T062215Z only; all approved SHA values unchanged"},
+      "materials/monitor_first10_r2.py": {"new": "b7fd7b0af971adf1169207a2a1e47944821d3cfb01b49096c0aa7df6fe13d6b8", "diff": "line 15 BASE path only; not in SHA256SUMS (same as g31e)"}
+    },
+    "all_other_files_byte_identical": true,
+    "sha256sum_c": "ALL OK",
+    "uds_longest_path_bytes": 96
+  },
+  "preflight_readonly_20261018T0619Z": {
+    "old_pid": 3898929,
+    "old_start_ticks": "47357464",
+    "old_run": "20261017T045044Z",
+    "old_argv_base_matches": true,
+    "liveness_logger_pid": 3908719,
+    "base_s0_pid": 3696337,
+    "mac_relay_pid": 89640,
+    "ports_before": {"9642": 1, "8548": 1},
+    "permanent_stop_flag": false,
+    "ledger_rows": 11,
+    "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "latest_nonce": 320,
+    "pending_nonce": 320,
+    "balance_wei_hex": "0x662bf7e34871b",
+    "disk_pct": 86,
+    "mem_available_kib": 2835316
+  },
+  "exact_cutover_steps": [
+    "re-verify /proc/3898929/cmdline starts with old_base/bin/g2-live-shadow and start_ticks==47357464",
+    "/bin/kill -TERM 3898929 (single signal, no KILL, no pkill, no retry)",
+    "wait <=60 s for exit; require ESTABLISHED :9642 == 0 and :8548 == 0",
+    "tmux new-session -d -s c2liq-g31f-20261018T062215Z env G2_SHADOW_BASE=<new_base> bash <new_base>/bin/start-live-shadow.sh",
+    "verify new PID argv contains both knobs, ports 1/1, .err empty",
+    "start new_base/materials/monitor_first10_r2.py in tmux c2liq-g31f-watch-20261018T062215Z",
+    "tier-1 watches RSS for first 10 minutes",
+    "repoint t1l-liveness-logger.sh and t1l-check-and-restart.sh B= to new_base (backups kept as *.g31e.bak)"
+  ],
+  "mismatch_rule": "any precheck mismatch -> do not signal, report user"
+}

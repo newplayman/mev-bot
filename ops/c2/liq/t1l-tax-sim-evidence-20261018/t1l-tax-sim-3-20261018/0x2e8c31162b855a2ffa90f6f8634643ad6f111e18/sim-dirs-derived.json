@@ -1,0 +1,90 @@
+{
+  "token": "T3",
+  "token_address": "0x2E8c31162b855A2ffa90F6F8634643Ad6F111e18",
+  "holder_h": "0xc4a21f9d6485FC5893DD4A491B320a83DAF4Da1D",
+  "contract_k": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+  "recipient_r": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "x": 1000000000000,
+  "parentHash": "0x8482c3408786fc7f6e42847776b04bb7e14fae56512f67a1710c0d3cea797074",
+  "number": "0x567af3e",
+  "status_3": "0x1",
+  "h_delta_A": 1000000000000,
+  "k_delta_A": 1000000000000,
+  "exact_A": true,
+  "step3_transfer_logs_count": 1,
+  "step3_transfer_log_values": [
+    1000000000000
+  ],
+  "status_6": "0x1",
+  "k_delta_B": 1000000000000,
+  "h_delta_B": 1000000000000,
+  "exact_B": true,
+  "step6_transfer_logs_count": 1,
+  "step6_transfer_log_values": [
+    1000000000000
+  ],
+  "status_9": "0x0",
+  "step9_transfer_logs_count": 0,
+  "step9_transfer_log_values": [],
+  "direction_A": {
+    "purpose": "H -> K (pool -> contract)",
+    "status_3": "0x1",
+    "bal1_h_before": 4800130957852386274889742,
+    "bal2_k_before": 0,
+    "bal4_h_after": 4800130957851386274889742,
+    "bal5_k_after": 1000000000000,
+    "h_delta_A": 1000000000000,
+    "k_delta_A": 1000000000000,
+    "exact_A": true,
+    "transfer_logs_count": 1,
+    "transfer_log_values": [
+      1000000000000
+    ],
+    "transfer_logs": [
+      {
+        "address": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "topics": [
+          "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+          "0x000000000000000000000000c4a21f9d6485fc5893dd4a491b320a83daf4da1d",
+          "0x000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+        ],
+        "data": "0x000000000000000000000000000000000000000000000000000000e8d4a51000",
+        "value": 1000000000000
+      }
+    ]
+  },
+  "direction_B": {
+    "purpose": "K -> H (contract -> pool)",
+    "status_6": "0x1",
+    "bal5_k_before": 1000000000000,
+    "bal4_h_before": 4800130957851386274889742,
+    "bal7_k_after": 0,
+    "bal8_h_after": 4800130957852386274889742,
+    "k_delta_B": 1000000000000,
+    "h_delta_B": 1000000000000,
+    "exact_B": true,
+    "transfer_logs_count": 1,
+    "transfer_log_values": [
+      1000000000000
+    ],
+    "transfer_logs": [
+      {
+        "address": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "topics": [
+          "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+          "0x000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "0x000000000000000000000000c4a21f9d6485fc5893dd4a491b320a83daf4da1d"
+        ],
+        "data": "0x000000000000000000000000000000000000000000000000000000e8d4a51000",
+        "value": 1000000000000
+      }
+    ]
+  },
+  "step_9": {
+    "purpose": "K -> R (contract -> EOA)",
+    "status_9": "0x0",
+    "transfer_logs_count": 0,
+    "transfer_log_values": [],
+    "transfer_logs": []
+  }
+}
