@@ -94,14 +94,14 @@ params: [
 | 断言 | 不满足时的 GateFailure |
 |---|---|
 | `result` 是长度 1 的数组 | `SIM_RESULT_SHAPE_INVALID` |
-| `result[0].number == hex(expected['block_number'])` 且 `result[0].hash` 存在 | `SIM_ANCHOR_MISMATCH` |
+| `result[0].parentHash == expected['block_hash']` 且 `int(result[0].number,16) == expected['block_number'] + 1`（实测：`eth_simulateV1` 在锚点之上模拟新块，`number` 为锚点+1、`parentHash` 为锚点哈希；2026-10-18 修正） | `SIM_ANCHOR_MISMATCH` |
 | `result[0].calls` 长度 1 | `SIM_CALL_SHAPE_INVALID` |
 | `calls[0].status == "0x1"` | `SIM_EXECUTION_REVERTED`（附 `returnData` 前 4 字节以便判错） |
 | `calls[0].returnData` 按已审 ABI 解出的净利 `>= int(expected['min_profit_wei'])` | `SIM_NET_PROFIT_BELOW_MIN` |
 | `calls[0].logs` 中由 `config.contract` 发出、topic0 == `keccak("ArbExecutedN(uint256,uint256,uint256)")` 的日志**恰好一条** | `SIM_ARB_EVENT_NOT_UNIQUE` |
 | 该事件解出的 `amount_out >= amount_in + min_profit`，且 `amount_in == int(expected['amount_in_wei'])` | `SIM_EVENT_AMOUNTS_INCONSISTENT` |
 
-返回 `{'status': 1, 'net_profit_wei': str(...), 'event': {...}, 'anchor_block': expected['block_number'], 'anchor_hash': result[0]['hash'], 'response_sha256': sha256(canonical_json(response))}`。
+返回 `{'status': 1, 'net_profit_wei': str(...), 'event': {...}, 'anchor_block': expected['block_number'], 'anchor_hash': result[0]['parentHash'], 'response_sha256': sha256(canonical_json(response))}`。
 
 **明确不做的事**：不要求逐转账 before/after 余额（节点不返回）；不要求闪电贷出借方余额不变（同理）；不接收任何"归档的 RPC 原件"，这一步的输入只能是本进程刚发出的请求与刚收到的响应。
 
