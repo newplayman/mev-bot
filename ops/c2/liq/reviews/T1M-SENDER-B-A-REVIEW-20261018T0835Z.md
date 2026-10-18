@@ -96,3 +96,41 @@
 ## A1.5 判定
 
 **pin 改动 ACCEPT。** 代码侧前置至此齐备（(b) + pin）。下一步：非作者独审 → 生产配置与证据包 → 实盘 readonly 到签前（含耗时分布、账本等式复核）→ 一级终审记录（须晚于 07:21Z）。
+
+---
+
+# 附录 2 —— 2026-10-18T09:05Z：非作者独审结论、一级复核与 S2/S3 修补验收
+
+## A2.1 非作者独审
+
+执行：本会话内 sonnet 子代理（只读，非作者），原件归档 `ops/c2/liq/reviews/T1M-SENDER-B-INDEPENDENT-REVIEW-20261018T0855Z/REVIEW.md`（92 行）。判定 **ACCEPT_WITH_FINDINGS，BLOCKER 0，SHOULD-FIX 4，NOTE 9**。它在 scratchpad 副本里做了 12 个接线变异实验与独立集成实验，WT 与冻结基线未被写入。
+
+**一级对四条 SHOULD-FIX 逐条复核，四条全部成立**（下列证据均为一级自行实测，非采信）：
+
+| 编号 | 独审发现 | 一级复核 | 处置 |
+|---|---|---|---|
+| S2 | 签前模拟变慢 → 失败点落在预留之后 → 写 `aborted` → 永久停轮 | **成立**。`send_once` 顺序为模拟(2068)→预留(2074)→`validate_producer_freshness`(try 内)；`arb_runtime_adapter.py:971` 对 `aborted` 直接 `state["stopped"] = True`；按 R9.1 停轮不自动复位 | **已修（F1）** |
+| S3 | 每条候选模拟两次，与原文"签前只模拟一次"不符 | **成立**。`record_inputs.py:184` 确有第二次 `sim_assert.simulate`。一级裁定：CHANGE-SPEC-B §8 开头写明"与上文冲突以本节为准"，故 §8.3 已取代 §4#2；两次模拟亦使 S2 风险翻倍 | **已修（F2）**。本裁定**取代**本记录 §6 第 3 条（原判"保留无害、不要求改"） |
+| S4 | 代币原件的代码身份字段口径是作者自定，与提取轨道不一致 | **成立且会致首次 readonly 失败**。`sim_assert.asset_identities()` 要求 `runtime_keccak256` 为标量摘要、`implementation_runtime_keccak256` 为标量（DIRECT 时两者须为 null）；已生成的 9 份原件里 `runtime_keccak256` 是 `{地址:哈希}` 字典且缺后者 → `ASSET_CODE_IDENTITY_INVALID` | **数据侧修正**，规格 `SPEC-T1M-ASSET-PROOF-FIX.md`，六个必检字段不动；代码不改 |
+| S1 | 接线无回归保护：12 个变异全部存活（含删除终局模拟、删除 `assert_sender_plan`） | **成立**。`test_t595_scope.py` 删除后无替代，无测试检查 `eth_simulateV1` 的调用位置或次数 | 列为**放行后补项**：独审已用独立集成实验验证接线行为正确（模拟失败时不预占、不建 signer、不提交），且实盘 readonly 会端到端走一遍该路径；一级将在首单之后补一条位置断言测试。**写入终审记录作为已知缺口。** |
+
+## A2.2 F1 / F2 修补（执行器 claude CLI Opus，用户本人派发，`claude_rc=0`）
+
+规格 `SPEC-T1M-FIX-S2-S3.md`。一级实测结果：
+
+- **F1**：`send_once` 现为 模拟(`refresh_and_simulate`) → **新增 `validate_producer_freshness(intent, test_fixture=allow_fixture)`** → 组装预留 → `ledger.append(reservation)`。`try` 块内原有的三处新鲜度检查（2080/2094/2104）**全部保留**，确认是"多加一道"而非挪动。
+- **F2**：`record_inputs.py` 中派生期那行 `scope_context["simulation"] = sim_assert.simulate(...)` 已删除，上一行 `sim_assert.prepare(...)` 保留。一级事前已核删除安全：`_current()` 比对时显式剔除 `'simulation'` 键，`verify_simulation()` 只读 `recorded.get('context')`，`sim_context_sha256` 未被任何上游钉死。
+- 保留项复核：9 个冻结 pin **9/9 逐字节一致**；`DAY_CAP_WEI`/`ENVELOPE_CAP_WEI`/`FLOOR_WEI`/`ARB_SINGLE_CAP_WEI`/`ROLLBACK_CAP_WEI`/`MIN_PROFIT_RESERVE_WEI`/`MAX_SUBMIT_STARTED_PER_BATCH`/`AUTH_START_UTC`/`AUTH_END_UTC` 逐行未变；`_qualify_sender_asset_registry` 逐字未变。
+- 测试：**143 passed / 1 failed**，失败仍只有 A1.3 所述的日期相关夹具 `test_t545`（其断言在第 356 行，独审指出一级先前记作 357 行有误，已更正）。
+
+## A2.3 代码定稿与 digest 变更
+
+`candidate_digest()` = **`03e0fd71b307410a4509a2ba1db641b4d7453071ba745afda4532b407a7f7daa`**（2026-10-18T09:05Z 实算）。先前的 `e4a7f3f9…` 因 F1/F2 修补**作废**。
+
+一级已核 `candidate_digest()` 的源文件清单**只含生产模块、不含任何测试文件**，故 S1 的补测试不会再改变该值 —— **代码至此对 digest 而言已定稿**。
+
+因此：① 先前以 `e4a7f3f9…` 为前提生成的 staging 产出整包作废（已改名 `t1m-live-staging-20261018.STALE-digest-e4a7f3f9` 留证，agy 运行已 TERM）；② 生产配置与 9 份证据必须钉 `03e0fd71…`，且必须消费**修正版**资格包；③ 生成顺序固定为 **代币原件修正 → 生产配置与证据包 → 实盘 readonly**。
+
+## A2.4 判定
+
+**(b) + pins + F1/F2 合并后 ACCEPT。** 非作者独审 ACCEPT_WITH_FINDINGS 已取得。剩余前置：修正版资格包 → 生产配置与 9 份证据 → 上机 → 实盘 readonly 到签前（含耗时分布、账本等式复核）→ 一级终审记录（须晚于用户 2026-10-18T07:21Z 贴出 R9.1 的时刻）。
