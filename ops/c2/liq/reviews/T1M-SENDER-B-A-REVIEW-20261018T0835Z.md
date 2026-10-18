@@ -54,3 +54,45 @@
 **ACCEPT（代码与闸逻辑）。** 前置链上的下一步：① `SPEC-T1M-PINS.md`（两个写死值对齐 R9.1）；② 一级复跑全量测试；③ 补齐 source manifest；④ 非作者独审（按用户 10/15 的 B 档，<50 行 diff 可免，但本次 diff 远大于 50 行，**仍需独审**）；⑤ 实盘 readonly 到签前 + 耗时分布；⑥ 一级终审记录（须晚于用户 07:21Z 贴出 R9.1 的时刻）。
 
 本记录**不**构成资金放行，也不是 R9.1 第 5 条所述的"首轮批量逐 SHA 终审 ACCEPT"记录。
+
+---
+
+# 附录 1 —— 2026-10-18T08:50Z：pin 改动验收 ACCEPT，窗口闸已放行
+
+## A1.1 两处改动（一级实测，非采信自报）
+
+`candidate-b1/src/arb_runtime_adapter.py`：
+- `BATCH_STOP_UTC` = `"2026-10-21T19:38:20Z"`（旧 `"2026-10-18T00:00:00Z"`），同行注释标注依据 R9.1（用户 07:21Z 贴出）。
+- `R7_USER_AUTH_SHA256` = `"2fe2ce84fffaa4d605e2c6cbcd54980bd0dce88d36d093b76f34f8e280c0ccc7"`（旧 R7 值 `7d241507a03179e2c04b24e5…`），常量名保留，上一行加说明注释。
+- 该 SHA 由一级对 `USER-AUTH-R9.1-DRAFT.txt` 独立实算两次（08:20Z、08:40Z）一致；执行器**无法自算**（Bash 全被其权限层拦），一级因此在重派规格中明确把校验责任收归一级，并要求执行器照抄。**第一轮（`claude-pins.log`）执行器拒绝写入未经自己校验的授权 SHA 而停手未改——处理正确，不计不达标**；它同时指出原规格第 1 项用 `git diff` 取证无效（`candidate-b1/` 未被 git 跟踪），该缺陷成立，重派规格已改为由一级实测取证。
+
+## A1.2 一级实测结果
+
+| 项 | 结果 |
+|---|---|
+| 9 个冻结 pin vs 冻结原件 | **9/9 逐字节一致** |
+| 其余 12 个常量（`DAY_CAP_WEI`/`ENVELOPE_CAP_WEI`/`FLOOR_WEI`/`ARB_SINGLE_CAP_WEI`/`PROBE_SINGLE_CAP_WEI`/`ROLLBACK_CAP_WEI`/`MIN_PROFIT_RESERVE_WEI`/`MAX_SUBMIT_STARTED_PER_BATCH`/`AUTH_START_UTC`/`AUTH_END_UTC`/`CHAIN_ID`/`CONFIG_SCHEMA`） | 逐行与冻结原件相同，**一个未动** |
+| `_qualify_sender_asset_registry` | 逐字一致 |
+| 全量测试（`PYTHONPATH=src`，未建 `conftest.py`/`pytest.ini`） | **143 passed / 1 failed**（改动前为 131/13） |
+| `_check_window(now)` | **PASS**（2026-10-18T08:32:42Z），`R7_BATCH_CUTOFF_REACHED` 已解除 |
+| `candidate_digest()` | `e4a7f3f9d33dbc176d8ec4ba8cdce9993931c50b91c3b657b7b34b23b2f14657` |
+| 只读方法白名单 | 含 `eth_simulateV1` |
+
+## A1.3 唯一剩余失败：日期相关的测试夹具缺陷，与本轮改动无关
+
+`test_t545_two_attempt_serial_sender.py::test_two_closed_serial_sends_share_native_sha_anchor_and_advance_extension_nonce`
+`AssertionError: 21000 != 665544837000`
+
+原因：该测试第 232 行用 `synthetic_now = int(time.time())`（真实时钟）推出 `first_utc` 的日期桶，却在第 357/376 行**写死** `rollback_by_day["2026-10-16"]`，并期望 `daily_spent_wei[今天]` 包含 10/16 冒烟那笔费用 `SYNTHETIC_DAY_FEE = 665_544_816_000`。只要"今天"不是 2026-10-16，两个日期桶就对不上。**该测试自 10/17 起必然失败，与 (b) 改动和 pin 改动均无关**（改动前它也在失败名单内，只是先被 `R7_BATCH_CUTOFF_REACHED` 挡住，表现为另一个错误码）。
+
+一级裁定：**不改该测试**（改它属于把断言迁就现实，且非本轮范围），作为已知限制记入本记录，并在非作者独审与终审记录中如实列明。它测的是"两笔串行发送共享账本锚点与 nonce 前移"，其核心断言（nonce 320→321、`cumulative_spent_wei` 增量、原生账本不变）在失败点之前均已通过。
+
+## A1.4 一级为 staging 收敛的两项发现（只读核验）
+
+1. **账本的两条 UNKNOWN 不构成阻塞。** 生产账本 11 行含 `unknown` ×2（seq 4 RunBlocked、seq 7 SmokeBlocked），但每条后面都紧跟一条 `not_submitted` 化解事件；两条化解事件引用的 6 个证据文件在实盘机上**全部存在且 sha256 全部对上**（一级逐个核）。一级在本机跑 `verify_native_ledger` 得到的 `NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING` 是"证据文件只在实盘机上"造成的假阳性，**不是账本问题**；该等式须在实盘机上复核一次（归 readonly 预检步骤）。
+2. **`attempt_history` 可用空历史形状**（`{"schema":"t434-arb-attempt-history/v1","history_complete":true,"events":[]}`，已有同形夹具）。但 `attempts["counts"] != native_state.attempts` 这条等式仍须在实盘机上实测，未经实测前不得当作结论。
+3. 授权文本文件名含 `DRAFT`（`USER-AUTH-R9.1-DRAFT.txt`）。上机时应以不带 `DRAFT` 的文件名落地；**内容不得改动一个字节**，否则与已钉的 `R7_USER_AUTH_SHA256` 不符。
+
+## A1.5 判定
+
+**pin 改动 ACCEPT。** 代码侧前置至此齐备（(b) + pin）。下一步：非作者独审 → 生产配置与证据包 → 实盘 readonly 到签前（含耗时分布、账本等式复核）→ 一级终审记录（须晚于 07:21Z）。
