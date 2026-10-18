@@ -1,0 +1,58 @@
+#!/bin/sh
+# agy2-fg: same as agy2 but runs agy in the FOREGROUND (no nohup/&) and appends agy_rc to the log.
+# Use inside tmux or a harness background task; the nohup child of agy2 dies when a non-interactive parent exits (2026-10-18).
+# agy2: dispatch one spec to the agy CLI against the user-provided Gemini endpoint.
+# Replaces the agy-cpa slug hack (gemini-3.8-flash-high), which stripped the suffix and
+# never set a reasoning budget. Here the model and the effort are passed separately,
+# using the CLI's own --model / --effort flags (low|medium|high|xhigh|max).
+#
+# Usage: agy2 <worktree_dir> <spec_file> <log_file> [effort]     (default effort: high)
+#
+# The API key is NEVER passed on a command line (ps-visible) or written into specs/logs:
+# it is read from the 0600 key file below into the environment of this process only.
+set -eu
+
+KEY_FILE="${AGY2_KEY_FILE:-$HOME/.secrets/gemini2api.key}"
+BASE_URL="${AGY2_BASE_URL:-https://gemini2api.1205.date:8443}"
+
+WT="$1"; SPEC="$2"; LOG="$3"; EFFORT="${4:-high}"
+MODEL="${AGY2_MODEL:-gemini-3.8-flash}"
+# Pass an explicit execution mode. T247 NC-M1 run 1 (2026-10-15) emitted only an
+# "Implementation Plan / Task List, please review" and exited without executing.
+# Smoke 2026-10-15T19:18Z: "--mode auto is not available for this account" (falls back
+# to the default mode); accept-edits is accepted and executes. Override via AGY2_MODE.
+MODE="${AGY2_MODE:-accept-edits}"
+case "$MODE" in
+  accept-edits|auto|plan) ;;
+  *) echo "agy2: mode must be accept-edits|auto|plan" >&2; exit 2 ;;
+esac
+
+case "$EFFORT" in
+  low|medium|high|xhigh|max) ;;
+  *) echo "agy2: effort must be low|medium|high|xhigh|max" >&2; exit 2 ;;
+esac
+
+[ -r "$KEY_FILE" ] || { echo "agy2: key file not readable: $KEY_FILE" >&2; exit 2; }
+case "$(stat -f %Lp "$KEY_FILE")" in
+  600) ;;
+  *) echo "agy2: key file must be mode 0600" >&2; exit 2 ;;
+esac
+
+# Same worktree confinement as agy-task.
+case "$(cd "$WT" && pwd -P)" in
+  "$HOME"/work/wt-*) ;;
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004"/wt-*) ;;
+  *) echo "agy2: worktree must be under ~/work/wt-* or the migration wt-* root" >&2; exit 2 ;;
+esac
+git -C "$WT" rev-parse --is-inside-work-tree >/dev/null
+[ -r "$SPEC" ] || { echo "agy2: spec not readable" >&2; exit 2; }
+
+GEMINI_API_KEY="$(cat "$KEY_FILE")"
+GOOGLE_GEMINI_BASE_URL="$BASE_URL"
+export GEMINI_API_KEY GOOGLE_GEMINI_BASE_URL
+unset AGY_CPA_TARGET_MODEL
+
+cd "$WT"
+agy --dangerously-skip-permissions --mode "$MODE" --model "$MODEL" --effort "$EFFORT" \
+  -p "$(cat "$SPEC")" > "$LOG" 2>&1; echo "agy_rc=$?" >> "$LOG"
+echo "agy2 fg done"
