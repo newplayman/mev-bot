@@ -192,3 +192,47 @@ X 必须取至少三档：`1`、`10**12`、以及不超过 H 在块 N 余额一�
 - 代码哈希钉死集合增加 `0x3be8b97fd0e713b5abe0649fa830223b6b4bc599`（待取 runtime 后补 keccak256）。首轮需钉死的地址因此是：3 个代币 + 3 个实现 + 11 个池 = 17 个。
 - §6 对授权原文的要求随之修改：(a) 的判据表述应为"按代币的差分转账模拟零税证明 + 代码身份与代理闭包钉死"，不再提静态可达切片。**原文起草据此重做。**
 
+
+---
+
+# 修订 2 —— 2026-10-18T06:10Z：五个代币按 D′ 全部 PASS；首轮白名单改为 5 代币 / 27 池
+
+## 修订 2.1 判定（取代修订 1.1）
+
+D′ 差分转账模拟原件：`ops/c2/liq/t1l-tax-sim-evidence-20261018/`（第一轮 `t1l-tax-sim-20261017/`，第二轮 `t1l-tax-sim-2-20261018/`；ART `438c916c0`、`eb8243c68`）。锚定块 N = 90681149 / `0x567af3d`，hash `0x8482c3408786fc7f6e42847776b04bb7e14fae56512f67a1710c0d3cea797074`。**每一条 Δ 都由一级从原始响应重算，不采信交付报告里的数字。**
+
+| 代币 | 代理 | 真实实现 | runtime keccak256（钉死值） | D′ 三档 | 判定 |
+|---|---|---|---|---|---|
+| `0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73` | EIP-1967 | `0xc6b81b429797e0f555440b70cd99e032d7ae947e` | 代理 `0x5706be52…`，实现 `0xbe1295f3…` | 3/3 精确 | **PASS** |
+| `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` | EIP-1967 | `0x68184c449e1a8f34fa18d289737129fd27b66f8f` | 代理 `0x864cc9ad…`，实现 `0x3a551ac5…` | 3/3 精确 | **PASS** |
+| `0x2E8c31162b855A2ffa90F6F8634643Ad6F111e18` | EIP-1167 | `0x3be8b97fd0e713b5abe0649fa830223b6b4bc599` | 代理 `0xf10f86b0…`，实现 `0x67a382a6…` | 3/3 精确 | **PASS** |
+| `0x813D909Bec3d16C10a6e1E5e0a6725C332F735ba` | 直接 | — | `0x8c3767825af83d944bb61a91f760997fa6c12dc4bd3f9f46f3f4007be0440669` | 3/3 精确 | **PASS** |
+| `0x39dBED3a2bd333467115dE45665cC57F813C4571` | 直接 | — | `0x16c3d3ede897688ddff79262606f13bead398332e65001f192460fbac4e1fb85` | 3/3 精确 | **PASS** |
+
+逐项依据：
+- **A 身份**：五个代币 + 三个实现均有块 N 的 `eth_getCode` 逐字请求/响应、长度、sha256、keccak256。keccak 实现用链上已知池 `code_hash` 交叉验证（`0x0275eD9A…` 的 universe `code_hash` 与 `keccak(eth_getCode)` 一致，前缀 `0xfc9cab7472b5d4dc`），空串测试向量正确。
+- **B 代理闭包**（含修订 1.2 的加严）：三个代理各解析到唯一实现；三个实现与两个直接合约的三个代理槽均为零且**全合约 `DELEGATECALL` 计数为 0**，闭包到此封口。
+- **C 选择器**：五个最终实现均含 `transfer`/`transferFrom`/`balanceOf`/`totalSupply` 分发项。
+- **D′ 差分模拟**：15 次 `eth_simulateV1`（5 代币 × X∈{1, 1e12, 持币方余额/2}），每次：`status=0x1`、持币方减少量 = 接收方增加量 = X、该代币发出的标准 `Transfer` 日志恰好一条且 `value=X`、`from/to` 与调用一致；请求均锚定 `"0x567af3d"`、无 override、响应 `parentHash` = 锚点哈希、`number` = 锚点+1。15/15 精确。
+- **E 常量**：全合约扫描无需解释的费率型常量（辅助项，不作判定）。
+- `transferFrom` 档五个代币均 `ALLOWANCE_UNAVAILABLE`（持币方对 R 授权为 0），**未伪造授权额**；按修订 1.3 以 `transfer` 档结论为准并如实标注。`transferFrom` 路径与 `transfer` 共用同一余额更新实现，这一点由选择器分发到同一实现合约且无其它 DELEGATECALL 支撑，但**不是**对 `transferFrom` 的直接测量，写入风险项。
+
+## 修订 2.2 首轮白名单 v2（取代 §2/§3）
+
+数据源：24 小时影子 run `20261017T045044Z` 的 189 条 would-send（本地副本 `ops/c2/liq/t1l-posthoc-pop-20261017T0455Z/would-send-events-24h.jsonl`，SHA256 前缀 `2945050822f817b0`）。筛选：所有腿 kind=V3 且路线代币 ⊆ 上表五个。
+
+- **路线 39 条 / 24h**（2 腿 18、3 腿 9、4 腿 12），净利合计 `1.343e15` wei，中位 `1.79e13`，最大 `2.81e14`（无极端离群值），费用合计 `6.50e14`。
+- **池 27 个，全部 V3**，涉及代币恰为上表五个。清单、`code_hash`、`fee_pips` 见 `ops/c2/liq/t1l-posthoc-pop-20261017T0455Z/whitelist-v2-5tokens.json`（SHA256 前缀 `a9454a9d24533777`）。`approved_v3_pools` 必须与该文件逐项相等。
+- 需钉死代码哈希的地址：5 代币 + 3 实现 + 27 池 = **35 个**。
+
+## 修订 2.3 下一步
+
+1. 生成 5 份 `rh-asset-tax-proof/v1` 原件（字段按 `record_inputs._qualify_sender_asset_registry` 要求：`schema`/`chain_id=4663`/`token`/`state=PROVEN_ZERO_TAX`/`origin=primary`/`evidence_kind=asset_tax_gate`，另附本裁决路径与 SHA、D′ 原件引用与 SHA、`runtime_keccak256`、实现地址）、`t566-v3-pool-registry/v1`（27 池）、`t579-arb-qualification/v1` 覆盖层（`tokens` 行引用上述原件，`approved_v3_pools` = 27 池，`author_id` ≠ `reviewer_id`，`review_verdict` 由一级审后填 ACCEPT）。由 agy 生成，一级逐 SHA 核。
+2. 授权原文按 5 代币 / 27 池 / D′ 判据重新起草。
+3. 送 Fable 挑刺。
+
+## 修订 2.4 风险项（写给授权原文与终审记录）
+
+- D′ 证明的是"在块 N 转 X 恰好到账 X"。代币代码若升级（代理换实现）证明即失效——由每笔签前 `eth_getCode` keccak 比对兜底，不符即拒。
+- `transferFrom` 未直接测量（见 2.1）。
+- 五个代币均为 TRANSFER_SCREEN 观测零税 + 本轮 D′ 精确；但本裁决**不**证明代币没有暂停/黑名单/所有者铸销等管理员权限——那类风险由单笔 gas 上限、日帽与 status0 熔断承担，不由税闸承担。
