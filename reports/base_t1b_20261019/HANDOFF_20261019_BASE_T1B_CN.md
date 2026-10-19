@@ -30,7 +30,7 @@
 ## 五、现场状态（17:05Z 核验）
 - 常驻进程：无（agy 执行器全部退出；U26D 无 b1 进程）。未建 cron。
 - U26D 新建目录：`/home/u00/mev-research/base/t1b_b1_attrib_20261019/`（B1，5.5 MB）与 `/home/u00/mev-research/base/t1b_b2_svr_20261019/`（B2）；只新建、未删除任何文件。U26D 磁盘 88% 已用，注意。
-- 工作树 / 分支（均未提交、未推送）：
+- 工作树 / 分支（17:5xZ 用户同意后已本地提交，**未推送**：`base/t1b-20261019` @ `5c0483efc`，`base/t1b-watchdog-20261019` @ `56e568e9f`）：
   - `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019`（分支 `base/t1b-20261019`，基于 `90d748b64`）：`reports/base_t1b_20261019/`（spec、顾问裁决、B1 全部产物与验收、本交接）。
   - `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019`（分支 `base/t1b-watchdog-20261019`）：`tools/watchdog/`（看门狗）+ W1 报告与验收。
 - 未碰：实盘机 18.188.1.151、Ohio 节点、官方 feed、任何密钥、任何签名/发送/部署。T1S 留下的 `wt-t1s-base-trigger-20261019`（含被分类器拦截的残缺 spec）未读用、未改动。
@@ -42,6 +42,6 @@
 4. 经验（写给后续执行器 spec）：U26D 上长任务一律 `nohup … < /dev/null &` + 短轮询；agy 自带的后台任务会在它退出时连带杀掉远端进程（B1 因此断在 749/1038）。
 
 ## 七、需要用户本人决定 / 执行
-- 是否提交本轮两个分支（`base/t1b-20261019`、`base/t1b-watchdog-20261019`）的文件；不推送。
+- 两个分支已本地提交（用户 17:5xZ 同意）；是否推送 / 合入 main 由用户另定。
 - 是否认可 Base 线收尾（WATCH_SVR）。
 - Base 已部署的清算合约 `0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF`（10/12 部署，LIVE=false）：在 SVR 结论下建议**保持 LIVE 关闭**，无新的 Base 资金事项。（T1R 交接里"部署执行合约 ≈0.154 USD / 首笔授权"属 RH B 方向，归 T1S 线，不是 Base。）
