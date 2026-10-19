@@ -14,3 +14,7 @@
 - Base 反转裁决（`ADVISOR_BASE_REVERSAL_CN.md`，sha 0e96343c，为现行结论，覆盖前三份 Base 裁决）：排序回到 **RH Morpho 第 1**，**Base = WATCH_REDESIGN**；撤回"暂定 Base 第 1"与"现在进 shadow"。顾问要点：紧邻跟单分"预判喂价后投机提交"与"子块内反应"两种玩法，都不是毫秒级速度赛，所以"我方速度无优势"不构成退 WATCH 的理由；真正的退出判据是失败尝试的经济性。另要求 Flashblocks 先离线折算再前向采集。
   **一级标注：该反转的核心依据"0/98 不可提前判定"已被标为 UNKNOWN**（`BASE_ADJ_agy/T1_ACCEPTANCE_CN.md`：BASE_ADJ 把崩盘日 50/100 判为"预言机在 B−1 已更新"，与之直接冲突）。`BASE_TIEBREAK/` 裁决出来前，排序按顾问执行但带"待裁决"标注；若 B−1 确实可判定，Base 的性质与结论都要重写。
   已派补测：`BASE_REVERT_ECON/`（失败尝试 gas 合计 vs 成功净额中位 44 USDC、每成功一笔对应几次失败；子块三档折算，离线、不连 WS）。
+- RH shadow 判据（`ADVISOR_B_SHADOW_METRICS_CN.md`，sha 58ef9e5e）：顾问裁定**闸门 (a) 的结果已足以让 RH Morpho 进 shadow**，到达位置不是 shadow 的前置而是 shadow 要回答的问题，继续等不会多出证据。前置条件照旧：predict.py 钉 sha、常驻家庭节点机不上实盘机、输入新鲜度与死即告警、以 Morpho 自身 liquidate eth_call 作最终判定。
+  顾问给出 RH 版"到达位置"的五组记录量，并指出其中**第 1、2 项现在就能离线算**（不需前向、不需发送）：以 B\* = 第一个 timestamp ≥ T\* 的块为边界，量赢家的 N−B\* 与 winner_idx，以及边界前是否存在同一赢家的失败尝试。一级已据此派出 `RH_BOUNDARY/`。
+  合成判据：把"对手在边界后多少毫秒到达"与"我方时钟偏移加提交 RTT"相比，前者明显更大才值得打首笔，否则回 WATCH。
+  用户决定项不变：执行合约部署（约 0.154 USDG）与 owner 收款钱包、粉尘 sweep 改合约、首笔授权原文。
