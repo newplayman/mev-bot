@@ -1,0 +1,19 @@
+test_decode_insufficient_topics_raises (__main__.TestAnswerUpdatedDecoder.test_decode_insufficient_topics_raises) ... ok
+test_decode_valid_positive_price (__main__.TestAnswerUpdatedDecoder.test_decode_valid_positive_price) ... ok
+test_decode_wrong_topic0_raises (__main__.TestAnswerUpdatedDecoder.test_decode_wrong_topic0_raises) ... ok
+test_cbxrp_oracle_resolution (__main__.TestMarketOracleResolver.test_cbxrp_oracle_resolution) ... ok
+test_non_chainlink_oracle_marked_unknown (__main__.TestMarketOracleResolver.test_non_chainlink_oracle_marked_unknown) ... ok
+test_unregistered_market_unknown (__main__.TestMarketOracleResolver.test_unregistered_market_unknown) ... ok
+test_weth_oracle_resolution_two_feeds (__main__.TestMarketOracleResolver.test_weth_oracle_resolution_two_feeds) ... ok
+test_healthy_position_counterexample (__main__.TestMorphoHealthFactorCalculator.test_healthy_position_counterexample) ... ok
+test_real_sample_1_liquidatable (__main__.TestMorphoHealthFactorCalculator.test_real_sample_1_liquidatable) ... ok
+test_zero_debt_infinite_hf (__main__.TestMorphoHealthFactorCalculator.test_zero_debt_infinite_hf) ... ok
+test_evaluate_no_feed_update_missed (__main__.TestSchemeAEvaluator.test_evaluate_no_feed_update_missed) ... ok
+test_evaluate_non_chainlink_market_unknown (__main__.TestSchemeAEvaluator.test_evaluate_non_chainlink_market_unknown) ... ok
+test_evaluate_positive_sample_b1_channel (__main__.TestSchemeAEvaluator.test_evaluate_positive_sample_b1_channel) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.000s
+
+OK
+EXIT_CODE: 0
