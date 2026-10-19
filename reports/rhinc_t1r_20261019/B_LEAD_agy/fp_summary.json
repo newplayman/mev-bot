@@ -1,0 +1,11 @@
+{
+  "fp_stats": {
+    "checks": 7191,
+    "sub_102": 600,
+    "pred_issued": 488,
+    "tp": 486,
+    "fp": 2
+  },
+  "fp_rate": 0.004098360655737705,
+  "total_leak_checks_passed": 2640
+}

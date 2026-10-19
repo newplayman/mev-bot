@@ -1,0 +1,82 @@
+{
+  "0x152c638fad68913739ee19ba8ef47faeb09dca91": {
+    "twap_addr": "0x152c638fad68913739ee19ba8ef47faeb09dca91",
+    "has_obs": false
+  },
+  "0x17c387b17209c2e556d215c1dfb59617ff7df00a": {
+    "twap_addr": "0x17c387b17209c2e556d215c1dfb59617ff7df00a",
+    "has_obs": false
+  },
+  "0x1bc8edc42a2d5abdc094e56bec1bebbcf516990a": {
+    "twap_addr": "0x1bc8edc42a2d5abdc094e56bec1bebbcf516990a",
+    "has_obs": false
+  },
+  "0x2451b59456fcbd35ca1dbdc75b271fa94db3eb90": {
+    "twap_addr": "0x2451b59456fcbd35ca1dbdc75b271fa94db3eb90",
+    "has_obs": false
+  },
+  "0x501d37ba2e304a1f0ec02ad36f56e50bc3b840a9": {
+    "twap_addr": "0x501d37ba2e304a1f0ec02ad36f56e50bc3b840a9",
+    "has_obs": false
+  },
+  "0x62c20e5afcfcb1a2bbe30891ab77334c31c956d2": {
+    "twap_addr": "0x62c20e5afcfcb1a2bbe30891ab77334c31c956d2",
+    "has_obs": false
+  },
+  "0x637d549068c710c785a8d4c8ac6959fbe1453b3f": {
+    "twap_addr": "0x637d549068c710c785a8d4c8ac6959fbe1453b3f",
+    "has_obs": false
+  },
+  "0x66e5882a324b0a2441dd12289806d7e2ef9befff": {
+    "twap_addr": "0x66e5882a324b0a2441dd12289806d7e2ef9befff",
+    "has_obs": false
+  },
+  "0x872f9d8955b34e841227a92de755cd63042ab7a5": {
+    "twap_addr": "0x872f9d8955b34e841227a92de755cd63042ab7a5",
+    "has_obs": false
+  },
+  "0x935ceeb089c0e76d6820cea563baa55dc8d053d0": {
+    "twap_addr": "0x935ceeb089c0e76d6820cea563baa55dc8d053d0",
+    "has_obs": false
+  },
+  "0x976d5b2ef975ff34b8ce499e4c5205d510a2e923": {
+    "twap_addr": "0x976d5b2ef975ff34b8ce499e4c5205d510a2e923",
+    "has_obs": false
+  },
+  "0x9ff810f075d8d1d9bd73516574c2634e0289528b": {
+    "twap_addr": "0x9ff810f075d8d1d9bd73516574c2634e0289528b",
+    "has_obs": false
+  },
+  "0xbcdfa190ca410a8d5b71569a535e443ca9a5ec46": {
+    "twap_addr": "0xbcdfa190ca410a8d5b71569a535e443ca9a5ec46",
+    "has_obs": false
+  },
+  "0xc5b8a6c5fdf14f9744db1c8595f49e42ce23031a": {
+    "twap_addr": "0xc5b8a6c5fdf14f9744db1c8595f49e42ce23031a",
+    "has_obs": false
+  },
+  "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16": {
+    "twap_addr": "0x929631b33f4070d6f54477fba3fd27566567daca",
+    "has_obs": true
+  },
+  "0xe1964ba4bfca591d5f9595ee9285524147f2ef53": {
+    "twap_addr": "0xe1964ba4bfca591d5f9595ee9285524147f2ef53",
+    "has_obs": false
+  },
+  "0xe64849bd4ad03dfabbe02bb521de19997a19055f": {
+    "twap_addr": "0xe64849bd4ad03dfabbe02bb521de19997a19055f",
+    "has_obs": false
+  },
+  "0xeb01c32e96fbf02cf7fe5428fa1d117db725033c": {
+    "twap_addr": "0xeb01c32e96fbf02cf7fe5428fa1d117db725033c",
+    "has_obs": false
+  },
+  "0xecbab3444cd824bbd8a5d8d1185a8cbe88e6b309": {
+    "twap_addr": "0xecbab3444cd824bbd8a5d8d1185a8cbe88e6b309",
+    "has_obs": false
+  },
+  "0xed29d310cfa91778a5850538da28ed42234cb78c": {
+    "twap_addr": "0xed29d310cfa91778a5850538da28ed42234cb78c",
+    "has_obs": false
+  }
+}
