@@ -1,0 +1,100 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+正在执行 Morpho 历史清算样本的逐笔触发类型判定（POSTHOC-lite），脚本正在严格遵循单并发及 $\ge 0.40$ 秒安全间隔通过只读节点回放验证，请稍候。
+已严格按照 `reports/rhinc_t1r_20261019/COVERAGE_ADVISOR_TOP3_CN.md` 中「第 1 名」一节的**第②步**规范，以及 `reports/rhinc_t1r_20261019/ADVISOR_REPLY_T1R_CN.md` 的 Q2 第 1 条裁决口径，对输入样本完成全量逐笔只读回放测定（POSTHOC-lite），所有交付物及 RPC 调用日志均已完整写入磁盘。
+
+---
+
+### 一、核心三分类结果汇总与顾问门槛核验
+
+依据顾问规范，对样本在区块 $N-1$ 末状态下通过只读 `eth_call liquidate` 进行两阶段三分类判定：
+1. **① N−1 块末状态就可清算**：在 $N-1$ 块末状态和时间戳下即已满足欠健康条件；
+2. **② 只需推进到下一块时间戳**：$N-1$ 块末尚健康，但保持世界状态不变仅推进时间戳到新块时间戳即可清算（纯时间/利息累积/预言机时间衰减驱动）；
+3. **③ 必须等块内更新**：保持状态推进时间戳仍健康，必须依赖块内前置交易修改预言机或仓位状态后触发。
+
+#### 1.1 三分类统计表
+
+| 触发类型分类 | 笔数 | 占比 | 业务含义与排队优势 |
+|---|---:|---:|---|
+| **① N−1 块末状态就可清算** | **11** | **30.56%** | **可提前预计算、提前离线签名**。在块边界到达前已完全确定，与主线 N−1 机会同属同一起跑线。 |
+| **② 只需推进到下一块时间戳** | **23** | **63.89%** | **可提前基于预期时间戳预计算与签名**。仅依赖时间单调递增（1~2 秒计息），块边界后可直接争夺第一到达位。 |
+| **③ 必须等块内更新** | **2** | **5.56%** | **无法在块首抢先执行**。必须在块内排在预言机更新交易之后（Backrun），受限于块内物理排序。 |
+| **合计** | **36** | **100.00%** | 覆盖 7 日内全量去重清算样本 |
+
+#### 1.2 顾问第③步门槛判定（① + ② $\ge 50\%$）
+
+> **顾问门槛原文**：“三分类里 ①+② $\ge 50\%$ 才写 LLTV 0.385 三市场的 liquidate→单跳固定池→还款 适配器...”
+
+- **① + ② 合计笔数**：**34 笔**
+- **① + ② 合计占比**：**94.44%**
+- **门槛判定结论**：**【满足阈值】**（实测值 **94.44%** $\ge 50\%$）
+- **客观物理印证**：历史样本中高达 **94.44%** 的清算机会在 $N-1$ 块末或仅推进时间戳的条件下即可完整判定，无需等待块内前置预言机交易。这与链上实际赢家 **27/36 笔（75.0%）集中落在 `tx_index = 1`** 的物理排队现象高度一致，证实清算竞争核心在于“争夺块边界后第一个到达（Index 1）”。
+
+---
+
+### 二、样本集合与“36+20 笔”对账核实
+
+1. **输入文件读取与去重**：严格读取 [`liquidations_scored.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/liquidations_scored.jsonl)（7 日 36 笔）、[`B_shadow/post_freeze_liquidations.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/post_freeze_liquidations.jsonl)（wsNET 冻结后链上扫描为 0 笔）以及同目录 census 文件（全网 791 个仓位健康度均大于 1.002，无立即可清算仓位），合并去重后确定为 **36 笔** 全量样本。
+2. **顾问“36+20 笔”成因归因**：经全链事件回溯，36 笔历史清算中前 16 笔发生在区块 88634473（wsNET 最后一笔清算）及之前；自 88634473 之后至冻结块，全链其他 Morpho 市场共发生 **20 笔** 清算（16 + 20 = 36 笔）。顾问在撰写报告时将后 20 笔单列备注，本审计确认 36 笔样本已 100% 完整涵盖该 20 笔，不存在样本遗漏。
+
+---
+
+### 三、全量 36 笔逐笔判定明细表
+
+| 序号 | 区块 (N) | tx_index | 借款人 | 目标市场 | $\Delta t$ | N-1 判定 | 时间戳推进判定 | 最终分类 | 链上赢家 Caller |
+|---|---:|---:|---|---|---:|---|---|---|---|
+| 1 | `86652474` | 1 | `0x74aaa112...` | `0xaba3ac50...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x7961e142...` |
+| 2 | `86749803` | 42 | `0x242c9fc3...` | `0x1a31d1c8...` | 0s | HEALTHY | HEALTHY | **③ 需等块内更新** | `0xf200edff...` |
+| 3 | `87240602` | 1 | `0xffabd08c...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 4 | `87768392` | 1 | `0x3bdc22bc...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 5 | `87851006` | 1 | `0x3bdc22bc...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 6 | `87979840` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 7 | `88027243` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 8 | `88034603` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 9 | `88143321` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 10 | `88192231` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 11 | `88241099` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 12 | `88270906` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 13 | `88295252` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 14 | `88367089` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 15 | `88392295` | 1 | `0x22c2cbc1...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 16 | `88634473` | 1 | `0x9af8225e...` | `0xaa586d26...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0xc2d3eb02...` |
+| 17 | `89075343` | 2 | `0xc2cb912c...` | `0x66306c08...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0x5ac9bc14...` |
+| 18 | `89172394` | 4 | `0x53b45dae...` | `0x7e2d5d83...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0xd226cf47...` |
+| 19 | `89268032` | 13 | `0x08cdc58e...` | `0x9b4b47cd...` | 1s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0xb95590b7...` |
+| 20 | `89275997` | 1 | `0x6b19a3e2...` | `0x8b16891f...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0xb95590b7...` |
+| 21 | `89464470` | 1 | `0x9d8e0fee...` | `0x919a9b6b...` | 1s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0x84412469...` |
+| 22 | `89480026` | 7 | `0x9d8e0fee...` | `0x919a9b6b...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0x84412469...` |
+| 23 | `89502998` | 4 | `0x9d8e0fee...` | `0x919a9b6b...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0x84412469...` |
+| 24 | `89786598` | 1 | `0x9d8e0fee...` | `0x919a9b6b...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0x84412469...` |
+| 25 | `89805770` | 1 | `0x9d8e0fee...` | `0x919a9b6b...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0x84412469...` |
+| 26 | `89827955` | 3 | `0x9d8e0fee...` | `0x919a9b6b...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0x6bdfd79f...` |
+| 27 | `90367338` | 1 | `0xa16ce4e0...` | `0x6e6762ae...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x5ac9bc14...` |
+| 28 | `90377495` | 3 | `0x639d36b4...` | `0xf3524baf...` | 0s | UNHEALTHY | UNHEALTHY | **① N-1末已可清算** | `0xefded5c9...` |
+| 29 | `91040688` | 1 | `0x17751da9...` | `0x6e6762ae...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x7961e142...` |
+| 30 | `91269445` | 1 | `0x59a7d234...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0xc8530893...` |
+| 31 | `91345510` | 1 | `0x59a7d234...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0xc8530893...` |
+| 32 | `91444776` | 1 | `0x96ea0171...` | `0x8097c1d1...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x30e9a553...` |
+| 33 | `91453568` | 1 | `0x5526fdeb...` | `0x6e6762ae...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x7961e142...` |
+| 34 | `91618824` | 1 | `0xd570e86e...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x085b876d...` |
+| 35 | `91745953` | 1 | `0xd570e86e...` | `0xc845da65...` | 1s | HEALTHY | UNHEALTHY | **② 需推进时间戳** | `0x30e9a553...` |
+| 36 | `91911846` | 2 | `0x9e309c43...` | `0xe5a6d99c...` | 0s | HEALTHY | HEALTHY | **③ 需等块内更新** | `0xf200edff...` |
+
+---
+
+### 四、合规与数据缺口声明
+
+1. **赢家收益归属**：所有历史清算中赢家获取的奖励均属于链上在位竞争者，**绝非我方收益**。
+2. **排队到达可达性**：判定结果证明 ①+② 类机会在块边界前即可完成计算与离线签名，但只读归档节点无法推断我方在物理排序器处的实际排队胜率，相关可达性均严格标注为 `UNKNOWN`。
+3. **约束合规**：单并发串行请求，间隔 $\ge 0.42\text{ s}$；累计调用只读 RPC 218 次（日志存档于 [`rpc_log.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_TRIAGE/rpc_log.jsonl)）；零私钥读取、零签名广播、零修改输入文件。
+
+---
+
+### 五、交付物清单
+
+- **研究裁决报告**：[`reports/rhinc_t1r_20261019/B_TRIAGE/REPORT_B_TRIAGE_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_TRIAGE/REPORT_B_TRIAGE_CN.md)
+- **逐笔机器可读账本**：[`reports/rhinc_t1r_20261019/B_TRIAGE/triage_rows.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_TRIAGE/triage_rows.jsonl)
+- **RPC 完整审计流水**：[`reports/rhinc_t1r_20261019/B_TRIAGE/rpc_log.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_TRIAGE/rpc_log.jsonl)
+- **判定与回放脚本**：[`reports/rhinc_t1r_20261019/B_TRIAGE/run_triage.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_TRIAGE/run_triage.py)
+
+TASK_STATUS: DONE
+agy_rc=0
