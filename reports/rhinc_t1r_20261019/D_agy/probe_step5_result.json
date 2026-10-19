@@ -1,0 +1,1146 @@
+{
+  "min_price": 5.972085448919589e-22,
+  "min_event": {
+    "day": "2026-10-15",
+    "blockNumber": 89101399,
+    "transactionHash": "0xcbadceb35c5805edc3cb9af7fda0fdec8324be0e27a1d8b2b5e0cde515af493e",
+    "logIndex": 5,
+    "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffdcb1adac5000000000000000000000000000000000000000000000000c39f1d3ed4bddc3c0000000000000000000000000000000000009fd821021f6088991b57ac61d8c30000000000000000000000000000000000000000000000000000085e760755770000000000000000000000000000000000000000000000000000000000033dae",
+    "price": 5.972085448919589e-22,
+    "amount0": -9477367099,
+    "amount1": 14096017514387332156
+  },
+  "max_price": 9.896414072269412e-22,
+  "max_event": {
+    "day": "2026-10-14",
+    "blockNumber": 88347939,
+    "transactionHash": "0x4adf57d31caa734cc08427f678ba1439c1c1d02505722f817a1199581f5ab537",
+    "logIndex": 38,
+    "data": "0x000000000000000000000000000000000000000000000000000000017468ed7cffffffffffffffffffffffffffffffffffffffffffffffffa793eabf4f454f5e0000000000000000000000000000000000007c2bd8063ec4da0bc47d4042f7530000000000000000000000000000000000000000000000000024b7044b91065900000000000000000000000000000000000000000000000000000000000329f3",
+    "price": 9.896414072269412e-22,
+    "amount0": 6248000892,
+    "amount1": -6371490940409524386
+  },
+  "sample_receipts": [
+    {
+      "txHash": "0x1219af963c857daac4773d2991f33879684739680c519e6abe26d606236d0de2",
+      "blockNumber": 89637893,
+      "from": "0xe2ed1740ad2f10030276f62bafb3ea349a0a56ea",
+      "to": "0x602db981edc3584ffe93bc007de9d9abfe48f91b",
+      "status": "0x1",
+      "gasUsed": 1814956,
+      "contracts_touched": [
+        "0xb078cc304a0b264c5f3680dc0488954accd02e87",
+        "0x07f44c47743a2f36414a82b9f558ecfcf0eedcef",
+        "0x57c0e45cb534413d1c20a4240955d6bb250bb4f1",
+        "0x66ea6757416367ac404cc55764008925d8b53a44",
+        "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "0x602db981edc3584ffe93bc007de9d9abfe48f91b",
+        "0x8878d7a6ff52820d35f51a9e8ee759f8fae4b0c1",
+        "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "0x4ef94cd1ab45ebbb50f9e73cd6e45c5027caa3f7",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7",
+        "0xd01c774d4a66408326bc65728ac5ae5aaf004032",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x99e70a5b06215e5d2f3bec773b4f59c008fc1673",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": true,
+      "has_net": true,
+      "has_staking": true,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0x4adf57d31caa734cc08427f678ba1439c1c1d02505722f817a1199581f5ab537",
+      "blockNumber": 88347939,
+      "from": "0x5b929119f0a5954466101b4ecb9c5926c6883570",
+      "to": "0x89d862d7a189627b229aa3ac28ae565f6fb89d1f",
+      "status": "0x1",
+      "gasUsed": 5514450,
+      "contracts_touched": [
+        "0xb078cc304a0b264c5f3680dc0488954accd02e87",
+        "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "0x89d862d7a189627b229aa3ac28ae565f6fb89d1f",
+        "0x146a67caa3ff12cb019b2e46d5fb8a1beddc18d3",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "0x08e52564bad99e05a694b4809f397edca417a080",
+        "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0x7eee2452354eb8cfc233f380e0f5da8e385f743c",
+        "0x99e70a5b06215e5d2f3bec773b4f59c008fc1673"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": true,
+      "has_net": true,
+      "has_staking": true,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0xaded877afcd60dbc30628e3e5438d3c8e6e55e09f0ab21eabbef0b38bf7aea69",
+      "blockNumber": 91355461,
+      "from": "0x7a73a3612e003e2cb9f0f02b1e021bb4a352437a",
+      "to": "0x8eabb4e117fb70b346592e013855f6d825f50af1",
+      "status": "0x1",
+      "gasUsed": 941673,
+      "contracts_touched": [
+        "0xf4bffe4dfc693f37715a47c15bda8af9ed8f7cf1",
+        "0xb078cc304a0b264c5f3680dc0488954accd02e87",
+        "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "0xb477751b76cf82d00a686a1232f5fcd772414af3",
+        "0x146a67caa3ff12cb019b2e46d5fb8a1beddc18d3",
+        "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0x99e70a5b06215e5d2f3bec773b4f59c008fc1673"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": true,
+      "has_net": true,
+      "has_staking": true,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0xe30eac0a81e496b12fb71c8659db621f7573667620c036f735edd7c479d68dd9",
+      "blockNumber": 87085171,
+      "from": "0x433702873e33d4846d399a75aaf96eacf181d0b2",
+      "to": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "status": "0x1",
+      "gasUsed": 1956438,
+      "contracts_touched": [
+        "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+        "0xb078cc304a0b264c5f3680dc0488954accd02e87",
+        "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "0x146a67caa3ff12cb019b2e46d5fb8a1beddc18d3",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+        "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0da5899dbb36bd741885d4228f04cd9c6304fc56",
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0x7eee2452354eb8cfc233f380e0f5da8e385f743c",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": true,
+      "has_net": true,
+      "has_staking": true,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0xcbadceb35c5805edc3cb9af7fda0fdec8324be0e27a1d8b2b5e0cde515af493e",
+      "blockNumber": 89101399,
+      "from": "0x2e32935bfd5b2718f99bc8fdf8b37c16811f7d97",
+      "to": "0x0000000000001ff3684f28c67538d4d072c22734",
+      "status": "0x1",
+      "gasUsed": 3400560,
+      "contracts_touched": [
+        "0x81aef0f7a50a8d6c31430eb4c3b4c205b2f96902",
+        "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+        "0xe844701934d9c6085b292e428f41b911cc0b3872",
+        "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68",
+        "0xd60a5d14db690b7afad71f76b108071d7175597d",
+        "0x30a88bf894d1b806125a23ebf23d715496fd7102",
+        "0x6c38232b0597ef335bcdc86029cdc9e23a17f166",
+        "0xec262a75e413fafd0df80480274532c79d42da09",
+        "0x55555522005bcae1c2424d474bfd5ed477749e3e",
+        "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+        "0x0bf53c3bf003fbbf879a8677a7407c8c2743b30a",
+        "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3",
+        "0x6a4fc50b14f6d390340bd0bd2fcdb1752852a099",
+        "0x1ac3cf94c2d726788dc622e368c16d0b14a25629",
+        "0x3b84be4d48888a6bc385eea93e522246b214069e",
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0x5744e9c5165973ba5a332135477f3000c143f16f",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xc0d6457c16cc70d6790dd43521c899c87ce02f35",
+        "0xff080c8ce2e5feadaca0da81314ae59d232d4afd",
+        "0x38453c115607463ac284820ce959831042f3df4e",
+        "0x76cf788606f3d968b93b8a243d0e185c974ee407",
+        "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+        "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+        "0x402e0d314fd6f55348df7cc478bab811826e3e91",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0xbc6426cdbce142dfbff33303dc0923509f61eedc"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": false,
+      "has_net": false,
+      "has_staking": false,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0x95f4aaf8062078deb6e3b46fb86a50a4d70289497a2a65368b2b8f80d6cb3121",
+      "blockNumber": 88782783,
+      "from": "0x4337a10434f284b583402514d8f4539bc89983d9",
+      "to": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "status": "0x1",
+      "gasUsed": 2504274,
+      "contracts_touched": [
+        "0x9735a405cb634f5bcee2debc0f6326b0d1749661",
+        "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+        "0xb078cc304a0b264c5f3680dc0488954accd02e87",
+        "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "0x146a67caa3ff12cb019b2e46d5fb8a1beddc18d3",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x18ab375abb1891f998fb6e342613b339e8752486",
+        "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+        "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0da5899dbb36bd741885d4228f04cd9c6304fc56",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0x7eee2452354eb8cfc233f380e0f5da8e385f743c",
+        "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": true,
+      "has_net": true,
+      "has_staking": true,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0x6cf277058cba1de228d60cd1e60d4349ac5fe84d3f58459dc48c03792167d4c3",
+      "blockNumber": 90495023,
+      "from": "0xe209e0047731aa494289e1af9a0d03da19c5ef08",
+      "to": "0xca11bde05977b3631167028862be2a173976ca11",
+      "status": "0x1",
+      "gasUsed": 1006182,
+      "contracts_touched": [
+        "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+        "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0xdac1904d823f7d6bcaaf431ceee40c934fed321b",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0xa185d030b0079f2dfa7fbd4eaf6d5aaf36162d43",
+        "0x417c8ff67ada27be3bdab57057dadb4d33b87c1d",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0x76cf788606f3d968b93b8a243d0e185c974ee407",
+        "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+        "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": false,
+      "has_net": false,
+      "has_staking": false,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0xdc0ce598e1fadac8514fec3b0ae9afc06c1d63af965fae54f262eaeb287325cd",
+      "blockNumber": 92177756,
+      "from": "0x8d5480291585563b5afa1068b1dbf84701d053e7",
+      "to": "0x8d5480291585563b5afa1068b1dbf84701d053e7",
+      "status": "0x1",
+      "gasUsed": 493412,
+      "contracts_touched": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0xff080c8ce2e5feadaca0da81314ae59d232d4afd",
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0x1dfd3cb9c5c0d3b2c512d125cd3ef22caaaa0002"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": false,
+      "has_net": false,
+      "has_staking": false,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0x7078225e6f14ad568e9077894337efcbf5ef03706b04d9d67d404349f469d76f",
+      "blockNumber": 86238777,
+      "from": "0x68236e5032c51022fc73d607ff5b81b969a95de1",
+      "to": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+      "status": "0x1",
+      "gasUsed": 590404,
+      "contracts_touched": [
+        "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0x417c8ff67ada27be3bdab57057dadb4d33b87c1d",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": false,
+      "has_net": false,
+      "has_staking": false,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    },
+    {
+      "txHash": "0x82666dab5434d41d8edd8f83b86d99b44ee8a77ce7d0c275dc45b1a6996e7cfe",
+      "blockNumber": 87932309,
+      "from": "0x69374f8233a4069d48f8994d84052ecae6277ef5",
+      "to": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+      "status": "0x1",
+      "gasUsed": 1211798,
+      "contracts_touched": [
+        "0xb078cc304a0b264c5f3680dc0488954accd02e87",
+        "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+        "0x0da5899dbb36bd741885d4228f04cd9c6304fc56",
+        "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f"
+      ],
+      "has_v3_pool": true,
+      "has_wwsnet": true,
+      "has_wsnet": true,
+      "has_net": true,
+      "has_staking": true,
+      "has_v2_pair": false,
+      "is_atomic_arb": false
+    }
+  ],
+  "swaps_count": 1629,
+  "parsed_swaps": [
+    {
+      "blockNumber": 86238777,
+      "txHash": "0x7078225e6f14ad568e9077894337efcbf5ef03706b04d9d67d404349f469d76f",
+      "amount0_usdg": 771.065239,
+      "amount1_wwsnet": -1.0210282447270673,
+      "price_usdg": 7.5395988096039455e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86239421,
+      "txHash": "0x3fc77913c5c2e67136d03732d6c10c127cc5fd03a2ba8f6c17c35473f020387a",
+      "amount0_usdg": -645.304719,
+      "amount1_wwsnet": 0.8707091520181444,
+      "price_usdg": 7.433012057405775e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86246206,
+      "txHash": "0x1abd661ab21dce556d73a081814acd1a3260f585cbde5fe309f226731016e060",
+      "amount0_usdg": 1.267772,
+      "amount1_wwsnet": -0.001688516782308326,
+      "price_usdg": 7.433218628265712e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86248988,
+      "txHash": "0x584ec1f29030b8c29d5f100c8ad9ce8659087ebea5ffac7c394247eb01f04456",
+      "amount0_usdg": 649.025,
+      "amount1_wwsnet": -0.8583042850115769,
+      "price_usdg": 7.539347704966179e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86248988,
+      "txHash": "0x6039ce1c832407d3b3f9a50fdca8c41011033cae3ae8997c9aa559d5d8513902",
+      "amount0_usdg": -69.741535,
+      "amount1_wwsnet": 0.093509475459382,
+      "price_usdg": 7.52779192537379e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86248990,
+      "txHash": "0x0f2cb01382fe4125a80958a15de7ceaa939598337fcfa4ec50b00c1a434e0e5b",
+      "amount0_usdg": -39.279692,
+      "amount1_wwsnet": 0.05272941968648334,
+      "price_usdg": 7.521287403066807e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86256234,
+      "txHash": "0x2eacbe2fb17de3b82dd783f83fa28654e36c23728933229f2c540e42d85b661f",
+      "amount0_usdg": -877.596378,
+      "amount1_wwsnet": 1.1900977261040968,
+      "price_usdg": 7.376694890062523e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86256376,
+      "txHash": "0xc4117af8f2428d738c2e4d358a23298e623df01be09e6a89f10903da48633fae",
+      "amount0_usdg": -62.576888,
+      "amount1_wwsnet": 0.08574702925258422,
+      "price_usdg": 7.36643834232412e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86257080,
+      "txHash": "0x6f63660ac2c9219db0bdc0bc463c60e34c24b2f5774d1b4a7eb364d64500b51f",
+      "amount0_usdg": 93.388075,
+      "amount1_wwsnet": -0.12537840740584436,
+      "price_usdg": 7.381594390467276e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86266343,
+      "txHash": "0x263014ea8e51caa227b961549e4449e9250e32e8381f2769bbabf05a4d837d47",
+      "amount0_usdg": 124.824522,
+      "amount1_wwsnet": -0.1671818374162472,
+      "price_usdg": 7.401876614637431e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86266413,
+      "txHash": "0xd903fdcc304722f4cf2ca90a0e0a56678d2c5ef0479a824f3b290cd9cb89b46b",
+      "amount0_usdg": 27.701724,
+      "amount1_wwsnet": -0.03703974769615515,
+      "price_usdg": 7.406381526867632e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86267393,
+      "txHash": "0x3bcd2071d648df2af6700ef9c1f783b36d595af99b65a989350d898954032b6f",
+      "amount0_usdg": -168.175201,
+      "amount1_wwsnet": 0.22979020079359622,
+      "price_usdg": 7.378777836793962e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86267568,
+      "txHash": "0xa49c5000d3b61c01c9df1056df54aeaed37b61e46b6dc10e13562e774514942a",
+      "amount0_usdg": -252.620679,
+      "amount1_wwsnet": 0.3467928069340515,
+      "price_usdg": 7.337410409989667e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86267568,
+      "txHash": "0xe271d39e02453dd53976f2672ec33ff6887d2052e4fc8a3d1e1301a596291a65",
+      "amount0_usdg": 133.03942,
+      "amount1_wwsnet": -0.17924035678595313,
+      "price_usdg": 7.358963665983055e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86268120,
+      "txHash": "0x4874965d50d82eb5a60a23df05688ed738a3d5636bfceed53e8aac964e79da47",
+      "amount0_usdg": 1.270345,
+      "amount1_wwsnet": -0.001708968081043146,
+      "price_usdg": 7.35916962244529e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86269621,
+      "txHash": "0x565427768cee1e86182eff03a40e83a7672dc7b498b5813a455f809b65e85729",
+      "amount0_usdg": 48.508603,
+      "amount1_wwsnet": -0.06522185426688684,
+      "price_usdg": 7.367036307126009e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86272857,
+      "txHash": "0xbad53871e7c6e6213c8d8716a120df6db6d7874d1774267f193d9ecb027e1eb0",
+      "amount0_usdg": 238.804911,
+      "amount1_wwsnet": -0.320070261881615,
+      "price_usdg": 7.405824786101402e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86282532,
+      "txHash": "0x7a6cd5426c76e8bb8e5ee027d7af357b935f00450d5e0a327ad30df33a5b2c11",
+      "amount0_usdg": -133.005304,
+      "amount1_wwsnet": 0.1816776442140293,
+      "price_usdg": 7.383990319624616e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86282564,
+      "txHash": "0xea9922ca7637eafec0a98d811e418f1dfd727561100ad026d3c748d31b19fa3c",
+      "amount0_usdg": -151.977411,
+      "amount1_wwsnet": 0.20825071671151654,
+      "price_usdg": 7.359080806434825e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86282806,
+      "txHash": "0x8f01d15fa9a5aeb402a8b1f506c258bbe540c5b4ef72b245148f6317c00b75ed",
+      "amount0_usdg": 8.685276,
+      "amount1_wwsnet": -0.011682981444806124,
+      "price_usdg": 7.360488988259972e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86284209,
+      "txHash": "0x6647ce822a41a8c9dede30df78876b612d129f83cab4567904d58494f868521b",
+      "amount0_usdg": 88.117639,
+      "amount1_wwsnet": -0.11840500824593907,
+      "price_usdg": 7.3747835040484235e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86288542,
+      "txHash": "0xc9800033be9a6f5910df3fe03e183812044a524703e2792c34d6c9de5a5b85ae",
+      "amount0_usdg": 44.314596,
+      "amount1_wwsnet": -0.059459464332396475,
+      "price_usdg": 7.381977494674753e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86289966,
+      "txHash": "0x72826b9a9f666444dd3a4034ca0a751e822fb6a860d8cfa398d131bea0bcd6de",
+      "amount0_usdg": 1.26856,
+      "amount1_wwsnet": -0.001701246690567026,
+      "price_usdg": 7.382183483103819e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86305720,
+      "txHash": "0x69c1fd21c4db55fc174862c0a09ff7a02f95efecbfa2c7e912cb966f3fa051f5",
+      "amount0_usdg": -75.841261,
+      "amount1_wwsnet": 0.1038607801922033,
+      "price_usdg": 7.369749154572543e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86309809,
+      "txHash": "0xe1b474f9fc342c485fcd89233d699418dbd1c7c3770be64b0edf19caeed18fae",
+      "amount0_usdg": 11.003437,
+      "amount1_wwsnet": -0.014779448426903747,
+      "price_usdg": 7.371534505328395e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86311777,
+      "txHash": "0xe0ce561d29f0db022a8b60de8efa3b4ea85ec739259a025e6e18242f660bb8e8",
+      "amount0_usdg": 1.270829,
+      "amount1_wwsnet": -0.001706703539375571,
+      "price_usdg": 7.3717407161358885e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86313344,
+      "txHash": "0x7f7aa4934cd207cef79a72d50fc9ff0a1a6c0a354034f664c4120c0079548041",
+      "amount0_usdg": -16.236946,
+      "amount1_wwsnet": 0.02225243354028212,
+      "price_usdg": 7.369079638450456e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86316556,
+      "txHash": "0x22486d532f88fbb2635d639962c21c512ec41e8a3ee01a08d8510c024fcbae3d",
+      "amount0_usdg": -196.518054,
+      "amount1_wwsnet": 0.26996286615348564,
+      "price_usdg": 7.336910331933992e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86316556,
+      "txHash": "0x22486d532f88fbb2635d639962c21c512ec41e8a3ee01a08d8510c024fcbae3d",
+      "amount0_usdg": -95.038914,
+      "amount1_wwsnet": 0.13098249288778832,
+      "price_usdg": 7.321378044876184e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86321932,
+      "txHash": "0x26dca7f763af61c8a21651e36e89c460dcde39576292b5c31a0aa470c1d2a03c",
+      "amount0_usdg": 53.413778,
+      "amount1_wwsnet": -0.07218376787654082,
+      "price_usdg": 7.330018176285634e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86324257,
+      "txHash": "0x47fc3591701f10275975b9cdcc5d27d6cfc74cdd1bf6a235cb9a83d80d281c2c",
+      "amount0_usdg": 113.151493,
+      "amount1_wwsnet": -0.152632981830875,
+      "price_usdg": 7.348338219038712e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86332209,
+      "txHash": "0x019e88626374f85f3c8992e65f21e20b9f0be14f1d5b4b581eba02f568a3f411",
+      "amount0_usdg": 139.161476,
+      "amount1_wwsnet": -0.187197208363855,
+      "price_usdg": 7.370900818929813e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86332209,
+      "txHash": "0x019e88626374f85f3c8992e65f21e20b9f0be14f1d5b4b581eba02f568a3f411",
+      "amount0_usdg": 64.838918,
+      "amount1_wwsnet": -0.08702430324696044,
+      "price_usdg": 7.381425126706064e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86333490,
+      "txHash": "0x7871b8a419cab8e90a766d3dc1e71902d127843213dc6bb38a9b0dcd00784d25",
+      "amount0_usdg": 1.274542,
+      "amount1_wwsnet": -0.001709396614218598,
+      "price_usdg": 7.381632078725131e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86337550,
+      "txHash": "0xcec74015f75882511da5b37cea8c4a3bd04796e1ca3a04551a912e6aa422ce63",
+      "amount0_usdg": -215.884105,
+      "amount1_wwsnet": 0.2961255929966796,
+      "price_usdg": 7.3462663088877e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86337596,
+      "txHash": "0x8712d22c286b61e059a4f177f08c644d88f3ca591324ef9d61ea209b7853a7d7",
+      "amount0_usdg": -85.263314,
+      "amount1_wwsnet": 0.11734725061553325,
+      "price_usdg": 7.332322010150542e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86337680,
+      "txHash": "0xb9806c48f384a9c59fb76a34b9515dcc36afc2bdb72e1c8f3ab10df3adecf55b",
+      "amount0_usdg": -509.682468,
+      "amount1_wwsnet": 0.7061507319777943,
+      "price_usdg": 7.249242797898546e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86337680,
+      "txHash": "0xb9806c48f384a9c59fb76a34b9515dcc36afc2bdb72e1c8f3ab10df3adecf55b",
+      "amount0_usdg": -133.912001,
+      "amount1_wwsnet": 0.18687195598858583,
+      "price_usdg": 7.227493407991792e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86337715,
+      "txHash": "0xc6d1e11ca630362c3b2d8432ec24a8b623920ff6cf97b69445da23f37553d8c8",
+      "amount0_usdg": -42.695831,
+      "amount1_wwsnet": 0.05969951694580888,
+      "price_usdg": 7.220565811344019e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86338208,
+      "txHash": "0x06323d04f0298f260ce5b2cca0f4bfc927a0da4c17ee359f67f369a974ed3199",
+      "amount0_usdg": 65.401371,
+      "amount1_wwsnet": -0.08960558235835771,
+      "price_usdg": 7.231072670995331e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86340544,
+      "txHash": "0xcd25889c7b662f4094cc2278d53fd31dd2aa036c9599288c2bb94cb71d300d2d",
+      "amount0_usdg": 214.587554,
+      "amount1_wwsnet": -0.2930910863860117,
+      "price_usdg": 7.2656002362956665e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86342800,
+      "txHash": "0x5646db94a40012aeb01cd9f54a130584e7e16fb0f301883a8f063633fc56d703",
+      "amount0_usdg": -145.866355,
+      "amount1_wwsnet": 0.20312267255746494,
+      "price_usdg": 7.241884128666141e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86343288,
+      "txHash": "0xdacb277408593d560fb40dfea541c4ff7113ee72ab2f70243760eb1fb311b73c",
+      "amount0_usdg": -117.559123,
+      "amount1_wwsnet": 0.16418845003907562,
+      "price_usdg": 7.222798649402736e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86355242,
+      "txHash": "0xa0198853c260294c8b16229a6af3fbd57be3b51435a2936f0df7690a3be015a8",
+      "amount0_usdg": 1.270848,
+      "amount1_wwsnet": -0.001741874975841337,
+      "price_usdg": 7.223002772342964e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86360889,
+      "txHash": "0x5835ea12928387c0eb1af103435b08f12a20c908a4a9873f640cdaff3ddcd6ec",
+      "amount0_usdg": -83.676848,
+      "amount1_wwsnet": 0.11712798510460494,
+      "price_usdg": 7.209433159435069e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86361750,
+      "txHash": "0xb3cb9846fc509756fa5aeb91dd7632fc4074c49a818349c67533ae54fe592e8a",
+      "amount0_usdg": -87.227374,
+      "amount1_wwsnet": 0.12233269811574358,
+      "price_usdg": 7.195301350735044e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86367327,
+      "txHash": "0x8cead16a3974b8c350522fa72004a4457412982f502fe3b8f361537a718598e7",
+      "amount0_usdg": -26.823358,
+      "amount1_wwsnet": 0.03766691706964483,
+      "price_usdg": 7.190958454339789e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86374401,
+      "txHash": "0xe94c543b430f11588f9703771566e60c12925a30db1de67ffd29dd45054d49e5",
+      "amount0_usdg": 205.27493,
+      "amount1_wwsnet": -0.28196293710214526,
+      "price_usdg": 7.223894260443093e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86377383,
+      "txHash": "0x5194840c72db9b37e00642e3589bb9b35233a542470366197dc220cd91f920f7",
+      "amount0_usdg": 1.271714,
+      "amount1_wwsnet": -0.00174279710364853,
+      "price_usdg": 7.224098537917006e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86380093,
+      "txHash": "0xc1d336daf98f7df530ac098b5d360bf39a3774bf9d2c6ddfc98351144e2e4b73",
+      "amount0_usdg": 85.698293,
+      "amount1_wwsnet": -0.1173302818966319,
+      "price_usdg": 7.237871057821836e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86383698,
+      "txHash": "0x406eda3335b9553a097a15d9ae2ada74905058026bdcea5857a71f901d9eed77",
+      "amount0_usdg": -103.569533,
+      "amount1_wwsnet": 0.14470746101833934,
+      "price_usdg": 7.221060101845051e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86386337,
+      "txHash": "0xfcb5f89e3708f851ec33eee2a074d9493d5b7595a154c1f47667cea01e0bb2a4",
+      "amount0_usdg": -104.576847,
+      "amount1_wwsnet": 0.14645690118899315,
+      "price_usdg": 7.204105474630854e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86388881,
+      "txHash": "0xbf086fb543aaf595fae1f50cf00bbc3f3796688ea18da2d27e398e04d8f3955e",
+      "amount0_usdg": -170.337675,
+      "amount1_wwsnet": 0.23929199936958276,
+      "price_usdg": 7.1765319708559045e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86388881,
+      "txHash": "0xbf086fb543aaf595fae1f50cf00bbc3f3796688ea18da2d27e398e04d8f3955e",
+      "amount0_usdg": -82.736674,
+      "amount1_wwsnet": 0.11656100651000811,
+      "price_usdg": 7.16315800331333e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86391055,
+      "txHash": "0xab6e688b6f513c93acc8ef75d360c5addae172073cd76dbec848b3b52e00bd64",
+      "amount0_usdg": 2.944072,
+      "amount1_wwsnet": -0.00406878529818615,
+      "price_usdg": 7.1636289268001e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86394896,
+      "txHash": "0x94fc603752f3813573e05a34942a24335a28f8fd375f16de7f387e36c961aa59",
+      "amount0_usdg": 2.104323,
+      "amount1_wwsnet": -0.002908065280506829,
+      "price_usdg": 7.163965536360367e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86399117,
+      "txHash": "0x4949cc339ea3de5dda8b3c02b6aef75dc7bc36110297ca4fceb3c130ff4e6524",
+      "amount0_usdg": 39.888,
+      "amount1_wwsnet": -0.055097336934844414,
+      "price_usdg": 7.170347557792592e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86405119,
+      "txHash": "0xf01d344ab5a654c4b791f5eef7d1bf5eae8e975dc3a05a75c6e017ea91a85b7c",
+      "amount0_usdg": 85.701313,
+      "amount1_wwsnet": -0.11821356295302454,
+      "price_usdg": 7.18406925282346e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86408609,
+      "txHash": "0x0ae143f91462b5923e4624f71f76dd1fba99ed4e3e2140d0f853b7d8e7bb881d",
+      "amount0_usdg": 2.230458,
+      "amount1_wwsnet": -0.003073603571714426,
+      "price_usdg": 7.184426548025803e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86410020,
+      "txHash": "0x3c04f689d0fee6c9d874d16183ce9dd59c2bff2cdda89790f1ac29b2a25a112d",
+      "amount0_usdg": 38.829444,
+      "amount1_wwsnet": -0.05348306528001596,
+      "price_usdg": 7.190648028944162e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86415452,
+      "txHash": "0xadb9e5992bbb8a38fbef625200106ae3b612a08760f4a3f885e2ee258c9b6858",
+      "amount0_usdg": -82.142039,
+      "amount1_wwsnet": 0.11549521623307835,
+      "price_usdg": 7.177357078347113e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86423633,
+      "txHash": "0x98972f5aa87131301ec10382935b9f119549d78158596fe65ed342e446b8a563",
+      "amount0_usdg": -209.33811,
+      "amount1_wwsnet": 0.29530721853885356,
+      "price_usdg": 7.143540824761223e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86423633,
+      "txHash": "0x98972f5aa87131301ec10382935b9f119549d78158596fe65ed342e446b8a563",
+      "amount0_usdg": -347.667189,
+      "amount1_wwsnet": 0.4935413125533846,
+      "price_usdg": 7.087555472377222e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86423634,
+      "txHash": "0x13247c2bb1b53521ca1b8f1387950352412bc8d22081f5da55e931dd085407f0",
+      "amount0_usdg": 33.798165,
+      "amount1_wwsnet": -0.04719186229473543,
+      "price_usdg": 7.092934035696182e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86424243,
+      "txHash": "0x67af4bfc9de4d0482c2b90f8c92ea37b6fa79179d4716f4cb51c6b47af26b45b",
+      "amount0_usdg": -134.401498,
+      "amount1_wwsnet": 0.19169246159757547,
+      "price_usdg": 7.07134200218881e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86424244,
+      "txHash": "0x4fa9eaa5b9b7b274aea4b240892c16dc6727e215d2c9ff241d222e304003587e",
+      "amount0_usdg": 2.457075,
+      "amount1_wwsnet": -0.003439851781403918,
+      "price_usdg": 7.071732499320145e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86424245,
+      "txHash": "0xc1107fed612b330af7b33135aa33fe802847e0adacbca46ec43e8129bacd785d",
+      "amount0_usdg": 3.232157,
+      "amount1_wwsnet": -0.004524660382073028,
+      "price_usdg": 7.072246194808326e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86425439,
+      "txHash": "0x0f81444d463f487190a736208ce7d244e993da2340ec406e05880490174b34f4",
+      "amount0_usdg": 2.724292,
+      "amount1_wwsnet": -0.003813451012548025,
+      "price_usdg": 7.072679188468334e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86426979,
+      "txHash": "0x2883c8ecf157d232ceba94bd1282979c2c4d68705b1112d3139c36a9067bc6e6",
+      "amount0_usdg": 529.667849,
+      "amount1_wwsnet": -0.7370175297325103,
+      "price_usdg": 7.157115369019187e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86426979,
+      "txHash": "0x2883c8ecf157d232ceba94bd1282979c2c4d68705b1112d3139c36a9067bc6e6",
+      "amount0_usdg": 109.409745,
+      "amount1_wwsnet": -0.1511550850150721,
+      "price_usdg": 7.174619190098907e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86427017,
+      "txHash": "0x51f2a5a58f04d0cec5cce295e5ffd491bb8f41c44281576c672a4527454b0275",
+      "amount0_usdg": 69.973162,
+      "amount1_wwsnet": -0.09647814539574953,
+      "price_usdg": 7.18582499264381e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86432364,
+      "txHash": "0x95ae1ad5346736886a3e55c07773b2b40e72e7d1b0742bd3d3444be0779bc29d",
+      "amount0_usdg": -30.765932,
+      "amount1_wwsnet": 0.043262212499936774,
+      "price_usdg": 7.180847157213217e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86433260,
+      "txHash": "0x036cfbed19c0e28818ba36da9cc44c504fc73967e82d09a21fc73bc4f62abef3",
+      "amount0_usdg": -81.235764,
+      "amount1_wwsnet": 0.11437575444677438,
+      "price_usdg": 7.167711743958307e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86445872,
+      "txHash": "0xb81b3dccd5e10e7662456ca0ba4c2db7bd30b270dfe9fe8f3965ab7ba286317e",
+      "amount0_usdg": 6.054189,
+      "amount1_wwsnet": -0.008361443969874576,
+      "price_usdg": 7.168680475561943e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86447075,
+      "txHash": "0x46ee8ceabbe54879d3ef23e2906b9a8312027ff5ba33332f13bf7c9ca62d5803",
+      "amount0_usdg": 67.574777,
+      "amount1_wwsnet": -0.09325093096763366,
+      "price_usdg": 7.179497567780296e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86448593,
+      "txHash": "0x3342e4c70f78c614369bf607578a5bf83c7718cb31f5a99561dff77787e406ea",
+      "amount0_usdg": 0.409563,
+      "amount1_wwsnet": -0.000564754210414962,
+      "price_usdg": 7.17956315374335e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86469974,
+      "txHash": "0x05b48085023841711584e6b150012399b58411b62f1fa2bf85fc039403031229",
+      "amount0_usdg": 1.280254,
+      "amount1_wwsnet": -0.001765334292322117,
+      "price_usdg": 7.1797681711127845e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86475952,
+      "txHash": "0x045bfb2773fa6a6a34c705fd958532595b8916268b9fcc0bde5ef1f1a39985ef",
+      "amount0_usdg": -98.431827,
+      "amount1_wwsnet": 0.13863463739236526,
+      "price_usdg": 7.1638549797400955e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86481860,
+      "txHash": "0x9073dd139e4b1abdfa8ab019188aa899fc7f3f11b6d49b54c91bbb4cc907635d",
+      "amount0_usdg": 13.613392,
+      "amount1_wwsnet": -0.018809998228212967,
+      "price_usdg": 7.16603276626076e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86484072,
+      "txHash": "0xa8473355f4bdf33524b6a1f86239b14b34cba1d6463741ff0556e85ba4b3202f",
+      "amount0_usdg": 51.571484,
+      "amount1_wwsnet": -0.07120591780379043,
+      "price_usdg": 7.174285856136278e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86490765,
+      "txHash": "0xc9fd028a348002b011cfa420b11874a8852708db917987fe4d5b6806ed01e7da",
+      "amount0_usdg": 55.779157,
+      "amount1_wwsnet": -0.07692336713178276,
+      "price_usdg": 7.183217655366802e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86491906,
+      "txHash": "0x01a8ddddf850c25baa6cdc41472e16f544ffa7de0c80b1b0c70ce2b169666de3",
+      "amount0_usdg": 1.285191,
+      "amount1_wwsnet": -0.00177124073048648,
+      "price_usdg": 7.183423515776151e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86498207,
+      "txHash": "0x9582d7331153b99e0e17bfb0e473197714973344595703b70276707b52f79d9f",
+      "amount0_usdg": 99.280825,
+      "amount1_wwsnet": -0.13667485999854737,
+      "price_usdg": 7.199335120028752e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86498207,
+      "txHash": "0x9582d7331153b99e0e17bfb0e473197714973344595703b70276707b52f79d9f",
+      "amount0_usdg": 37.345553,
+      "amount1_wwsnet": -0.05133352664255846,
+      "price_usdg": 7.205324997689677e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86501765,
+      "txHash": "0x51cba3635e6fc9995b33a4621efb600525b40ed6667b0ffecffc6023d307d49b",
+      "amount0_usdg": 177.944655,
+      "amount1_wwsnet": -0.2440097091430929,
+      "price_usdg": 7.233899866054769e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86501765,
+      "txHash": "0x51cba3635e6fc9995b33a4621efb600525b40ed6667b0ffecffc6023d307d49b",
+      "amount0_usdg": 47.434212,
+      "amount1_wwsnet": -0.06488219996519504,
+      "price_usdg": 7.241526535342361e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86504743,
+      "txHash": "0x768fcc0a26db19bc82d89224f5108f822b6852d28d73eb67a52e7bfd80063a91",
+      "amount0_usdg": 190.324478,
+      "amount1_wwsnet": -0.2596467097238693,
+      "price_usdg": 7.272168101578438e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86509119,
+      "txHash": "0xd9e935a808b9113d73c7d61624f3ed5e49e3ba6f0d94ad8ee8c5cba1c7ff7f6f",
+      "amount0_usdg": 42.40368,
+      "amount1_wwsnet": -0.05769933589347849,
+      "price_usdg": 7.279003755771386e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86511970,
+      "txHash": "0x0567027b1a5b2795d63ba97e13c71ce47e3ebe07861bef658a0ff9f857a3ba18",
+      "amount0_usdg": 121.519,
+      "amount1_wwsnet": -0.1650529547636551,
+      "price_usdg": 7.298610924534059e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86511970,
+      "txHash": "0x0567027b1a5b2795d63ba97e13c71ce47e3ebe07861bef658a0ff9f857a3ba18",
+      "amount0_usdg": 45.351,
+      "amount1_wwsnet": -0.061484274260265634,
+      "price_usdg": 7.305935095101334e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86513875,
+      "txHash": "0xfd08e4d6fdece9e86978507012bc07326a0eed34f8acad5fa7e1e4979647c200",
+      "amount0_usdg": 1.280769,
+      "amount1_wwsnet": -0.001735497277434338,
+      "price_usdg": 7.30614199212506e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86535232,
+      "txHash": "0x1c994ecaa162fb3ddccce64e8c21142ef4df60f89e8a63c429f9492123e3dbb8",
+      "amount0_usdg": 69.405,
+      "amount1_wwsnet": -0.09397335735188883,
+      "price_usdg": 7.317358145985295e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86535581,
+      "txHash": "0xecdcda7411fc59b8a9acd9436e06ee9de8839a016d89de0fc78adec7367269e8",
+      "amount0_usdg": 1.277568,
+      "amount1_wwsnet": -0.001728457354430528,
+      "price_usdg": 7.317564687186548e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86536765,
+      "txHash": "0x0a69261cc13b8ddda1f2a37a68e6813a41bc6cdc1e4f35c4313ed58c8aefae72",
+      "amount0_usdg": 480.334396,
+      "amount1_wwsnet": -0.646418841275265,
+      "price_usdg": 7.395425728446988e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86536913,
+      "txHash": "0xbce63aca8698005771d4bd0da24677c2904cf658e4ddb63959fc887d5bab459c",
+      "amount0_usdg": 204.375869,
+      "amount1_wwsnet": -0.2729778502007306,
+      "price_usdg": 7.428679518643831e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86536913,
+      "txHash": "0xbce63aca8698005771d4bd0da24677c2904cf658e4ddb63959fc887d5bab459c",
+      "amount0_usdg": 72.495658,
+      "amount1_wwsnet": -0.096536270464643,
+      "price_usdg": 7.440493136715293e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86536948,
+      "txHash": "0x72d8d90da02d6efc17712b1fc8833328c2bc2e4750c67049587ede6335cd2465",
+      "amount0_usdg": 40.230645,
+      "amount1_wwsnet": -0.05350558305241727,
+      "price_usdg": 7.447053019877212e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86538349,
+      "txHash": "0xb8386045da6f92f151f1e6352fae3a85c5d28bf324c55ef301273049ced40133",
+      "amount0_usdg": -66.679027,
+      "amount1_wwsnet": 0.09050863957961237,
+      "price_usdg": 7.436072354203353e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86538504,
+      "txHash": "0x178d10a11ffdcddf4a84f437930010070059cb4a2fc3cf7cf8613dab76a14b1b",
+      "amount0_usdg": -53.642362,
+      "amount1_wwsnet": 0.07290999059882176,
+      "price_usdg": 7.427244439726059e-22,
+      "day": "2026-10-12"
+    },
+    {
+      "blockNumber": 86538895,
+      "txHash": "0xf5a260a26f2eda525de3e5e7d6095d19fb087e3acac215cadc4b1d4ca6d502fc",
+      "amount0_usdg": -71.916196,
+      "amount1_wwsnet": 0.09788358287363932,
+      "price_usdg": 7.415417430235414e-22,
+      "day": "2026-10-12"
+    }
+  ],
+  "total_rpc_calls": 20
+}

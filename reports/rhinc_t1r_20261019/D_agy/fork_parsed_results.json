@@ -1,0 +1,96 @@
+{
+  "state_a": {
+    "1000": {
+      "borrow_usdg": 1000,
+      "borrow_raw": 1000000000,
+      "exit_code": 1,
+      "gas_used": 1865044,
+      "wwsnet_bought_raw": 1379337763467231013,
+      "wwsnet_bought_human": 1.379337763467231,
+      "wsnet_received_raw": 6121939724,
+      "wsnet_received_human": 6.121939724,
+      "usdg_returned_raw": 925857652,
+      "usdg_returned_human": 925.857652,
+      "net_delta_raw": -74142348,
+      "net_delta_human": -74.142348,
+      "return_rate_pct": -7.414234799999997
+    },
+    "2000": {
+      "borrow_usdg": 2000,
+      "borrow_raw": 2000000000,
+      "exit_code": 1,
+      "gas_used": 1865072,
+      "wwsnet_bought_raw": 2728494538124553929,
+      "wwsnet_bought_human": 2.728494538124554,
+      "wsnet_received_raw": 12109926620,
+      "wsnet_received_human": 12.10992662,
+      "usdg_returned_raw": 1821745821,
+      "usdg_returned_human": 1821.745821,
+      "net_delta_raw": -178254179,
+      "net_delta_human": -178.254179,
+      "return_rate_pct": -8.912708950000003
+    },
+    "4000": {
+      "borrow_usdg": 4000,
+      "borrow_raw": 4000000000,
+      "exit_code": 1,
+      "gas_used": 1865048,
+      "wwsnet_bought_raw": 5340142580961273395,
+      "wwsnet_bought_human": 5.340142580961274,
+      "wsnet_received_raw": 23701251329,
+      "wsnet_received_human": 23.701251329,
+      "usdg_returned_raw": 3529251780,
+      "usdg_returned_human": 3529.25178,
+      "net_delta_raw": -470748220,
+      "net_delta_human": -470.74822,
+      "return_rate_pct": -11.7687055
+    }
+  },
+  "state_b": {
+    "1000": {
+      "borrow_usdg": 1000,
+      "borrow_raw": 1000000000,
+      "exit_code": 1,
+      "gas_used": 1865390,
+      "wwsnet_bought_raw": 1308892869754770414,
+      "wwsnet_bought_human": 1.3088928697547704,
+      "wsnet_received_raw": 5782675210,
+      "wsnet_received_human": 5.78267521,
+      "usdg_returned_raw": 926855170,
+      "usdg_returned_human": 926.85517,
+      "net_delta_raw": -73144830,
+      "net_delta_human": -73.14483,
+      "return_rate_pct": -7.3144830000000045
+    },
+    "2000": {
+      "borrow_usdg": 2000,
+      "borrow_raw": 2000000000,
+      "exit_code": 1,
+      "gas_used": 1864406,
+      "wwsnet_bought_raw": 2601633198360008168,
+      "wwsnet_bought_human": 2.601633198360008,
+      "wsnet_received_raw": 11493988660,
+      "wsnet_received_human": 11.49398866,
+      "usdg_returned_raw": 1832358369,
+      "usdg_returned_human": 1832.358369,
+      "net_delta_raw": -167641631,
+      "net_delta_human": -167.641631,
+      "return_rate_pct": -8.382081549999999
+    },
+    "4000": {
+      "borrow_usdg": 4000,
+      "borrow_raw": 4000000000,
+      "exit_code": 1,
+      "gas_used": 1865406,
+      "wwsnet_bought_raw": 5139837646359195279,
+      "wwsnet_bought_human": 5.1398376463591955,
+      "wsnet_received_raw": 22707749755,
+      "wsnet_received_human": 22.707749755,
+      "usdg_returned_raw": 3582193704,
+      "usdg_returned_human": 3582.193704,
+      "net_delta_raw": -417806296,
+      "net_delta_human": -417.806296,
+      "return_rate_pct": -10.445157400000005
+    }
+  }
+}

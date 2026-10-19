@@ -1,0 +1,70 @@
+### C 方向（现有 2–4 跳漏捕原因归档）执行完成总结
+
+本轮已严格遵循只读约束与隔离原则，在不连接实盘机（18.188.1.151）与 Ohio 节点、不触碰 T1Q 主线工作树、不修改任何生产引擎代码的前提下，基于主仓库 ART 分支提交 `731d6705a` 中的链上普查、交接与独审文档，对现有 2–4 跳套利的漏捕原因完成了证据归档，产出交付物已写入 [REPORT_C_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/C/REPORT_C_CN.md)。
+
+---
+
+### 一、核心归档结论（SPEC_RUN.md 第 12 节分类）
+
+- **方向状态结论**：**`WATCH`**（保持低成本观察；主线已攻克排序延迟与费用地板，白名单扩展排期于首单后，外部 hook 暂不具备安全接入条件）。
+- **核心认知更新**：链上证据表明，**加权 70.6% 的路线可建模机会在块 $N-1$ 即已清晰可见，且我方可执行毛利比值与赢家实得中位数为 1.029（30 笔甚至精确到 wei 级一致）**。漏捕的核心瓶颈不在于感知能力，而在于**决策与提交延迟、生产白名单准入限制、以及外部 hook 未建模**。
+
+---
+
+### 二、有金额依据的前三项漏捕原因（按 SPEC 第 6.1 节分类）
+
+1. **未监控池（生产白名单仅 43 池与 9 代币覆盖不足）**
+   - **金额与规模依据**：
+     - 实跑日志（`nodestate-events.jsonl`）中 237 个 `would-send` 候选仅 93 个通过白名单，**卡住 60.8% 的有效候选**；单日 15 个连续候选卡住 11 个（合格率仅 26.7%）；
+     - 全网 24h 快线 K1 竞品毛利均值达 **$816/天**（基准日 $1,550/天），我方合约与 43 池白名单目前仅覆盖 K1 笔数的 18%、金额的 15%（加权 $238.8/天）；
+     - 因未监控池与代币导致的竞品毛利漏捕缺口达 **$577.2–$1,311.2/天**。
+   - **证据出处**：[T1O-FINDINGS-20261018T1522Z_CN.md:14](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/T1O-FINDINGS-20261018T1522Z_CN.md#L14)、[RH_FASTLINE_CAPACITY_20261015_CN.md:46-59](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/RH_FASTLINE_CAPACITY_20261015_CN.md#L46-L59)、[RH_FASTLINE_MULTIDAY_20261015_CN.md:14,21](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/RH_FASTLINE_MULTIDAY_20261015_CN.md#L14-L21)。
+   - **T1Q 主线状态**：**已排期**（T1P §5.2 明确纪律：在首笔实盘交易跑通后，启动对高频池的白名单扩展；首单前锁定 43 池不动）。
+
+2. **hook 不支持（Uniswap V4 外部 hook 未建模）**
+   - **金额与规模依据**：
+     - 在 24h K1 样本中，`HOOK（V4 外来 hook 未建模）` 独占 128/293 笔，加权后为 366.1 笔/天，加权竞品毛利高达 **$619.5/天**（占全网 K1 竞品毛利的 **40.0%**）；
+     - 7 个完整日 1,148 笔 K1 赢家中，分类器未建模排除的 945 笔里 **V4 外部 hook 占 578 笔（占比 50.3%）**；
+     - 慢速桶中 hook 阻断外推竞品毛利为 **$82/天**。调用时均触发 `UNMODELED_HOOK` 回滚（如 tx `0xa1d6a79d` 涉及 hook `0xC15b…6080`）。
+   - **证据出处**：[RH_FASTLINE_CAPACITY_20261015_CN.md:48,53](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/RH_FASTLINE_CAPACITY_20261015_CN.md#L48-L53)、[HANDOFF_20261018_T1N_CN.md:143-144](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/HANDOFF_20261018_T1N_CN.md#L143-L144)、[RH_SLOW_CAPTURE_SIM_20261015_CN.md:58,89](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/RH_SLOW_CAPTURE_SIM_20261015_CN.md#L58-L89)。
+   - **T1Q 主线状态**：**未排期、不开发**（基于资金安全第一原则，未经验证的任意外部 hook 具有重入和资金风险，不盲目加入生产）。
+
+3. **发送排序落后（决策与网络延迟落后）**
+   - **金额与规模依据**：
+     - 全网 75% 的赢家在 20 ms 内完成到达，而旧 Python 发送端延迟约 106 ms；机会在块 $N$ 被抢占后在 $N+1$ 块几乎全部转为亏损（典型如块 $N$ $73.03 $\rightarrow$ $N+1$ -$2.84），旧架构胜率仅 0–5%；
+     - 我方已建模且完全符合现有白名单的 53 笔成熟机会中（加权 157.8 笔/天），成熟毛利为 **$308/天**、保守净利润为 **$147–$280/天**（95% bootstrap 置信区间 [$191, $412]）；
+     - 因排序落后，该部分成熟净利润在过去被几乎 100% 漏捕。
+   - **证据出处**：[HANDOFF_20261018_T1N_CN.md:123,156](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/HANDOFF_20261018_T1N_CN.md#L123-L156)、[RH_FASTLINE_CAPACITY_20261015_CN.md:52-59](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/RH_FASTLINE_CAPACITY_20261015_CN.md#L52-L59)、[RH_FASTLINE_MULTIDAY_20261015_CN.md:27](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/RH_FASTLINE_MULTIDAY_20261015_CN.md#L27)。
+   - **T1Q 主线状态**：**已修复并冻结**（已开发 Rust 发送端 `g2_sender.rs` 实现 15–17 ms 决策耗时，满足 <20 ms 门槛；当前已在实盘机以 g32s 影子运行，获用户 R10 授权等待 would-sign 触发实盘）。
+
+---
+
+### 三、补充漏捕项
+
+- **非 Swap 触发遗漏**（分类：`非 Swap 触发遗漏`）：全网 9.4% 的赢家无 Swap 触发单（全网毛利 **$10.42/天**），其中路线完全在 43 池白名单内的 4 笔占 **$2.81/天**，单笔毛利高达 $0.32–$10.30。状态为**低成本待命**（出处：[STANDBY_REGISTER_20261014_CN.md:52-70](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/STANDBY_REGISTER_20261014_CN.md#L52-L70)）。
+- **费用地板过紧**（分类：`预估利润不实`）：旧储备 2e13 wei 阻断微利机会约 **$1–$3/天**；**已在 T1O 修复**，降至 5e12 wei 后过地板率由 66.0% 提升至 88.3%（多救回 21 笔候选，出处：[T1O-FINDINGS-20261018T1522Z_CN.md:5,14](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/docs/onchain-research/T1O-FINDINGS-20261018T1522Z_CN.md#L5-L14)）。
+- 其余分类（动态费用错误、状态过期、金额优化不足、资金来源不足）缺乏独立可剥离的金额依据，按口径规范标为 **`UNKNOWN_DATA`**。
+
+---
+
+### 四、局部修复项建议与新旧对照方法
+
+- **建议修复项**：**高频两池增量准入安全验证（White-list Incremental Admission for Top-2 Pools）**。
+  - **扩充对象**：
+    1. 池 1：`0xe2b46c905e12ab8e2f864e4821a4325884c1b126`（LINK/USDG 活跃 V3 池）；
+    2. 池 2：`0xc6bcc95043dc48c204bb2d57fb264a10efe0a607`（高频交互池）。
+  - **安全前置准入**：在隔离环境下进行 $D'$ 差分转账模拟零税证明（双向余额增减与输入精确 1 wei 级一致），核验代码哈希与 EIP-1967 实现槽不可变性，确保资金原子偿还闭环。
+- **新旧版本对照方法（离线重放）**：
+  - **输入数据**：`reports/rhinc_t1r_20261019/window.json` 规定的 7 日冻结窗口（10-12 至 10-18，区块 86236777 至 92177709）历史影子事件流及链上 K1 赢家路线；
+  - **版本 A（基线）**：R10 43 池白名单；
+  - **版本 B（候选）**：R10 + 2 高频池（45 池白名单）；
+  - **对照指标与预期**：
+    - 候选放行率（Pass Rate）：从 39.2%（93/237）提升至预期 **51.5%–54.0%**（+12.3pp–14.8pp）；
+    - 日均合格候选：从 10 个/天提升至 **13–15 个/天**；
+    - 可执行净利空间：从 $147–$280/天提升至 **$185–$340/天**（边际增量 +$38–$60/天）；
+    - 风险不变量：回滚率与坏账风险为 0，100% 保持零自有交易本金约束。
+
+详细报告已完整写入磁盘：[reports/rhinc_t1r_20261019/C/REPORT_C_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/C/REPORT_C_CN.md)。
+
+TASK_STATUS: DONE
+agy_rc=0

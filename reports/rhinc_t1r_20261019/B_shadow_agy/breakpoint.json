@@ -1,0 +1,16 @@
+{
+  "strategy": "RH_MORPHO_WWSNET_SHADOW",
+  "market_id": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+  "cycles_completed": 3,
+  "observations_logged": 45,
+  "simulations_run": 45,
+  "last_oracle_price": 721592039020959400965000000,
+  "last_obs_timestamp": 1792396201,
+  "last_s0": 1792398001,
+  "start_time_utc": "2026-10-19T07:51:10Z",
+  "status": "COMPLETED",
+  "last_block": 92453638,
+  "dt_to_s0": 1691,
+  "total_rpc_calls": 108,
+  "updated_utc": "2026-10-19T07:52:09Z"
+}

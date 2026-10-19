@@ -1,0 +1,12 @@
+{
+  "audit_name": "POST_FREEZE_WSNET_LIQUIDATIONS",
+  "market_id": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+  "from_block": 90295809,
+  "through_block": 92445606,
+  "total_blocks_scanned": 2149798,
+  "liquidate_events_found": 0,
+  "events": [],
+  "conclusion": "ZERO_LIQUIDATIONS_IN_AUDITED_WINDOW",
+  "market_state_note": "wsNET Morpho market has entered an absolute calm period with zero liquidations since block 88634473 (2026-10-14 13:07:51 UTC).",
+  "timestamp_utc": "2026-10-19T07:38:04Z"
+}

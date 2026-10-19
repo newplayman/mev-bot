@@ -1,0 +1,10 @@
+Compiling 2 files with Solc 0.8.26
+Solc 0.8.26 finished in 107.92ms
+Compiler run successful!
+
+Ran 1 test for /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/rh-atomic-arbitrage-expansion-91d583/tests/rh_incremental/RhMorphoWwsNetExecutor.t.sol:RhMorphoWwsNetExecutorForkTest
+[PASS] test_realZeroAssetsClosurePaysOwner() (gas: 3401504)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 45.16s (45.15s CPU time)
+
+Ran 1 test suite in 45.17s (45.16s CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+exit=0

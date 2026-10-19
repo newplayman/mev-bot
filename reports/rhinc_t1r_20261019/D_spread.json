@@ -1,0 +1,15 @@
+{
+ "v3_pool": "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+ "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+ "token1": "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+ "tick": 210670,
+ "liquidity": 3322210891303607,
+ "pool_usdg": 6537.365428,
+ "pool_wwsnet": 57.35803001000027,
+ "v3_price_usdg_per_wwsnet": 709.7965653654054,
+ "v2_exit_usdg_per_wwsnet_1": 672.240999,
+ "_10": 649.1238164,
+ "_100": 483.02130125,
+ "oracle_usdg_per_wwsnet": 721.5889404634157,
+ "block": 92414432
+}

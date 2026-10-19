@@ -1,0 +1,114 @@
+[
+ {
+  "borrower": "0x316731dced1da84a57686c7541b60da76e150b7c",
+  "ratio": 0.0,
+  "local_healthy": false,
+  "morpho_result": "transferFrom reverted",
+  "morpho_says_unhealthy": true,
+  "agree": true
+ },
+ {
+  "borrower": "0xb852e17f4b73954ae0fdbad84fa69693cd3fc968",
+  "ratio": 0.0,
+  "local_healthy": false,
+  "morpho_result": "transferFrom reverted",
+  "morpho_says_unhealthy": true,
+  "agree": true
+ },
+ {
+  "borrower": "0x80b23b59d3019da27113c05314fe16895b3c6404",
+  "ratio": 1.0021666118274417,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x01467c420df8d9556fe5dbbf02b0c25c42226558",
+  "ratio": 1.0275421891246184,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x31a16c9d3a30334ca002da04f38ee9688ecfa40a",
+  "ratio": 1.035952048761703,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x8df24569a74e094bf75e17d1f0c238d39b5e17b5",
+  "ratio": 1.0359753720258127,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0xf8f074511df0f272c360ce48f342184ef42a825f",
+  "ratio": 1.0382765282666968,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0xbc44c15a0a67b8884eafaf7aeb3cd0cf150d0199",
+  "ratio": 1.0443438365783935,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0xd7852ef8b57ebc7aa7e38e772f69baf27ca0ee4c",
+  "ratio": 1.2255479848403572,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x04eb8143c71f016eb613796ecca7e579acc2b6a4",
+  "ratio": 1.2312280863739764,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x3fb50b14058bb5bffbf871ee973f7ccdde7ff426",
+  "ratio": 1.235462604352361,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x1951ca3dfe6e51e391cfde736b7948917439a36c",
+  "ratio": 518426.48,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x25453aaafdcfe3c46824eee5f621f56e2db639b9",
+  "ratio": 6750353.0,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ },
+ {
+  "borrower": "0x8f256035c72015c9f4860882b4390c997fafb59d",
+  "ratio": 725906860.0,
+  "local_healthy": true,
+  "morpho_result": "position is healthy",
+  "morpho_says_unhealthy": false,
+  "agree": true
+ }
+]

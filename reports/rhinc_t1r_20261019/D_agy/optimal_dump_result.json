@@ -1,0 +1,900 @@
+{
+  "optimal_input_usdg": 4000,
+  "max_counterfactual_profit_usdg": 300.849929,
+  "grid_results": [
+    {
+      "amt_in": 100,
+      "profit_usdg": 15.434174,
+      "wwsnet_bought": 0.1622323178449714,
+      "usdg_out": 115.434174
+    },
+    {
+      "amt_in": 200,
+      "profit_usdg": 30.433514,
+      "wwsnet_bought": 0.3240739376385007,
+      "usdg_out": 230.433514
+    },
+    {
+      "amt_in": 300,
+      "profit_usdg": 45.000472,
+      "wwsnet_bought": 0.4855262690385183,
+      "usdg_out": 345.000472
+    },
+    {
+      "amt_in": 400,
+      "profit_usdg": 59.137482,
+      "wwsnet_bought": 0.6465907149296447,
+      "usdg_out": 459.137482
+    },
+    {
+      "amt_in": 500,
+      "profit_usdg": 72.84696,
+      "wwsnet_bought": 0.8072686714638228,
+      "usdg_out": 572.84696
+    },
+    {
+      "amt_in": 600,
+      "profit_usdg": 86.131304,
+      "wwsnet_bought": 0.967561528100493,
+      "usdg_out": 686.131304
+    },
+    {
+      "amt_in": 700,
+      "profit_usdg": 98.992892,
+      "wwsnet_bought": 1.1274706676468886,
+      "usdg_out": 798.992892
+    },
+    {
+      "amt_in": 800,
+      "profit_usdg": 111.434087,
+      "wwsnet_bought": 1.2869974662977497,
+      "usdg_out": 911.434087
+    },
+    {
+      "amt_in": 900,
+      "profit_usdg": 123.457235,
+      "wwsnet_bought": 1.4461432936745566,
+      "usdg_out": 1023.457235
+    },
+    {
+      "amt_in": 1000,
+      "profit_usdg": 135.064661,
+      "wwsnet_bought": 1.6049095128650732,
+      "usdg_out": 1135.064661
+    },
+    {
+      "amt_in": 1100,
+      "profit_usdg": 146.258676,
+      "wwsnet_bought": 1.763297480462049,
+      "usdg_out": 1246.258676
+    },
+    {
+      "amt_in": 1200,
+      "profit_usdg": 157.041572,
+      "wwsnet_bought": 1.921308546601894,
+      "usdg_out": 1357.041572
+    },
+    {
+      "amt_in": 1300,
+      "profit_usdg": 167.415625,
+      "wwsnet_bought": 2.0789440550031117,
+      "usdg_out": 1467.415625
+    },
+    {
+      "amt_in": 1400,
+      "profit_usdg": 177.383095,
+      "wwsnet_bought": 2.2362053430042756,
+      "usdg_out": 1577.383095
+    },
+    {
+      "amt_in": 1500,
+      "profit_usdg": 186.946224,
+      "wwsnet_bought": 2.3930937416019766,
+      "usdg_out": 1686.946224
+    },
+    {
+      "amt_in": 1600,
+      "profit_usdg": 196.107237,
+      "wwsnet_bought": 2.5496105754882468,
+      "usdg_out": 1796.107237
+    },
+    {
+      "amt_in": 1700,
+      "profit_usdg": 204.868345,
+      "wwsnet_bought": 2.7057571630879234,
+      "usdg_out": 1904.868345
+    },
+    {
+      "amt_in": 1800,
+      "profit_usdg": 213.23174,
+      "wwsnet_bought": 2.861534816595661,
+      "usdg_out": 2013.23174
+    },
+    {
+      "amt_in": 1900,
+      "profit_usdg": 221.199602,
+      "wwsnet_bought": 3.0169448420126734,
+      "usdg_out": 2121.199602
+    },
+    {
+      "amt_in": 2000,
+      "profit_usdg": 228.77409,
+      "wwsnet_bought": 3.1719885391832063,
+      "usdg_out": 2228.77409
+    },
+    {
+      "amt_in": 2100,
+      "profit_usdg": 235.957352,
+      "wwsnet_bought": 3.3266672018308707,
+      "usdg_out": 2335.957352
+    },
+    {
+      "amt_in": 2200,
+      "profit_usdg": 242.751517,
+      "wwsnet_bought": 3.480982117594466,
+      "usdg_out": 2442.751517
+    },
+    {
+      "amt_in": 2300,
+      "profit_usdg": 249.1587,
+      "wwsnet_bought": 3.6349345680639003,
+      "usdg_out": 2549.1587
+    },
+    {
+      "amt_in": 2400,
+      "profit_usdg": 255.181001,
+      "wwsnet_bought": 3.7885258288155046,
+      "usdg_out": 2655.181001
+    },
+    {
+      "amt_in": 2500,
+      "profit_usdg": 260.820505,
+      "wwsnet_bought": 3.9417571694473486,
+      "usdg_out": 2760.820505
+    },
+    {
+      "amt_in": 2600,
+      "profit_usdg": 266.079281,
+      "wwsnet_bought": 4.0946298536142445,
+      "usdg_out": 2866.079281
+    },
+    {
+      "amt_in": 2700,
+      "profit_usdg": 270.959382,
+      "wwsnet_bought": 4.247145139062432,
+      "usdg_out": 2970.959382
+    },
+    {
+      "amt_in": 2800,
+      "profit_usdg": 275.46285,
+      "wwsnet_bought": 4.399304277664024,
+      "usdg_out": 3075.46285
+    },
+    {
+      "amt_in": 2900,
+      "profit_usdg": 279.59171,
+      "wwsnet_bought": 4.551108515451404,
+      "usdg_out": 3179.59171
+    },
+    {
+      "amt_in": 3000,
+      "profit_usdg": 283.347971,
+      "wwsnet_bought": 4.702559092651093,
+      "usdg_out": 3283.347971
+    },
+    {
+      "amt_in": 3100,
+      "profit_usdg": 286.73363,
+      "wwsnet_bought": 4.853657243717636,
+      "usdg_out": 3386.73363
+    },
+    {
+      "amt_in": 3200,
+      "profit_usdg": 289.75067,
+      "wwsnet_bought": 5.004404197367057,
+      "usdg_out": 3489.75067
+    },
+    {
+      "amt_in": 3300,
+      "profit_usdg": 292.401059,
+      "wwsnet_bought": 5.154801176610245,
+      "usdg_out": 3592.401059
+    },
+    {
+      "amt_in": 3400,
+      "profit_usdg": 294.686749,
+      "wwsnet_bought": 5.304849398785919,
+      "usdg_out": 3694.686749
+    },
+    {
+      "amt_in": 3500,
+      "profit_usdg": 296.609681,
+      "wwsnet_bought": 5.454550075593603,
+      "usdg_out": 3796.609681
+    },
+    {
+      "amt_in": 3600,
+      "profit_usdg": 298.171783,
+      "wwsnet_bought": 5.603904413126113,
+      "usdg_out": 3898.171783
+    },
+    {
+      "amt_in": 3700,
+      "profit_usdg": 299.374966,
+      "wwsnet_bought": 5.752913611902066,
+      "usdg_out": 3999.374966
+    },
+    {
+      "amt_in": 3800,
+      "profit_usdg": 300.221129,
+      "wwsnet_bought": 5.901578866897985,
+      "usdg_out": 4100.221129
+    },
+    {
+      "amt_in": 3900,
+      "profit_usdg": 300.712159,
+      "wwsnet_bought": 6.049901367580252,
+      "usdg_out": 4200.712159
+    },
+    {
+      "amt_in": 4000,
+      "profit_usdg": 300.849929,
+      "wwsnet_bought": 6.197882297936797,
+      "usdg_out": 4300.849929
+    },
+    {
+      "amt_in": 4100,
+      "profit_usdg": 300.636297,
+      "wwsnet_bought": 6.3455228365086445,
+      "usdg_out": 4400.636297
+    },
+    {
+      "amt_in": 4200,
+      "profit_usdg": 300.07311,
+      "wwsnet_bought": 6.492824156421243,
+      "usdg_out": 4500.07311
+    },
+    {
+      "amt_in": 4300,
+      "profit_usdg": 299.162202,
+      "wwsnet_bought": 6.639787425415423,
+      "usdg_out": 4599.162202
+    },
+    {
+      "amt_in": 4400,
+      "profit_usdg": 297.905394,
+      "wwsnet_bought": 6.786413805878321,
+      "usdg_out": 4697.905394
+    },
+    {
+      "amt_in": 4500,
+      "profit_usdg": 296.304493,
+      "wwsnet_bought": 6.932704454874074,
+      "usdg_out": 4796.304493
+    },
+    {
+      "amt_in": 4600,
+      "profit_usdg": 294.361294,
+      "wwsnet_bought": 7.078660524174154,
+      "usdg_out": 4894.361294
+    },
+    {
+      "amt_in": 4700,
+      "profit_usdg": 292.077582,
+      "wwsnet_bought": 7.224283160287661,
+      "usdg_out": 4992.077582
+    },
+    {
+      "amt_in": 4800,
+      "profit_usdg": 289.455127,
+      "wwsnet_bought": 7.369573504491293,
+      "usdg_out": 5089.455127
+    },
+    {
+      "amt_in": 4900,
+      "profit_usdg": 286.495686,
+      "wwsnet_bought": 7.51453269285927,
+      "usdg_out": 5186.495686
+    },
+    {
+      "amt_in": 5000,
+      "profit_usdg": 283.201007,
+      "wwsnet_bought": 7.659161856292807,
+      "usdg_out": 5283.201007
+    },
+    {
+      "amt_in": 5100,
+      "profit_usdg": 279.572823,
+      "wwsnet_bought": 7.803462120549571,
+      "usdg_out": 5379.572823
+    },
+    {
+      "amt_in": 5200,
+      "profit_usdg": 275.612857,
+      "wwsnet_bought": 7.947434606272983,
+      "usdg_out": 5475.612857
+    },
+    {
+      "amt_in": 5300,
+      "profit_usdg": 271.322819,
+      "wwsnet_bought": 8.091080429021053,
+      "usdg_out": 5571.322819
+    },
+    {
+      "amt_in": 5400,
+      "profit_usdg": 266.704408,
+      "wwsnet_bought": 8.234400699295344,
+      "usdg_out": 5666.704408
+    },
+    {
+      "amt_in": 5500,
+      "profit_usdg": 261.75931,
+      "wwsnet_bought": 8.377396522569585,
+      "usdg_out": 5761.75931
+    },
+    {
+      "amt_in": 5600,
+      "profit_usdg": 256.489202,
+      "wwsnet_bought": 8.520068999317905,
+      "usdg_out": 5856.489202
+    },
+    {
+      "amt_in": 5700,
+      "profit_usdg": 250.895747,
+      "wwsnet_bought": 8.662419225043312,
+      "usdg_out": 5950.895747
+    },
+    {
+      "amt_in": 5800,
+      "profit_usdg": 244.980599,
+      "wwsnet_bought": 8.804448290305611,
+      "usdg_out": 6044.980599
+    },
+    {
+      "amt_in": 5900,
+      "profit_usdg": 238.745398,
+      "wwsnet_bought": 8.946157280749224,
+      "usdg_out": 6138.745398
+    },
+    {
+      "amt_in": 6000,
+      "profit_usdg": 232.191774,
+      "wwsnet_bought": 9.087547277130891,
+      "usdg_out": 6232.191774
+    },
+    {
+      "amt_in": 6100,
+      "profit_usdg": 225.321348,
+      "wwsnet_bought": 9.228619355347256,
+      "usdg_out": 6325.321348
+    },
+    {
+      "amt_in": 6200,
+      "profit_usdg": 218.135728,
+      "wwsnet_bought": 9.369374586461857,
+      "usdg_out": 6418.135728
+    },
+    {
+      "amt_in": 6300,
+      "profit_usdg": 210.63651,
+      "wwsnet_bought": 9.509814036732577,
+      "usdg_out": 6510.63651
+    },
+    {
+      "amt_in": 6400,
+      "profit_usdg": 202.825282,
+      "wwsnet_bought": 9.649938767638385,
+      "usdg_out": 6602.825282
+    },
+    {
+      "amt_in": 6500,
+      "profit_usdg": 194.70362,
+      "wwsnet_bought": 9.789749835906036,
+      "usdg_out": 6694.70362
+    },
+    {
+      "amt_in": 6600,
+      "profit_usdg": 186.273088,
+      "wwsnet_bought": 9.9292482935368,
+      "usdg_out": 6786.273088
+    },
+    {
+      "amt_in": 6700,
+      "profit_usdg": 177.535243,
+      "wwsnet_bought": 10.068435187832709,
+      "usdg_out": 6877.535243
+    },
+    {
+      "amt_in": 6800,
+      "profit_usdg": 168.491628,
+      "wwsnet_bought": 10.207311561422774,
+      "usdg_out": 6968.491628
+    },
+    {
+      "amt_in": 6900,
+      "profit_usdg": 159.143777,
+      "wwsnet_bought": 10.345878452289167,
+      "usdg_out": 7059.143777
+    },
+    {
+      "amt_in": 7000,
+      "profit_usdg": 149.493215,
+      "wwsnet_bought": 10.484136893792865,
+      "usdg_out": 7149.493215
+    },
+    {
+      "amt_in": 7100,
+      "profit_usdg": 139.541454,
+      "wwsnet_bought": 10.622087914699492,
+      "usdg_out": 7239.541454
+    },
+    {
+      "amt_in": 7200,
+      "profit_usdg": 129.29,
+      "wwsnet_bought": 10.75973253920477,
+      "usdg_out": 7329.29
+    },
+    {
+      "amt_in": 7300,
+      "profit_usdg": 118.740345,
+      "wwsnet_bought": 10.897071786959911,
+      "usdg_out": 7418.740345
+    },
+    {
+      "amt_in": 7400,
+      "profit_usdg": 107.893973,
+      "wwsnet_bought": 11.034106673096783,
+      "usdg_out": 7507.893973
+    },
+    {
+      "amt_in": 7500,
+      "profit_usdg": 96.752358,
+      "wwsnet_bought": 11.170838208252809,
+      "usdg_out": 7596.752358
+    },
+    {
+      "amt_in": 7600,
+      "profit_usdg": 85.316964,
+      "wwsnet_bought": 11.307267398595984,
+      "usdg_out": 7685.316964
+    },
+    {
+      "amt_in": 7700,
+      "profit_usdg": 73.589246,
+      "wwsnet_bought": 11.443395245849526,
+      "usdg_out": 7773.589246
+    },
+    {
+      "amt_in": 7800,
+      "profit_usdg": 61.570648,
+      "wwsnet_bought": 11.579222747316232,
+      "usdg_out": 7861.570648
+    },
+    {
+      "amt_in": 7900,
+      "profit_usdg": 49.262607,
+      "wwsnet_bought": 11.714750895903046,
+      "usdg_out": 7949.262607
+    },
+    {
+      "amt_in": 8000,
+      "profit_usdg": 36.666548,
+      "wwsnet_bought": 11.849980680145116,
+      "usdg_out": 8036.666548
+    },
+    {
+      "amt_in": 8100,
+      "profit_usdg": 23.783887,
+      "wwsnet_bought": 11.984913084229845,
+      "usdg_out": 8123.783887
+    },
+    {
+      "amt_in": 8200,
+      "profit_usdg": 10.616033,
+      "wwsnet_bought": 12.119549088020849,
+      "usdg_out": 8210.616033
+    },
+    {
+      "amt_in": 8300,
+      "profit_usdg": -2.835618,
+      "wwsnet_bought": 12.253889667081568,
+      "usdg_out": 8297.164382
+    },
+    {
+      "amt_in": 8400,
+      "profit_usdg": -16.569674,
+      "wwsnet_bought": 12.387935792698885,
+      "usdg_out": 8383.430326
+    },
+    {
+      "amt_in": 8500,
+      "profit_usdg": -30.584758,
+      "wwsnet_bought": 12.521688431906549,
+      "usdg_out": 8469.415242
+    },
+    {
+      "amt_in": 8600,
+      "profit_usdg": -44.879498,
+      "wwsnet_bought": 12.655148547508409,
+      "usdg_out": 8555.120502
+    },
+    {
+      "amt_in": 8700,
+      "profit_usdg": -59.452531,
+      "wwsnet_bought": 12.788317098101482,
+      "usdg_out": 8640.547469
+    },
+    {
+      "amt_in": 8800,
+      "profit_usdg": -74.302505,
+      "wwsnet_bought": 12.921195038098963,
+      "usdg_out": 8725.697495
+    },
+    {
+      "amt_in": 8900,
+      "profit_usdg": -89.428074,
+      "wwsnet_bought": 13.053783317753005,
+      "usdg_out": 8810.571926
+    },
+    {
+      "amt_in": 9000,
+      "profit_usdg": -104.827904,
+      "wwsnet_bought": 13.186082883177377,
+      "usdg_out": 8895.172096
+    },
+    {
+      "amt_in": 9100,
+      "profit_usdg": -120.500666,
+      "wwsnet_bought": 13.318094676369885,
+      "usdg_out": 8979.499334
+    },
+    {
+      "amt_in": 9200,
+      "profit_usdg": -136.445042,
+      "wwsnet_bought": 13.449819635234883,
+      "usdg_out": 9063.554958
+    },
+    {
+      "amt_in": 9300,
+      "profit_usdg": -152.659723,
+      "wwsnet_bought": 13.581258693605394,
+      "usdg_out": 9147.340277
+    },
+    {
+      "amt_in": 9400,
+      "profit_usdg": -169.143406,
+      "wwsnet_bought": 13.712412781265153,
+      "usdg_out": 9230.856594
+    },
+    {
+      "amt_in": 9500,
+      "profit_usdg": -185.894797,
+      "wwsnet_bought": 13.84328282397057,
+      "usdg_out": 9314.105203
+    },
+    {
+      "amt_in": 9600,
+      "profit_usdg": -202.912612,
+      "wwsnet_bought": 13.973869743472525,
+      "usdg_out": 9397.087388
+    },
+    {
+      "amt_in": 9700,
+      "profit_usdg": -220.195574,
+      "wwsnet_bought": 14.10417445753799,
+      "usdg_out": 9479.804426
+    },
+    {
+      "amt_in": 9800,
+      "profit_usdg": -237.742414,
+      "wwsnet_bought": 14.234197879971502,
+      "usdg_out": 9562.257586
+    },
+    {
+      "amt_in": 9900,
+      "profit_usdg": -255.551872,
+      "wwsnet_bought": 14.363940920636619,
+      "usdg_out": 9644.448128
+    },
+    {
+      "amt_in": 10000,
+      "profit_usdg": -273.622693,
+      "wwsnet_bought": 14.493404485476985,
+      "usdg_out": 9726.377307
+    },
+    {
+      "amt_in": 10100,
+      "profit_usdg": -291.953635,
+      "wwsnet_bought": 14.62258947653757,
+      "usdg_out": 9808.046365
+    },
+    {
+      "amt_in": 10200,
+      "profit_usdg": -310.54346,
+      "wwsnet_bought": 14.751496791985529,
+      "usdg_out": 9889.45654
+    },
+    {
+      "amt_in": 10300,
+      "profit_usdg": -329.390939,
+      "wwsnet_bought": 14.880127326131095,
+      "usdg_out": 9970.609061
+    },
+    {
+      "amt_in": 10400,
+      "profit_usdg": -348.49485,
+      "wwsnet_bought": 15.00848196944812,
+      "usdg_out": 10051.50515
+    },
+    {
+      "amt_in": 10500,
+      "profit_usdg": -367.853981,
+      "wwsnet_bought": 15.136561608594835,
+      "usdg_out": 10132.146019
+    },
+    {
+      "amt_in": 10600,
+      "profit_usdg": -387.467125,
+      "wwsnet_bought": 15.26436712643402,
+      "usdg_out": 10212.532875
+    },
+    {
+      "amt_in": 10700,
+      "profit_usdg": -407.333085,
+      "wwsnet_bought": 15.391899402053497,
+      "usdg_out": 10292.666915
+    },
+    {
+      "amt_in": 10800,
+      "profit_usdg": -427.450668,
+      "wwsnet_bought": 15.519159310786208,
+      "usdg_out": 10372.549332
+    },
+    {
+      "amt_in": 10900,
+      "profit_usdg": -447.818693,
+      "wwsnet_bought": 15.646147724230202,
+      "usdg_out": 10452.181307
+    },
+    {
+      "amt_in": 11000,
+      "profit_usdg": -468.435983,
+      "wwsnet_bought": 15.77286551026855,
+      "usdg_out": 10531.564017
+    },
+    {
+      "amt_in": 11100,
+      "profit_usdg": -489.301369,
+      "wwsnet_bought": 15.899313533089227,
+      "usdg_out": 10610.698631
+    },
+    {
+      "amt_in": 11200,
+      "profit_usdg": -510.413691,
+      "wwsnet_bought": 16.025492653204573,
+      "usdg_out": 10689.586309
+    },
+    {
+      "amt_in": 11300,
+      "profit_usdg": -531.771794,
+      "wwsnet_bought": 16.15140372747094,
+      "usdg_out": 10768.228206
+    },
+    {
+      "amt_in": 11400,
+      "profit_usdg": -553.374531,
+      "wwsnet_bought": 16.277047609108074,
+      "usdg_out": 10846.625469
+    },
+    {
+      "amt_in": 11500,
+      "profit_usdg": -575.220763,
+      "wwsnet_bought": 16.402425147718343,
+      "usdg_out": 10924.779237
+    },
+    {
+      "amt_in": 11600,
+      "profit_usdg": -597.309357,
+      "wwsnet_bought": 16.527537189305907,
+      "usdg_out": 11002.690643
+    },
+    {
+      "amt_in": 11700,
+      "profit_usdg": -619.639188,
+      "wwsnet_bought": 16.652384576295805,
+      "usdg_out": 11080.360812
+    },
+    {
+      "amt_in": 11800,
+      "profit_usdg": -642.209136,
+      "wwsnet_bought": 16.776968147552754,
+      "usdg_out": 11157.790864
+    },
+    {
+      "amt_in": 11900,
+      "profit_usdg": -665.01809,
+      "wwsnet_bought": 16.90128873839998,
+      "usdg_out": 11234.98191
+    },
+    {
+      "amt_in": 12000,
+      "profit_usdg": -688.064946,
+      "wwsnet_bought": 17.025347180637947,
+      "usdg_out": 11311.935054
+    },
+    {
+      "amt_in": 12100,
+      "profit_usdg": -711.348604,
+      "wwsnet_bought": 17.14914430256286,
+      "usdg_out": 11388.651396
+    },
+    {
+      "amt_in": 12200,
+      "profit_usdg": -734.867974,
+      "wwsnet_bought": 17.27268092898508,
+      "usdg_out": 11465.132026
+    },
+    {
+      "amt_in": 12300,
+      "profit_usdg": -758.621971,
+      "wwsnet_bought": 17.395957881247455,
+      "usdg_out": 11541.378029
+    },
+    {
+      "amt_in": 12400,
+      "profit_usdg": -782.609516,
+      "wwsnet_bought": 17.51897597724355,
+      "usdg_out": 11617.390484
+    },
+    {
+      "amt_in": 12500,
+      "profit_usdg": -806.82954,
+      "wwsnet_bought": 17.64173603143571,
+      "usdg_out": 11693.17046
+    },
+    {
+      "amt_in": 12600,
+      "profit_usdg": -831.280975,
+      "wwsnet_bought": 17.76423885487304,
+      "usdg_out": 11768.719025
+    },
+    {
+      "amt_in": 12700,
+      "profit_usdg": -855.962765,
+      "wwsnet_bought": 17.886485255209283,
+      "usdg_out": 11844.037235
+    },
+    {
+      "amt_in": 12800,
+      "profit_usdg": -880.873857,
+      "wwsnet_bought": 18.008476036720502,
+      "usdg_out": 11919.126143
+    },
+    {
+      "amt_in": 12900,
+      "profit_usdg": -906.013206,
+      "wwsnet_bought": 18.130212000322807,
+      "usdg_out": 11993.986794
+    },
+    {
+      "amt_in": 13000,
+      "profit_usdg": -931.379772,
+      "wwsnet_bought": 18.2516939435899,
+      "usdg_out": 12068.620228
+    },
+    {
+      "amt_in": 13100,
+      "profit_usdg": -956.972523,
+      "wwsnet_bought": 18.372922660770282,
+      "usdg_out": 12143.027477
+    },
+    {
+      "amt_in": 13200,
+      "profit_usdg": -982.790431,
+      "wwsnet_bought": 18.493898942804876,
+      "usdg_out": 12217.209569
+    },
+    {
+      "amt_in": 13300,
+      "profit_usdg": -1008.832477,
+      "wwsnet_bought": 18.614623577344016,
+      "usdg_out": 12291.167523
+    },
+    {
+      "amt_in": 13400,
+      "profit_usdg": -1035.097647,
+      "wwsnet_bought": 18.735097348764587,
+      "usdg_out": 12364.902353
+    },
+    {
+      "amt_in": 13500,
+      "profit_usdg": -1061.584931,
+      "wwsnet_bought": 18.855321038186997,
+      "usdg_out": 12438.415069
+    },
+    {
+      "amt_in": 13600,
+      "profit_usdg": -1088.293328,
+      "wwsnet_bought": 18.97529542349214,
+      "usdg_out": 12511.706672
+    },
+    {
+      "amt_in": 13700,
+      "profit_usdg": -1115.221841,
+      "wwsnet_bought": 19.095021279338074,
+      "usdg_out": 12584.778159
+    },
+    {
+      "amt_in": 13800,
+      "profit_usdg": -1142.369482,
+      "wwsnet_bought": 19.214499377176754,
+      "usdg_out": 12657.630518
+    },
+    {
+      "amt_in": 13900,
+      "profit_usdg": -1169.735264,
+      "wwsnet_bought": 19.333730485270568,
+      "usdg_out": 12730.264736
+    },
+    {
+      "amt_in": 14000,
+      "profit_usdg": -1197.318211,
+      "wwsnet_bought": 19.452715368708887,
+      "usdg_out": 12802.681789
+    },
+    {
+      "amt_in": 14100,
+      "profit_usdg": -1225.117349,
+      "wwsnet_bought": 19.571454789424266,
+      "usdg_out": 12874.882651
+    },
+    {
+      "amt_in": 14200,
+      "profit_usdg": -1253.131712,
+      "wwsnet_bought": 19.68994950620885,
+      "usdg_out": 12946.868288
+    },
+    {
+      "amt_in": 14300,
+      "profit_usdg": -1281.360339,
+      "wwsnet_bought": 19.808200274730524,
+      "usdg_out": 13018.639661
+    },
+    {
+      "amt_in": 14400,
+      "profit_usdg": -1309.802276,
+      "wwsnet_bought": 19.926207847548874,
+      "usdg_out": 13090.197724
+    },
+    {
+      "amt_in": 14500,
+      "profit_usdg": -1338.456571,
+      "wwsnet_bought": 20.043972974131265,
+      "usdg_out": 13161.543429
+    },
+    {
+      "amt_in": 14600,
+      "profit_usdg": -1367.322281,
+      "wwsnet_bought": 20.161496400868717,
+      "usdg_out": 13232.677719
+    },
+    {
+      "amt_in": 14700,
+      "profit_usdg": -1396.398469,
+      "wwsnet_bought": 20.278778871091514,
+      "usdg_out": 13303.601531
+    },
+    {
+      "amt_in": 14800,
+      "profit_usdg": -1425.684201,
+      "wwsnet_bought": 20.395821125085035,
+      "usdg_out": 13374.315799
+    },
+    {
+      "amt_in": 14900,
+      "profit_usdg": -1455.17855,
+      "wwsnet_bought": 20.512623900105314,
+      "usdg_out": 13444.82145
+    }
+  ]
+}

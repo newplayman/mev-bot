@@ -1,0 +1,51 @@
+{
+  "lowest_dump": {
+    "block": 89101399,
+    "label": "LOWEST_V3_DUMP_SAMPLE",
+    "v3_price_wwsnet_usdg": 609.5003054257934,
+    "v3_liquidity": 3322210891303607,
+    "v3_balance_usdg": 381.037834,
+    "v3_balance_wwsnet": 90.2560420532377,
+    "v2_r_usdg": 169192.107124,
+    "v2_r_net": 994.329048022,
+    "v2_price_net_usdg": 170.15705963792433,
+    "wsnet_index": 4417989695,
+    "theo_value_no_tax": 751.7521360118502,
+    "theo_value_after_tax": 714.1645292112576,
+    "nominal_spread_pct": 23.33909094379871,
+    "taxed_spread_pct": 17.172136396608753
+  },
+  "highest_pump": {
+    "block": 88347939,
+    "label": "HIGHEST_V3_PUMP_SAMPLE",
+    "v3_price_wwsnet_usdg": 984.9394011247496,
+    "v3_liquidity": 10334328237131353,
+    "v3_balance_usdg": 35446.89085,
+    "v3_balance_wwsnet": 89.42275578180165,
+    "v2_r_usdg": 190225.102011,
+    "v2_r_net": 883.217351005,
+    "v2_price_net_usdg": 215.37745130861128,
+    "wsnet_index": 4396797384,
+    "theo_value_no_tax": 946.9710144862895,
+    "theo_value_after_tax": 899.6224637619749,
+    "nominal_spread_pct": -3.8548957017154697,
+    "taxed_spread_pct": -8.662150916629708
+  },
+  "freeze_block": {
+    "block": 92414432,
+    "label": "FREEZE_BLOCK",
+    "v3_price_wwsnet_usdg": 709.7965653654055,
+    "v3_liquidity": 3322210891303607,
+    "v3_balance_usdg": 6537.365428,
+    "v3_balance_wwsnet": 57.35803001000027,
+    "v2_r_usdg": 169886.992452,
+    "v2_r_net": 1058.157733226,
+    "v2_price_net_usdg": 160.5497811125629,
+    "wsnet_index": 4438318073,
+    "theo_value_no_tax": 712.5709951280819,
+    "theo_value_after_tax": 676.9424453716778,
+    "nominal_spread_pct": 0.3908767523055153,
+    "taxed_spread_pct": -4.628667085309767
+  },
+  "total_rpc_calls": 18
+}

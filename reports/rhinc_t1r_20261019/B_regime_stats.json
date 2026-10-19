@@ -1,0 +1,68 @@
+{
+ "codex_window_10_09_to_10_15": {
+  "name": "codex 7d window 10/09-10/15",
+  "n": 35,
+  "distinct_borrowers": 15,
+  "sum_after_fee_usdg": 1748.682665,
+  "median_usdg": 6.031971,
+  "max_usdg": 667.865276,
+  "top1_share": 0.38192479937461954,
+  "sum_ex_top1_usdg": 1080.817389,
+  "nonpositive": 2
+ },
+ "t1r_window_10_12_to_10_18": {
+  "name": "T1R 7d window 10/12-10/18",
+  "n": 1,
+  "distinct_borrowers": 1,
+  "sum_after_fee_usdg": 46.915333,
+  "median_usdg": 46.915333,
+  "max_usdg": 46.915333,
+  "top1_share": 1.0,
+  "sum_ex_top1_usdg": 0.0,
+  "nonpositive": 0
+ },
+ "burst_10_10_to_10_11": {
+  "name": "burst 10/10-10/11",
+  "n": 33,
+  "distinct_borrowers": 13,
+  "sum_after_fee_usdg": 1033.902056,
+  "median_usdg": 5.640336,
+  "max_usdg": 492.919835,
+  "top1_share": 0.47675679929202114,
+  "sum_ex_top1_usdg": 540.982221,
+  "nonpositive": 2
+ },
+ "non_burst_all": {
+  "name": "non-burst (10/8,10/9,10/14)",
+  "n": 5,
+  "distinct_borrowers": 5,
+  "sum_after_fee_usdg": 773.74127,
+  "median_usdg": 34.113736,
+  "max_usdg": 667.865276,
+  "top1_share": 0.8631635688761955,
+  "sum_ex_top1_usdg": 105.875994,
+  "nonpositive": 0
+ },
+ "all_38": {
+  "name": "all 38",
+  "n": 38,
+  "distinct_borrowers": 18,
+  "sum_after_fee_usdg": 1807.643326,
+  "median_usdg": 6.117631,
+  "max_usdg": 667.865276,
+  "top1_share": 0.36946739790635,
+  "sum_ex_top1_usdg": 1139.77805,
+  "nonpositive": 2
+ },
+ "one_per_borrower_max": {
+  "name": "max case per borrower (18)",
+  "n": 18,
+  "distinct_borrowers": 18,
+  "sum_after_fee_usdg": 1708.589453,
+  "median_usdg": 18.9403345,
+  "max_usdg": 667.865276,
+  "top1_share": 0.3908869241978166,
+  "sum_ex_top1_usdg": 1040.724177,
+  "nonpositive": 0
+ }
+}

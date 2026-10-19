@@ -1,0 +1,341 @@
+[
+ {
+  "tx": "0x46e6793fa8379422f30d8a02aebd27695d8d850806c62f4b7ade0697a51d4f39",
+  "block": 86390448,
+  "tick": 57975,
+  "uni_per_eth": 329.3947012717887,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.071743085963514,
+  "fee_eth": 0.000336048328092,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x3fd2cade5932dc9a11fd7c8113b3a80782e10d87f03afa7edb71431f976e75c7",
+  "block": 86693165,
+  "tick": 58093,
+  "uni_per_eth": 333.31636718887796,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.000305406144891,
+  "fee_eth": 0.00034803425925,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    5.988348880936276
+   ]
+  ]
+ },
+ {
+  "tx": "0xd3976e5788eaa839059c948e4b875cde97d8943d159568142b008fadc0884474",
+  "block": 86792467,
+  "tick": 58141,
+  "uni_per_eth": 334.89291494429267,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.97205826325913,
+  "fee_eth": 0.000287089168732,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x4d614a461cfaed01c7ef10beefdb20eeee3f5860c1252800b044f67eea08ce15",
+  "block": 86886182,
+  "tick": 58192,
+  "uni_per_eth": 336.61797546578634,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.941453355937252,
+  "fee_eth": 0.0002985710342,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x7467e567fa037fd4d2700e0c61931d5bb6686565ad69530e88f9cfb7deee6d5e",
+  "block": 87080817,
+  "tick": 58454,
+  "uni_per_eth": 345.57376152542616,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.7874764309987885,
+  "fee_eth": 0.000334323863552,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    5.738985799430824
+   ]
+  ]
+ },
+ {
+  "tx": "0xbbbdd1c288e3833ca5c291476542ee8ff9e0d03efd2d6c76cac333c7fc1544da",
+  "block": 87202469,
+  "tick": 58516,
+  "uni_per_eth": 347.71780193844825,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.751790644167343,
+  "fee_eth": 0.000265859401632,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    5.820128279072688
+   ]
+  ]
+ },
+ {
+  "tx": "0x3b5545548a8c3e9cbdca3518312ab7058fdd02df2ee2fca159e77d64dfaf4092",
+  "block": 87423502,
+  "tick": 58319,
+  "uni_per_eth": 340.90708500428576,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.866701186262693,
+  "fee_eth": 0.0002840424587,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x7549c6e2c4ce1ce860e411ccf804850a2472caed0095d9909c830c633158cc29",
+  "block": 87556112,
+  "tick": 58337,
+  "uni_per_eth": 341.5216647649969,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.85614385950072,
+  "fee_eth": 0.000341236499256,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x53242b1c70c116c60c774b836a144d3819a4ab18375c9d5ad795acd6b4d6130c",
+  "block": 87711385,
+  "tick": 58159,
+  "uni_per_eth": 335.4957548720833,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.961327292390193,
+  "fee_eth": 0.000305321070912,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    6.052925499835458
+   ]
+  ]
+ },
+ {
+  "tx": "0xeeef4c1befb9618bd929f5fb9235abef68d4898ca1e8295f879fb7ab7018bcf0",
+  "block": 87960627,
+  "tick": 58087,
+  "uni_per_eth": 333.1027091643979,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.004154109154753,
+  "fee_eth": 0.00037386216512,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x02871ea6911c62a2cde6ac1ef5eb774a4f880f6b7fa3f5ddd6b0c6013df8acd2",
+  "block": 88154527,
+  "tick": 58306,
+  "uni_per_eth": 340.4786177229099,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.874083997919806,
+  "fee_eth": 0.000343658620368,
+  "external_positive_eth_recipients": [
+   [
+    "0x90040f59f3f879cac7dc89a75bfcb507558058da",
+    5.902001968892848
+   ]
+  ]
+ },
+ {
+  "tx": "0x94689e9e01dd28aeb4957bd160ab81391c15b3005ae880001a177c5f2758b8da",
+  "block": 88367845,
+  "tick": 58306,
+  "uni_per_eth": 340.4786177229099,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.874083997919806,
+  "fee_eth": 0.0004392474816,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    5.9321065588473845
+   ]
+  ]
+ },
+ {
+  "tx": "0x38fb6209b6000b04de53c4c89c5595ee6ed254e2a87c0bd329d3fafa04b0da47",
+  "block": 88412611,
+  "tick": 58309,
+  "uni_per_eth": 340.56832739490204,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.872536695642056,
+  "fee_eth": 0.0003713481555,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x31a35d4d423193aea16dd701ffd657cfe38719259c5ff6afa9bf24be740d55c3",
+  "block": 88512120,
+  "tick": 58309,
+  "uni_per_eth": 340.56832739490204,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.872536695642056,
+  "fee_eth": 0.00029253331164,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    5.953291333437076
+   ]
+  ]
+ },
+ {
+  "tx": "0x28d0a031d1e41582349cdd5f1b1584046b27e77ff102ee238be89c46af44a992",
+  "block": 88595190,
+  "tick": 58309,
+  "uni_per_eth": 340.56832739490204,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.872536695642056,
+  "fee_eth": 0.00027504659268,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x682048e87bd433cfc42e04deb105ed3819156ac8f6a723cafaa4c59f3c6954a7",
+  "block": 88756666,
+  "tick": 58332,
+  "uni_per_eth": 341.35881061687417,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.858937686083956,
+  "fee_eth": 0.000332528351536,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    5.934852112396233
+   ]
+  ]
+ },
+ {
+  "tx": "0xa950d9a088994e83a5dbc41a23811f7d300577c0a4b30d0d20a645f1fa4be3d8",
+  "block": 88921092,
+  "tick": 58333,
+  "uni_per_eth": 341.4003969990393,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.858224002023138,
+  "fee_eth": 0.000300585406194,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0xd98d7c6e5e443ea82c30b4a2661dc7a51e7e3ca0966a7ba3ab2497f2e12a9cb5",
+  "block": 89171867,
+  "tick": 58333,
+  "uni_per_eth": 341.4016011102746,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.858203340276629,
+  "fee_eth": 0.00031028878686,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0xd2f791d68865d59f7a0b7744dce028129ecbe9f7858bf0a4db3a6b73f45b51ab",
+  "block": 89283256,
+  "tick": 58218,
+  "uni_per_eth": 337.4965593037551,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.925986339315393,
+  "fee_eth": 0.000383417569912,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x07228f4da0eec2652e1803203cd2ec7e8848fd6b390cccb21c08773743ea6147",
+  "block": 89348861,
+  "tick": 57918,
+  "uni_per_eth": 327.5128514134883,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.1066305989775636,
+  "fee_eth": 0.00029338839684,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    6.1764201499478135
+   ]
+  ]
+ },
+ {
+  "tx": "0x063a2d19c2cff5e9b7c86e49c0c1eeb75f9f9f4e88e9501f09d27e8e88475600",
+  "block": 89479943,
+  "tick": 57922,
+  "uni_per_eth": 327.65835080370545,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.1039188993482,
+  "fee_eth": 0.0003350475194,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x92801116c64cd333f18b215675c45af3f3781aa24a9668560110dee09d5f8373",
+  "block": 89724053,
+  "tick": 57949,
+  "uni_per_eth": 328.5273023783501,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.087774092202206,
+  "fee_eth": 0.000361382157444,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0xf3855f77f92356d16bd45207cad2daf01d20e21ae493fea58fe585f40f0c63da",
+  "block": 90039404,
+  "tick": 57998,
+  "uni_per_eth": 330.16867612109934,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.0575098264816605,
+  "fee_eth": 0.00029888251488,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0xc9f65818e346e74e80f30ad8350c8f63e1c60ca0b0c315c9443ed40054f52614",
+  "block": 90163823,
+  "tick": 58013,
+  "uni_per_eth": 330.6431615128151,
+  "cost_2000uni_eth_at_v4_spot_nofee": 6.048817071701282,
+  "fee_eth": 0.000324477995094,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x3df7625442ccd548d51d26e3a3a39d564adf6f9a2acf18e4a9a0c0054ba316c1",
+  "block": 90274866,
+  "tick": 58144,
+  "uni_per_eth": 335.0168523398139,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.969848937543483,
+  "fee_eth": 0.000311008475328,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x77830e9f31bc023d6ef2e2a5ec4e4baec4d5b6ce422105ba214abad30426472d",
+  "block": 90498916,
+  "tick": 58121,
+  "uni_per_eth": 334.2332368568275,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.983845349457936,
+  "fee_eth": 0.000287231633092,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x5bce500e2a6df062d74e18b18c3ae1354fddde100f2ef92f52a03dbd4e53ed68",
+  "block": 91059634,
+  "tick": 58209,
+  "uni_per_eth": 337.1781540380436,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.931582387672545,
+  "fee_eth": 0.000347716027578,
+  "external_positive_eth_recipients": [
+   [
+    "0x90040f59f3f879cac7dc89a75bfcb507558058da",
+    5.92715775140843
+   ]
+  ]
+ },
+ {
+  "tx": "0xe960b8d93c753d845f69a982eba338518b7f4ccdde3f3c90f44df5aff473835c",
+  "block": 91426994,
+  "tick": 58175,
+  "uni_per_eth": 336.0562652895248,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.951384356059919,
+  "fee_eth": 0.000302396590752,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0xcc1465f7788ae537dad64ac81a7eb78e1c8694dd27f22dd0d774216b91643335",
+  "block": 91871896,
+  "tick": 58183,
+  "uni_per_eth": 336.32961859304504,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.946547343545074,
+  "fee_eth": 0.00033522869261,
+  "external_positive_eth_recipients": [
+   [
+    "0xf3fd89e24333298bcb83a5df45134f1ba58449fc",
+    5.935883995510346
+   ]
+  ]
+ },
+ {
+  "tx": "0x877fde5f1fd8ae6f236a42b525429bdc70089d87584fdd9490bf2a2c32980f92",
+  "block": 92035408,
+  "tick": 58270,
+  "uni_per_eth": 339.257567471118,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.895225904342622,
+  "fee_eth": 0.00026016319708,
+  "external_positive_eth_recipients": []
+ },
+ {
+  "tx": "0x54a5eee0c57ff3ab377bb2e154dad1a7f0d19dfc377446401e3dffe82c53454d",
+  "block": 92250950,
+  "tick": 58237,
+  "uni_per_eth": 338.1230545823149,
+  "cost_2000uni_eth_at_v4_spot_nofee": 5.915006305827356,
+  "fee_eth": 0.000347092784452,
+  "external_positive_eth_recipients": [
+   [
+    "0x90040f59f3f879cac7dc89a75bfcb507558058da",
+    6.018821209903491
+   ]
+  ]
+ }
+]

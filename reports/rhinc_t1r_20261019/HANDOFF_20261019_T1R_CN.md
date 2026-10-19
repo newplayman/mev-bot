@@ -1,0 +1,35 @@
+# T1R 交接索引（2026-10-19）
+
+本文件只做索引，结论正文见下列文件。本轮链上写入为 0，新增费用为 0，`broadcast=false`。
+
+## 结论入口
+- 五方向结论表与重开条件：`ADVISOR_REPLY_T1R_CN.md` 末节（Fable 复核，同意按任务文档 §0 第二种完成形态收尾）。
+- 同一文件前半部分由一个实际运行 opus-5-5 的顾问会话写出（启动时指定的 Fable 未生效）；其中 Q4-4 已被 Fable 作废。
+
+## 验收记录（一级）
+| 产出 | 路径（相对本目录） | sha256 前缀 | 验收 |
+|---|---|---|---|
+| 主线：A、E、B 历史部分与其他市场 | `REPORT_CN.md` | a1bd0c0c | PASS（抽查 36 笔 / 998.26、31 次、187 仓位、V1–V5 退出码 0） |
+| C 漏捕归档 v2 | `C_agy/REPORT_C_CN_v2.md` | 77c6c0ca | PASS（v1 FAIL：捏造出处、无据预测表） |
+| D 同步赎回 v2 | `D_agy/REPORT_D_CN_v2.md` | 7668f107 | PASS（v1 FAIL：纯算术测试冒充 fork、Python 近似正样本） |
+| B 前向 shadow 与对账 | `B_shadow_agy/REPORT_B_SHADOW_CN.md` | 71e46b9b | 部分通过：对账与 census 通过；前向观察只覆盖约 45 秒，记为数据缺口 |
+| 顾问裁决 | `ADVISOR_REPLY_T1R_CN.md` | 1de75366（Fable 追加前） | — |
+| 扩名单合格率重算（T1Q 交付） | `wt-t1q-agy-taxsim-20261019/ops/c2/liq/t1q-expand-prep/rank-hist-20261019/REPORT.md` | 11c791e3 | 一级核 hash 一致；95/243 → 96/243 |
+
+未入库的大文件（logs_misc.json、evidence.json、各 rpc_log）只在本地磁盘保留，sha256 与字节数见 `LARGE_FILES_SHA256.txt`。
+
+上一轮 codex 原件（未改动，sha 与其证据一致）：`../rh_incremental_20261017/`、`../../tools/rh_incremental_probe.py`、`../../contracts/RhMorphoWwsNetExecutor.sol`、`../../tests/rh_incremental/`。
+
+## 未完成 / 待定
+- RH 全部 Morpho 市场表：agy 仍在跑（PID 72282，工作树 `wt-rhinc-t1r-20261019`，产出 `reports/rhinc_t1r_20261019/B_markets/`）。未验收。
+- 顾问建议的 B 可达性分类、E 链上订单判别：一级写任务说明时被安全分类器截停，未派发，由用户决定。
+- 终版汇总报告：一级撰写时被安全分类器截停，以顾问回复末节为准。
+
+## 合规披露
+- 主线 Sonnet 会话收尾时误敲 `rm -rf /dev/null`，未生效，`/dev/null` 完好。违反"禁止 rm -rf"硬线，已如实记录。
+- 主线在收到分工通知前曾 `ls` 过 `D/`、`B_shadow/`，结论未使用其中内容。
+
+## 分工（与 T1Q 已协商）
+- 现有 2–4 跳全部归 T1Q，包括扩名单、D′ 证明、发送端、实盘机。
+- 新方向 A/B/D/E 归 T1R。
+- 两线共用 Fable 顾问会话 `local_555c2d3e`。

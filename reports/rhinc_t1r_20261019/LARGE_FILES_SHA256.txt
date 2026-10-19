@@ -1,0 +1,8 @@
+# 未入库的大文件 / RPC 日志（只在本地磁盘保留；sha256  字节数  路径）
+# 生成于 2026-10-19T08:56:36Z；原始位置即下列路径（本工作树）
+19a77d71309bd2915ff2a550776e48e6c6a8fc4b8124bfbef527e4c4b0af6d41  52104003  reports/rhinc_t1r_20261019/logs_misc.json
+7c8d3c5d802f056ed74841f461f7125f1b933b36f00cfe79a99880a436bf123e  4860978  reports/rhinc_t1r_20261019/rpc_log.jsonl
+d7a74d43358f48b93227e544c7f3f3b88547bc60033b266ecc4e986d9898eab7  837444  reports/rhinc_t1r_20261019/B_shadow_agy/rpc_log.jsonl
+521eae3b8fec4cf6f6a3b21636b6b7c3d570cb441c0a8b67500928eba7c738e4  366432  reports/rhinc_t1r_20261019/D_agy/rpc_log.jsonl
+448480f2bdeddd89ebb021b9d6a8d5f83965b02666d03fffd2a3162b358c44bb  32033  reports/rhinc_t1r_20261019/D/D_rpc_log.jsonl
+c21b1f4da23213e3ea9d3fd2f573522cf4735262fa90e827fa2456f549e23194  15171545  reports/rh_incremental_20261017/evidence.json

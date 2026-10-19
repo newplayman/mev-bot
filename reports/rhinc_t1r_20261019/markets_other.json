@@ -1,0 +1,98 @@
+{
+ "0xc845da65a020ddca5f132efa8fea79676d8edfdea504226a4c01e7a9e34cddd6": {
+  "params": {
+   "loan": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+   "coll": "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34",
+   "oracle": "0xe64849bd4ad03dfabbe02bb521de19997a19055f",
+   "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+   "lltv": 915000000000000000
+  },
+  "state": {
+   "totalSupplyAssets": 351644850364327,
+   "totalSupplyShares": 347571106811032195902,
+   "totalBorrowAssets": 307907804367539,
+   "totalBorrowShares": 303898790763910212406,
+   "lastUpdate": 1792392162,
+   "fee": 0
+  },
+  "loan": {
+   "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+   "name": "Global Dollar",
+   "symbol": "USDG",
+   "decimals": 6,
+   "totalSupply": 696684519165619
+  },
+  "coll": {
+   "address": "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34",
+   "name": "USDe",
+   "symbol": "USDe",
+   "decimals": 18,
+   "totalSupply": 351970463094258000000000000
+  },
+  "price": 1000000000000000000000000
+ },
+ "0x919a9b6b94dae7c86620eaf7a08e597aae8a4c3a9e9c7671771fbaf62b6b61c7": {
+  "params": {
+   "loan": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+   "coll": "0x40858070814a57fdf33a613ae84fe0a8b4a874f7",
+   "oracle": "0x152c638fad68913739ee19ba8ef47faeb09dca91",
+   "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+   "lltv": 915000000000000000
+  },
+  "state": {
+   "totalSupplyAssets": 132583918870141,
+   "totalSupplyShares": 130986649311378702173,
+   "totalBorrowAssets": 118191457590143,
+   "totalBorrowShares": 116594530109477425820,
+   "lastUpdate": 1792368921,
+   "fee": 0
+  },
+  "loan": {
+   "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+   "name": "Global Dollar",
+   "symbol": "USDG",
+   "decimals": 6,
+   "totalSupply": 696684519165619
+  },
+  "coll": {
+   "address": "0x40858070814a57fdf33a613ae84fe0a8b4a874f7",
+   "name": "syrupUSDG",
+   "symbol": "syrupUSDG",
+   "decimals": 6,
+   "totalSupply": 133044024401105
+  },
+  "price": 1015435226582314788000000000000000000
+ },
+ "0x6e6762ae397a2b3f2500ea2f48f8adce0eadfbf54cbc37f6108602e907e844ad": {
+  "params": {
+   "loan": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+   "coll": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+   "oracle": "0xecbab3444cd824bbd8a5d8d1185a8cbe88e6b309",
+   "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+   "lltv": 385000000000000000
+  },
+  "state": {
+   "totalSupplyAssets": 1817069794,
+   "totalSupplyShares": 1812387685872698,
+   "totalBorrowAssets": 1553458842,
+   "totalBorrowShares": 1549256100875495,
+   "lastUpdate": 1792378509,
+   "fee": 0
+  },
+  "loan": {
+   "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+   "name": "Global Dollar",
+   "symbol": "USDG",
+   "decimals": 6,
+   "totalSupply": 696684519165619
+  },
+  "coll": {
+   "address": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+   "name": "The Index",
+   "symbol": "Index",
+   "decimals": 18,
+   "totalSupply": 1000000000000000000000000000
+  },
+  "price": 7334554762703393489650
+ }
+}

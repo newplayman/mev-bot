@@ -1,0 +1,98 @@
+root agent idle; waiting up to 30m0s for 2 background task(s)
+I am waiting for the background analysis of blocks 89101399 and 89101400 (`investigate_buyback.py`) to complete to obtain the exact next transaction touching the Uniswap V3 pool and the full buyback transaction trace.
+I have launched the transaction and receipt investigation for blocks 89101399 and 89101400. I am waiting for the execution to finish so we have complete, verified chain traces for the buyback transaction and the exact next transaction touching the V3 pool.
+正在等待区块 89101399 与 89101400 链上交易调查任务执行完成。系统将自动唤醒继续下一步。
+I have started the full window scan across all 1,629 swaps (`scan_all_swaps_top10.py`) to extract the top 10 discount points versus post-tax redemption value. I am waiting for the script to finish.
+# D 方向（同步赎回与包装资产）第 2 版修订执行报告
+
+本轮已严格遵循指令要求，直接动手执行全部交付任务，未改动任何第 1 版原件，全部新产出文件均已落地至磁盘，真实链状态机械测试全部完成并归档。
+
+---
+
+## 一、交付物文件清单与 SHA256 完整性校验
+
+所有文件 SHA256 哈希值均在全部代码与报告写入磁盘后重新计算并校验：
+
+```bash
+shasum -a 256 reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol \
+  reports/rhinc_t1r_20261019/D/evidence_d_v2.json \
+  reports/rhinc_t1r_20261019/D/fork_parsed_results.json \
+  reports/rhinc_t1r_20261019/D/top10_v3_discounts.json \
+  reports/rhinc_t1r_20261019/D/buyback_investigation.json \
+  reports/rhinc_t1r_20261019/D/fork_execution_records.json \
+  reports/rhinc_t1r_20261019/D/REPORT_D_CN_v2.md
+```
+
+**校验输出**：
+```text
+ae21f099b6e7e0db44c0b743b87e497a494e14f20087e0f7a8aee6a89d6b0ea3  reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol
+96c3fc0203eb570e8791fdbc4a7bb8c574e1929df34d1421c68369c2868ffc65  reports/rhinc_t1r_20261019/D/evidence_d_v2.json
+8ff25a5a39e16274e1c1ee840affe59690b9336836ef3f8723d792ef8408280d  reports/rhinc_t1r_20261019/D/fork_parsed_results.json
+11355ac7f091ca908f899408e93b76c60df5ad2b41679a8210432b465f5e64e2  reports/rhinc_t1r_20261019/D/top10_v3_discounts.json
+4980ec99f76f4e14062abcd2012371c780cc9cf72af8b58b4efa877cfd7ab67d  reports/rhinc_t1r_20261019/D/buyback_investigation.json
+946c2824480e1e7e225872cabef8dcdc256f5dc39e8063c2aa8cbb89abbd0513  reports/rhinc_t1r_20261019/D/fork_execution_records.json
+7668f107a22a8dfaae66c85adaad902a41282569ea8e45ddac28c87e89d1fe29  reports/rhinc_t1r_20261019/D/REPORT_D_CN_v2.md
+```
+
+---
+
+## 二、5 项核心缺陷修订明细
+
+### 1. 测试文件 SHA256 重新计算与校验一致
+- 报告 [REPORT_D_CN_v2.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/REPORT_D_CN_v2.md) 第 8 节中记录的测试套件 SHA256 为 `ae21f099b6e7e0db44c0b743b87e497a494e14f20087e0f7a8aee6a89d6b0ea3`，与实际磁盘文件 `RhSyncRedemptionDForkTest.t.sol` 严格一致，并附带完整命令输出。
+
+### 2. 术语正名：“合成算术测试”
+- 明确澄清：第 1 版中的 `test_freezeBlockSpreadNegativeEV` 和 `test_historicalDumpSpreadPositiveEV` 为纯离线算术（`pure`），不读取链上状态；报告中将其严格定名为**“合成算术测试（Pure Synthetic Arithmetic Tests）”**，不得称为真实 Fork 测试。
+
+### 3. 真实链状态机械闭合测试（Foundry Fork 零本金闭合实测）
+编写了仅限测试的执行合约 [`RhSyncRedemptionDForkExecutor`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol)：
+- **零预存资产**：测试初始 USDG、WWSNET、WSNET、NET 余额为 0（不 etch、不 deal、不改存储）；
+- **真实调用路径**：资金仅来自 Morpho Blue（`0x9D53d5E3...`）的 0 费率 USDG flashLoan，在回调内完整走完：`V3 Pool swap` $\rightarrow$ `WWSNET.unwrap` $\rightarrow$ `STAKING.unstake` $\rightarrow$ `V2 Pair swap` $\rightarrow$ `归还 flashLoan`；
+- **状态 (a) 冻结块（92414432）实测数据**：
+  - **1,000 USDG**：买得 1.379338 WWSNET，V2 换回 925,857,652 raw USDG，**净亏损 -74,142,348 raw USDG (-7.41%)**（第 1 版 Python 估计 -74.14 USDG，误差 $<0.003\%$），Gas: 1,865,044；
+  - **2,000 USDG**：买得 2.728495 WWSNET，V2 换回 1,821,745,821 raw USDG，**净亏损 -178,254,179 raw USDG (-8.91%)**（第 1 版 Python 估计 -178.25 USDG），Gas: 1,865,072；
+  - **4,000 USDG**：买得 5.340143 WWSNET，V2 换回 3,529,251,780 raw USDG，**净亏损 -470,748,220 raw USDG (-11.77%)**，Gas: 1,865,048；
+  - **结论**：还款不足，Morpho 扣款必然失败并回滚，证实为严格负样本。
+- **状态 (b) 区块 89101399 抛售交易之后、下一笔触及 V3 池交易（`0xdb7e4393d6579711a0af929ecde8dc1b08cd177522a58e019e70743c620e6403`）之前的真实链状态实测数据**：
+  - **1,000 USDG**：买得 1.308893 WWSNET，V2 换回 926,855,170 raw USDG，**净亏损 -73,144,830 raw USDG (-7.31%)**，Gas: 1,865,390；
+  - **2,000 USDG**：买得 2.601633 WWSNET，V2 换回 1,832,358,369 raw USDG，**净亏损 -167,641,631 raw USDG (-8.38%)**，Gas: 1,864,406；
+  - **4,000 USDG**：买得 5.139838 WWSNET，V2 换回 3,582,193,704 raw USDG，**净亏损 -417,806,296 raw USDG (-10.45%)**，Gas: 1,865,406；
+  - **第 1 版 Python 模型失真原因**：第 1 版 Python 误假设 V3 流动性在各 tick 间连续平滑，而抛售大单后 V3 池只剩 381 USDG，集中流动性极浅，投入 4000 USDG 买入均价被拉升至 778.23 USDG，远超税后赎回净值 714.16 USDG！
+  - **结论**：真实链状态下即使在最大抛售时刻，1000/2000/4000 三档也全数亏损，闪电贷还款必然 revert，负样本全数成立！
+- **独立进程运行与退出码**：
+  8 个测试均在独立进程使用 `--out /tmp/... --cache-path /tmp/...` 运行，断言回滚测试全部 `[PASS]`（退出码 0），未捕获直接回滚时展示 transferFrom 余额不足失败（退出码 1），输出与退出码完整保存于 `fork_execution_records.json` 与 `fork_measurement_raw.json`。
+
+### 4. 买回交易（`0x0c9c0d4f...`）微观审计与表述纠正
+- **补全完整 Hash**：`0x0c9c0d4f51d5d87a36344dddd4ab4276b6133b2280d51591f0516239c23a37f7`（区块 89101400，index 10）；
+- **发起方类型**：EOA 外部私钥地址 `0xb7414bf3...`（code length = 0），调用智能钱包/聚合路由合约 `0x103b52a6...`；
+- **同一交易内动作**：调用栈中**绝无任何 `unwrap`、`unstake` 或 V2 卖出调用**；
+- **利润接收方资产净变化**：净支出 **3,122.397067 USDG**，净获得 **+4.88589076 WWSNET** 现货持仓；
+- **修正第 143 行表述**：证实该交易是一笔普通用户通过智能钱包在二级市场**单边抄底加仓**现货的行为，并非原子闭环套利机器人；全窗口内确实没有任何第三方 MEV 机器人完成过零本金原子闭环套利。
+
+### 5. 全窗口 1,629 笔 Swap 全量扫描与 Top 10 折价点频率证据
+通过追踪全窗口 8 个时间段的全部 3,259 笔 Uniswap V2 `Sync` 事件和每日 `wsNET.index()`，对 1,629 笔 Swap 发生后的税后赎回净值与 V3 现货价差进行了全量回溯计算：
+
+| 排名 | 区块高度 | UTC 日期 | 交易 Hash | V3 现货价 (USDG) | 税后赎回净值 (USDG) | 折价率 (Discount) | 相对 V3 价差 | V3/税后比率 |
+|---:|---:|:---:|---|---:|---:|---:|---:|---:|
+| **1** | **89101399** | 2026-10-15 | `0xcbadceb35c5805edc3cb9af7fda0fdec8324be0e27a1d8b2b5e0cde515af493e` | **597.2085** | **714.1645** | **+16.38%** | **+19.58%** | **0.8362** |
+| **2** | **89101399** | 2026-10-15 | `0xdb7e4393d6579711a0af929ecde8dc1b08cd177522a58e019e70743c620e6403` | **609.5003** | **714.1645** | **+14.66%** | **+17.17%** | **0.8534** |
+| **3** | **89101400** | 2026-10-15 | `0xb80a1355ad9dace1edea06728b19e7e9f5e8c70dfe05cefd7a33e4a4512bc2cf` | **609.6985** | **714.1645** | **+14.63%** | **+17.13%** | **0.8537** |
+| **4** | **89101400** | 2026-10-15 | `0x0c9c0d4f51d5d87a36344dddd4ab4276b6133b2280d51591f0516239c23a37f7` | **656.5140** | **714.1645** | **+8.07%** | **+8.78%** | **0.9193** |
+| 5 | 88372282 | 2026-10-14 | `0xb16b5f7f715b8a802b9ba4077f09034880f1b3d69972f9eb8f5c3a7264b303b5` | 849.5415 | 889.0689 | +4.45% | +4.65% | 0.9555 |
+| 6 | 88372282 | 2026-10-14 | `0x48b5c5b72c497eaf0e4d18191bc275c9f9da167ad3c2b5a0cb72e230770a2931` | 851.0607 | 889.0689 | +4.28% | +4.47% | 0.9572 |
+| 7 | 88372282 | 2026-10-14 | `0x7f9c51189507c20df5cdcf61149795e2178dd5b9a721a6cfa0fab8d88ee5ff38` | 882.3523 | 889.0689 | +0.76% | +0.76% | 0.9924 |
+| 8 | 88770402 | 2026-10-14 | `0x3f92d8f8546b1a35f52c89c601d871727ad97df5ef9d5af294bc0e182b9eb093` | 864.4761 | 851.9143 | -1.47% | -1.45% | 1.0147 |
+| 9 | 87735676 | 2026-10-13 | `0x19f2e0c7a98bf8204a5c8005c45eb8929e626ece26fe3bb9596e40d753278c85` | 709.5845 | 696.5757 | -1.87% | -1.83% | 1.0187 |
+| 10 | 87596200 | 2026-10-13 | `0x3efee220140cdc0b9556049417f1cf17a0940de1cba089597102101cd32a2b84` | 718.6075 | 704.9474 | -1.94% | -1.90% | 1.0194 |
+
+- **频率结论**：7 个完整 UTC 日内仅在区块 89101399 发生 1 次突破 6.23% 摩擦的抛售脉冲（占比 0.061%），其余全窗口时间折价率全部低于 4.5% 甚至为负，充分证明常规平静期无独立正净机会（`NO_EDGE_IN_NORMAL_WINDOW`）。
+
+---
+
+## 三、最终状态与后续建议
+
+- **D 方向结论**：维持 **`WATCH`**，`broadcast=false`；
+- **代码复用**：`unwrap` $\rightarrow$ `unstake` $\rightarrow$ `NET -> V2 Pair` 变现逻辑已并入 B 方向（Morpho 清算）复用。
+
+TASK_STATUS: DONE
+agy_rc=0

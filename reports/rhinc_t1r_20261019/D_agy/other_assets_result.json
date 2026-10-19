@@ -1,0 +1,36 @@
+{
+  "freeze_block": 92414432,
+  "weth": {
+    "address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "name_raw": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000045745544800000000000000000000000000000000000000000000000000000000",
+    "symbol_raw": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000045745544800000000000000000000000000000000000000000000000000000000",
+    "decimals": 18,
+    "totalSupply": 37402989193723913825732,
+    "code_bytes": 2202,
+    "has_deposit": false,
+    "has_withdraw": false
+  },
+  "external_factories": {
+    "PendleRouter": {
+      "address": "0x00000000005BBB0EF59571E58418F9a4357b68A0",
+      "code_len": 0,
+      "deployed": false
+    },
+    "PendleMarketFactory": {
+      "address": "0x166F53106B33220Fe397faee7c35FBFEE7055745",
+      "code_len": 0,
+      "deployed": false
+    },
+    "MetaMorphoFactory": {
+      "address": "0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101",
+      "code_len": 0,
+      "deployed": false
+    },
+    "MetaMorphoV1": {
+      "address": "0x38989bBAebE83233749f7b140685C83489839446",
+      "code_len": 0,
+      "deployed": false
+    }
+  },
+  "total_rpc_calls": 9
+}

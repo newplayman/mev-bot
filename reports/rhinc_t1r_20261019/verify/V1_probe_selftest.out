@@ -1,0 +1,17 @@
+{
+  "accepted_positive_EV": false,
+  "command": "selftest",
+  "errors": 0,
+  "failed_tests": [],
+  "failures": 0,
+  "fees": "UNKNOWN_DATA",
+  "network_requests": 0,
+  "schema": "rh-incremental-probe/1",
+  "script_sha256": "30bcc5414183bfc7b700936e8d938877cee17cccfed9d0a12277025f1d516382",
+  "skipped": 0,
+  "solmate_commit": "e5e0ed64c75e74974151780884e59071d026d84e",
+  "source_commit": "0c071d199dc32556365c78e03ec3f4d09b9fbf37",
+  "status": "PASS",
+  "tests": 27
+}
+exit=0

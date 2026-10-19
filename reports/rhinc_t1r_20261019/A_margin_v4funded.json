@@ -1,0 +1,122 @@
+[
+ {
+  "block": 86693165,
+  "proceeds_eth": 5.988348880936276,
+  "spot_cost_eth": 6.000305406144891,
+  "v4_buy_cost_eth_incl_fee_impact": 6.0772769049371025,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.00034803425925,
+  "margin_vs_spot": -0.0123045594678649,
+  "margin_v4_funded": -0.08927605826007633
+ },
+ {
+  "block": 87080817,
+  "proceeds_eth": 5.738985799430824,
+  "spot_cost_eth": 5.7874764309987885,
+  "v4_buy_cost_eth_incl_fee_impact": 5.861434607805537,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.000334323863552,
+  "margin_vs_spot": -0.04882495543151629,
+  "margin_v4_funded": -0.1227831322382644
+ },
+ {
+  "block": 87202469,
+  "proceeds_eth": 5.820128279072688,
+  "spot_cost_eth": 5.751790644167343,
+  "v4_buy_cost_eth_incl_fee_impact": 5.825245104568178,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.000265859401632,
+  "margin_vs_spot": 0.06807177550371284,
+  "margin_v4_funded": -0.0053826848971218625
+ },
+ {
+  "block": 87711385,
+  "proceeds_eth": 6.052925499835458,
+  "spot_cost_eth": 5.961327292390193,
+  "v4_buy_cost_eth_incl_fee_impact": 6.037745754457291,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.000305321070912,
+  "margin_vs_spot": 0.09129288637435282,
+  "margin_v4_funded": 0.01487442430725502
+ },
+ {
+  "block": 88154527,
+  "proceeds_eth": 5.902001968892848,
+  "spot_cost_eth": 5.874083997919806,
+  "v4_buy_cost_eth_incl_fee_impact": 5.9492665118150585,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.000343658620368,
+  "margin_vs_spot": 0.02757431235267394,
+  "margin_v4_funded": -0.04760820154257849
+ },
+ {
+  "block": 88367845,
+  "proceeds_eth": 5.9321065588473845,
+  "spot_cost_eth": 5.874083997919806,
+  "v4_buy_cost_eth_incl_fee_impact": 5.9492665118150585,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.0004392474816,
+  "margin_vs_spot": 0.057583313445978404,
+  "margin_v4_funded": -0.01759920044927403
+ },
+ {
+  "block": 88512120,
+  "proceeds_eth": 5.953291333437076,
+  "spot_cost_eth": 5.872536695642056,
+  "v4_buy_cost_eth_incl_fee_impact": 5.94769731310684,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.00029253331164,
+  "margin_vs_spot": 0.08046210448338012,
+  "margin_v4_funded": 0.0053014870185964826
+ },
+ {
+  "block": 88756666,
+  "proceeds_eth": 5.934852112396233,
+  "spot_cost_eth": 5.858937686083956,
+  "v4_buy_cost_eth_incl_fee_impact": 5.93390589473081,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.000332528351536,
+  "margin_vs_spot": 0.07558189796074108,
+  "margin_v4_funded": 0.0006136893138873545
+ },
+ {
+  "block": 89348861,
+  "proceeds_eth": 6.1764201499478135,
+  "spot_cost_eth": 6.1066305989775636,
+  "v4_buy_cost_eth_incl_fee_impact": 6.185113321130488,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.00029338839684,
+  "margin_vs_spot": 0.06949616257340997,
+  "margin_v4_funded": -0.00898655957951432
+ },
+ {
+  "block": 91059634,
+  "proceeds_eth": 5.92715775140843,
+  "spot_cost_eth": 5.931582387672545,
+  "v4_buy_cost_eth_incl_fee_impact": 6.007579168383805,
+  "liquidity_in_range": 40687868156847484780255,
+  "gas_eth": 0.000347716027578,
+  "margin_vs_spot": -0.004772352291693378,
+  "margin_v4_funded": -0.08076913300295341
+ },
+ {
+  "block": 91871896,
+  "proceeds_eth": 5.935883995510346,
+  "spot_cost_eth": 5.946547343545074,
+  "v4_buy_cost_eth_incl_fee_impact": 6.022748582755507,
+  "liquidity_in_range": 40707121349986292699109,
+  "gas_eth": 0.00033522869261,
+  "margin_vs_spot": -0.010998576727338238,
+  "margin_v4_funded": -0.08719981593777122
+ },
+ {
+  "block": 92250950,
+  "proceeds_eth": 6.018821209903491,
+  "spot_cost_eth": 5.915006305827356,
+  "v4_buy_cost_eth_incl_fee_impact": 5.990760631758186,
+  "liquidity_in_range": 40707121349986292699109,
+  "gas_eth": 0.000347092784452,
+  "margin_vs_spot": 0.1034678112916827,
+  "margin_v4_funded": 0.027713485360852937
+ }
+]

@@ -1,0 +1,393 @@
+{
+  "freeze_block": 92414432,
+  "tokens": {
+    "USDG": {
+      "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+      "name": "Global Dollar",
+      "symbol": "USDG",
+      "decimals": 6,
+      "totalSupply": 696684519165619,
+      "code_len": 170
+    },
+    "WWSNET": {
+      "address": "0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA",
+      "name": "Wrapped Staked NET",
+      "symbol": "wsNET",
+      "decimals": 18,
+      "totalSupply": 7767642425252197226957,
+      "code_len": 2804
+    },
+    "WSNET": {
+      "address": "0xb773ec2C326B7f98a5a83fc098825492F020a4c7",
+      "name": "Staked NET",
+      "symbol": "sNET",
+      "decimals": 9,
+      "totalSupply": 22191590369062928071,
+      "code_len": 2736
+    },
+    "NET": {
+      "address": "0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf",
+      "name": "NetNet",
+      "symbol": "NET",
+      "decimals": 9,
+      "totalSupply": 157850059099365,
+      "code_len": 6432
+    },
+    "STAKING": {
+      "address": "0xB078cc304A0B264C5F3680DC0488954ACcd02E87",
+      "name": null,
+      "symbol": null,
+      "decimals": null,
+      "totalSupply": null,
+      "code_len": 4821
+    },
+    "WETH": {
+      "address": "0x0bd70bf311aa8075f8cd6239ba26a96f1039ad73",
+      "name": null,
+      "symbol": null,
+      "decimals": null,
+      "totalSupply": null,
+      "code_len": 0
+    }
+  },
+  "pools": {
+    "V2_WWSNET/USDG": null,
+    "V3_WWSNET/USDG_100": null,
+    "V3_WWSNET/USDG_500": null,
+    "V3_WWSNET/USDG_3000": null,
+    "V3_WWSNET/USDG_10000": "0x8315627976cab8bd937eb53d44d009e265d0e4dc",
+    "V2_WWSNET/NET": null,
+    "V3_WWSNET/NET_100": null,
+    "V3_WWSNET/NET_500": null,
+    "V3_WWSNET/NET_3000": null,
+    "V3_WWSNET/NET_10000": null,
+    "V2_WWSNET/WETH": null,
+    "V3_WWSNET/WETH_100": null,
+    "V3_WWSNET/WETH_500": null,
+    "V3_WWSNET/WETH_3000": null,
+    "V3_WWSNET/WETH_10000": null,
+    "V2_WSNET/USDG": null,
+    "V3_WSNET/USDG_100": null,
+    "V3_WSNET/USDG_500": null,
+    "V3_WSNET/USDG_3000": null,
+    "V3_WSNET/USDG_10000": null,
+    "V2_WSNET/NET": null,
+    "V3_WSNET/NET_100": null,
+    "V3_WSNET/NET_500": null,
+    "V3_WSNET/NET_3000": null,
+    "V3_WSNET/NET_10000": null,
+    "V2_WSNET/WETH": null,
+    "V3_WSNET/WETH_100": null,
+    "V3_WSNET/WETH_500": null,
+    "V3_WSNET/WETH_3000": null,
+    "V3_WSNET/WETH_10000": null
+  },
+  "selectors": {
+    "USDG": [
+      "4300081d"
+    ],
+    "WWSNET": [
+      "06fdde03",
+      "095ea7b3",
+      "12171d83",
+      "13be252b",
+      "18160ddd",
+      "1adb8eb6",
+      "1e9acf17",
+      "1f2a2005",
+      "23b872dd",
+      "27c85d3d",
+      "2986c0e5",
+      "313ce567",
+      "34ae94bd",
+      "4300081e",
+      "4e487b71",
+      "578063a9",
+      "660d85db",
+      "6b88564b",
+      "70a08231",
+      "95d89b41",
+      "a9059cbb",
+      "c4a11628",
+      "c908889b",
+      "dd62ed3e",
+      "de0e9a3e",
+      "ea598cb0",
+      "ffffffff"
+    ],
+    "WSNET": [
+      "058ecdb4",
+      "06fdde03",
+      "07f97e93",
+      "095ea7b3",
+      "13be252b",
+      "18160ddd",
+      "1bd39674",
+      "1cd39155",
+      "1e9acf17",
+      "23b872dd",
+      "2986c0e5",
+      "313ce567",
+      "39d57b02",
+      "3b9aca00",
+      "4300081e",
+      "4487f629",
+      "4cf088d9",
+      "4e487b71",
+      "5780637e",
+      "578063a9",
+      "70a08231",
+      "7965d56d",
+      "7ed8f653",
+      "8b906c97",
+      "918244f4",
+      "9358928b",
+      "95d89b41",
+      "a9059cbb",
+      "c4a11628",
+      "d92e233d",
+      "da7c0e55",
+      "dd62ed3e",
+      "f6487d8c"
+    ],
+    "NET": [
+      "01440ac1",
+      "06fdde03",
+      "07f97e93",
+      "095ea7b3",
+      "0b4c7741",
+      "0dfe1681",
+      "13be252b",
+      "160c5c2f",
+      "1698ee82",
+      "16c2be6b",
+      "18160ddd",
+      "1cb2a4fc",
+      "1e9acf17",
+      "23b872dd",
+      "27836e1f",
+      "30ffa25d",
+      "313ce567",
+      "35fd9dc7",
+      "36600461",
+      "39d57b02",
+      "3a871f47",
+      "40c10f19",
+      "42966c68",
+      "4300081e",
+      "452a9320",
+      "489086ef",
+      "4e487b71",
+      "58e51666",
+      "59d0f713",
+      "5b549182",
+      "61d027b3",
+      "63eedbe3",
+      "63f7d08c",
+      "70a08231",
+      "7381382b",
+      "748a0ab0",
+      "77b68781",
+      "79cc6790",
+      "870bd30b",
+      "8b906c97",
+      "95d89b41",
+      "a9059cbb",
+      "accb406f",
+      "b8f810b0",
+      "b90cdbb1",
+      "bea1dcf8",
+      "c4a11628",
+      "c720257f",
+      "cd80c9eb",
+      "d0831af0",
+      "d21220a7",
+      "d92e233d",
+      "da7c0e55",
+      "dd62ed3e",
+      "e5905f90",
+      "e6a43905",
+      "e8036706",
+      "eedbe360",
+      "f7d08c14",
+      "fd3a3cbd",
+      "ffffffff"
+    ],
+    "STAKING": [
+      "0163b36d",
+      "058ecdb4",
+      "06f4e59d",
+      "07f97e93",
+      "12171d83",
+      "18160ddd",
+      "1a4b6b48",
+      "1adb8eb6",
+      "1bd39674",
+      "1e83409a",
+      "238dafe0",
+      "23b872dd",
+      "39d57b02",
+      "3a871f47",
+      "3f54562b",
+      "3f906020",
+      "4300081e",
+      "4377a587",
+      "4e487b71",
+      "578063bf",
+      "70a08231",
+      "748a0ab0",
+      "7952fbad",
+      "7965d56d",
+      "7dc0d1d0",
+      "817b1cd2",
+      "8a94fafb",
+      "8b906c97",
+      "900cf0cf",
+      "a3907d71",
+      "a6082d5b",
+      "a9059cbb",
+      "adc9772e",
+      "af14052c",
+      "b36d60e2",
+      "bfe10928",
+      "c2a672e0",
+      "c2c4c5c1",
+      "c2fff4a5",
+      "d92e233d",
+      "da7c0e55",
+      "e4fc6b6d",
+      "ffffffff"
+    ],
+    "WETH": []
+  },
+  "erc4626_probes": {
+    "USDG": {
+      "asset": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "totalAssets": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToShares_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToAssets_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "maxRedeem_self": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "previewRedeem_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      }
+    },
+    "WWSNET": {
+      "asset": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "totalAssets": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToShares_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToAssets_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "maxRedeem_self": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "previewRedeem_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      }
+    },
+    "WSNET": {
+      "asset": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "totalAssets": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToShares_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToAssets_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "maxRedeem_self": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "previewRedeem_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      }
+    },
+    "NET": {
+      "asset": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "totalAssets": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToShares_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToAssets_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "maxRedeem_self": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "previewRedeem_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      }
+    },
+    "STAKING": {
+      "asset": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "totalAssets": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToShares_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToAssets_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "maxRedeem_self": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "previewRedeem_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      }
+    },
+    "WETH": {
+      "asset": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "totalAssets": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToShares_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "convertToAssets_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "maxRedeem_self": {
+        "status": "REVERT_OR_EMPTY"
+      },
+      "previewRedeem_1e18": {
+        "status": "REVERT_OR_EMPTY"
+      }
+    }
+  },
+  "net_usdg_v2_pair": {
+    "address": "0x59F95461E68e0c77605299791E1449f175165B54",
+    "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "token1": "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+    "reserve0": 169886992452,
+    "reserve1": 1058157733226,
+    "desc": "token0=USDG=169886992452, token1=NET=1058157733226"
+  }
+}

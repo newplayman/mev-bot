@@ -1,0 +1,5 @@
+# 大文件与 RPC 日志不入库，sha256 见 LARGE_FILES_SHA256.txt
+logs_misc.json
+rpc_log.jsonl
+*_rpc_log.jsonl
+__pycache__/

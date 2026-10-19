@@ -1,0 +1,76 @@
+{
+  "tests": [
+    {
+      "test_name": "test_fork_freezeBlock_1000_reverts",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_fork_freezeBlock_1000_reverts --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_freezeBlock_1000_reverts_cae39vsi --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_freezeBlock_1000_reverts_9pzphpa7 -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_freezeBlock_1000_reverts_cae39vsi",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_freezeBlock_1000_reverts_9pzphpa7",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 36.69ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_fork_freezeBlock_1000_reverts() (gas: 2280688)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 24.14ms (14.95ms CPU time)\n\nRan 1 test suite in 42.07ms (24.14ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    },
+    {
+      "test_name": "test_fork_freezeBlock_2000_reverts",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_fork_freezeBlock_2000_reverts --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_freezeBlock_2000_reverts_kfh08h9o --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_freezeBlock_2000_reverts_tjuco09q -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_freezeBlock_2000_reverts_kfh08h9o",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_freezeBlock_2000_reverts_tjuco09q",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 30.15ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_fork_freezeBlock_2000_reverts() (gas: 2280717)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 8.22ms (7.97ms CPU time)\n\nRan 1 test suite in 9.99ms (8.22ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    },
+    {
+      "test_name": "test_fork_freezeBlock_4000_reverts",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_fork_freezeBlock_4000_reverts --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_freezeBlock_4000_reverts_zjer_2nq --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_freezeBlock_4000_reverts_cgb73rs3 -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_freezeBlock_4000_reverts_zjer_2nq",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_freezeBlock_4000_reverts_cgb73rs3",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 28.26ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_fork_freezeBlock_4000_reverts() (gas: 2280693)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 7.92ms (7.70ms CPU time)\n\nRan 1 test suite in 9.25ms (7.92ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    },
+    {
+      "test_name": "test_fork_historicalDump_1000_reverts",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_fork_historicalDump_1000_reverts --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_historicalDump_1000_reverts_wys05ow9 --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_historicalDump_1000_reverts_zrjq4h7o -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_historicalDump_1000_reverts_wys05ow9",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_historicalDump_1000_reverts_zrjq4h7o",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 28.17ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_fork_historicalDump_1000_reverts() (gas: 2281056)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 38.23ms (38.03ms CPU time)\n\nRan 1 test suite in 44.86ms (38.23ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    },
+    {
+      "test_name": "test_fork_historicalDump_2000_reverts",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_fork_historicalDump_2000_reverts --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_historicalDump_2000_reverts_h6f_exde --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_historicalDump_2000_reverts_l688024o -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_historicalDump_2000_reverts_h6f_exde",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_historicalDump_2000_reverts_l688024o",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 30.64ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_fork_historicalDump_2000_reverts() (gas: 2280117)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 34.31ms (34.08ms CPU time)\n\nRan 1 test suite in 41.57ms (34.31ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    },
+    {
+      "test_name": "test_fork_historicalDump_4000_reverts",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_fork_historicalDump_4000_reverts --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_historicalDump_4000_reverts_pxson16k --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_historicalDump_4000_reverts_pcbisf6c -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_fork_historicalDump_4000_reverts_pxson16k",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_fork_historicalDump_4000_reverts_pcbisf6c",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 33.47ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_fork_historicalDump_4000_reverts() (gas: 2281094)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 34.57ms (34.30ms CPU time)\n\nRan 1 test suite in 44.38ms (34.57ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    },
+    {
+      "test_name": "test_stakingArchitectureIdentities",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_stakingArchitectureIdentities --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_stakingArchitectureIdentities_5dwss0zz --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_stakingArchitectureIdentities_p4nia48s -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_stakingArchitectureIdentities_5dwss0zz",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_stakingArchitectureIdentities_p4nia48s",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 29.61ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_stakingArchitectureIdentities() (gas: 7975)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 7.46ms (7.23ms CPU time)\n\nRan 1 test suite in 8.99ms (7.46ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    },
+    {
+      "test_name": "test_wwsnetIsNotErc4626",
+      "command": "forge test --contracts reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol --match-test test_wwsnetIsNotErc4626 --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_wwsnetIsNotErc4626_x1ui08pq --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_wwsnetIsNotErc4626_shhttbqy -vvv",
+      "tmp_out": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_out_test_wwsnetIsNotErc4626_x1ui08pq",
+      "tmp_cache": "/var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/forge_cache_test_wwsnetIsNotErc4626_shhttbqy",
+      "exit_code": 0,
+      "stdout": "Compiling 1 files with Solc 0.8.26\nSolc 0.8.26 finished in 29.84ms\nCompiler run successful!\n\nRan 1 test for reports/rhinc_t1r_20261019/D/RhSyncRedemptionDForkTest.t.sol:RhSyncRedemptionDForkTest\n[PASS] test_wwsnetIsNotErc4626() (gas: 11534)\nSuite result: ok. 1 passed; 0 failed; 0 skipped; finished in 6.48ms (6.27ms CPU time)\n\nRan 1 test suite in 7.80ms (6.48ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)\n",
+      "stderr": ""
+    }
+  ]
+}

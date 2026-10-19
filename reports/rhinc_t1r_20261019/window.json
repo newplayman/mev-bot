@@ -1,0 +1,56 @@
+{
+ "freeze_block": 92414432,
+ "freeze_hash": "0x1e86bd0f1af7db931b322af72f2579283221598b345db0f6d3978c3c73d80940",
+ "freeze_ts": 1792392265,
+ "freeze_utc": "2026-10-19T06:44:25Z",
+ "day_start_blocks": {
+  "2026-10-12": {
+   "utc_ts": 1791763200,
+   "first_block": 86236777,
+   "block_ts": 1791763200,
+   "prev_block_ts": 1791763199
+  },
+  "2026-10-13": {
+   "utc_ts": 1791849600,
+   "first_block": 87077802,
+   "block_ts": 1791849600,
+   "prev_block_ts": 1791849599
+  },
+  "2026-10-14": {
+   "utc_ts": 1791936000,
+   "first_block": 87922541,
+   "block_ts": 1791936000,
+   "prev_block_ts": 1791935999
+  },
+  "2026-10-15": {
+   "utc_ts": 1792022400,
+   "first_block": 88778320,
+   "block_ts": 1792022400,
+   "prev_block_ts": 1792022399
+  },
+  "2026-10-16": {
+   "utc_ts": 1792108800,
+   "first_block": 89635595,
+   "block_ts": 1792108800,
+   "prev_block_ts": 1792108799
+  },
+  "2026-10-17": {
+   "utc_ts": 1792195200,
+   "first_block": 90489160,
+   "block_ts": 1792195200,
+   "prev_block_ts": 1792195199
+  },
+  "2026-10-18": {
+   "utc_ts": 1792281600,
+   "first_block": 91333882,
+   "block_ts": 1792281600,
+   "prev_block_ts": 1792281599
+  },
+  "2026-10-19": {
+   "utc_ts": 1792368000,
+   "first_block": 92177709,
+   "block_ts": 1792368000,
+   "prev_block_ts": 1792367999
+  }
+ }
+}

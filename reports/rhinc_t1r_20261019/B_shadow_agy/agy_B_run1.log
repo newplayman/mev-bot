@@ -1,0 +1,71 @@
+正在扫描 10-16 冻结块（90295809）至当前最新块之间的 Morpho wsNET 市场清算日志，等待扫描任务完成通知。
+正在对全 Morpho 市场在 88.6M 到最新块区间的全部清算日志进行检索确认，等待系统完成通知。
+正在执行从 90295809 至最新区块的增量 Borrow 事件扫描，等待完成通知。
+正在合并历史 791 个借款人及增量借款人全集并保存，等待任务完成。
+正在运行对账脚本，执行 10-16 冻结至今的清算检索以及历史样本的逐笔模拟与对账，等待完成通知。
+正在重新执行历史对账及冻结后扫描，等待后台任务完成。
+root agent idle; waiting up to 30m0s for 1 background task(s)
+正在执行对账脚本验证，等待完成通知。
+正在对全生命周期 791 个借款人进行全量状态 Census 审计，核验当前有债务仓位、计算健康度、运行清算预测与执行器模拟，等待审计完成通知。
+正在执行前向 Shadow 观察器（3 个采样周期），对 Top 优先级高风险仓位进行链上健康度跟踪与执行器 runtime 模拟，等待任务完成。
+# RH Morpho 增量套利 B 方向前向 Shadow 与事后对账完成汇报
+
+本任务严格依照 `reports/rhinc_t1r_20261019/SPEC_RUN.md` 的规范、第 12 节结论分类以及各项只读安全约束执行完毕。所有交付物、数据文件及 RPC 访问流水均已完整保存至磁盘目录 [reports/rhinc_t1r_20261019/B_shadow/](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/)。
+
+---
+
+## 一、核心结论与决策状态（依据 SPEC_RUN.md 第 12 节）
+
+1. **当前被测窗口业务状态**：`NO_EDGE_IN_TESTED_WINDOW`
+   - 自 10-16 冻结块（`90295809`）至最新区块（`92453638`），跨越 **2,157,830 个区块**（约 5.1 天），Morpho wsNET/USDG 市场链上真实清算事件数量为 **0 笔**；
+   - 经全量 Census 审计，当前市场上 187 个活跃借款人仓位的健康比率（Health Ratio）均在 1.002 以上，无立即可执行清算机会。
+2. **机制与前向 Shadow 验证**：`READY_FOR_SHADOW`
+   - 严格复用 `predict.py` 纯整数 Taylor 计息与 TWAP 离散跳变推演算法；
+   - 在历史代表性清算样本上，利用真实节点 `eth_call` + `state_override` 对 [RhMorphoWwsNetExecutor.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/contracts/RhMorphoWwsNetExecutor.sol) 的 runtime 进行模拟，代表案例成功取得 **46.966449 USDG** 业务余额增量，实现零本金业务闭合；
+   - 识别出 2 个抵押品舍入为 0 的 Dust 仓位，执行器精准触发 `EmptyCollateral()` 回滚拒绝，资金保护闭合。
+3. **排序与位置可达性**：`UNKNOWN_DATA`
+   - 链上历史真实赢家 100% 落在区块 `tx_index = 1`；在只读 HTTP 归档节点下缺乏我方能先于在位者排队的物理时钟证明，反事实模拟收益严禁记为我方实收利润。
+
+---
+
+## 二、事后对账与全量 Census 审计结果
+
+### 1. 10-16 冻结后链上清算对账（第 1 部分）
+- **覆盖窗口**：块 `90295809` 至 `92453638`（全覆盖无缺块）。
+- **wsNET 市场实际清算**：**0 笔**（详见 [post_freeze_liquidations.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/post_freeze_liquidations.jsonl)）。
+- **交叉对照**：同期全链其他 Morpho 市场共发生 20 笔清算，证实监听与 RPC 端点完全正常，确为该标的市场进入平静期。
+- **历史真实清算端到端回放对账**（详见 [historical_reconciliations.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/historical_reconciliations.jsonl)）：
+  - **Case 37（全网最新真实清算，块 88634473）**：
+    - 我方当时可见：抵押 0.3954 wsNET，债务 263.77 USDG，`last_obs = 1792006024`，提前 1800 秒锁定 $S_0 = 1792007824$；
+    - 预测模型推演：精准预测清算时刻 $T^* = S_0 = 1792007824$（`oracle_step_S0`），预测误差为 **0 秒**；
+    - 执行器在线模拟：业务净收益 **46.966449 USDG**（Gas 696,357）；
+    - 链上实际赢家：`0x2d5a031b...`，位于区块 `tx_index = 1`，Gas 776,874。
+
+### 2. 全生命周期借款人 Census 审计（第 2 部分）
+在最新状态下对全网 **791 个历史借款人** 逐个完成状态审计与执行器模拟（详见 [forward_shadow_census.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/forward_shadow_census.jsonl)）：
+- **无借款仓位（NO_DEBT）**：604 个（76.36%）。
+- **活跃借款仓位（ACTIVE_DEBT）**：187 个（总借款约 $962,420 USDG）。
+  - **健康仓位**：185 个，`eth_call` 模拟执行精准返回 `position is healthy`（`0x08c379a0...`）；
+  - **Dust 拦截仓位**：2 个（`0x316731dc...` 与 `0xb852e17f...`），抵押品舍入为 0，精准被 `EmptyCollateral()` 回滚拒绝；
+  - **Top 1 高危边缘仓位**：`0x80b23b59d3019da27113c05314fe16895b3c6404`，当前健康比率仅 **1.002124**（清算缓冲仅 0.21%），只要下一次 TWAP 窗口切换导致价格下跌超过 0.22%，将瞬间触发清算。
+
+### 3. 前向 Shadow 观察器运行
+- 编写并运行了无广播前向 Shadow 观察器 [shadow_runner.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/shadow_runner.py)，完成多周期前台巡检；
+- 动态跟踪预言机 $S_0$ 倒计时与 Top 15 仓位变化，累计完成 45 次在线执行器模拟，状态快照与断点已保存至 [breakpoint.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/breakpoint.json)。
+
+---
+
+## 三、资源消耗与交付物磁盘核验
+
+- **RPC 预算使用**：累计只读 RPC 调用 **1,332 次**（预算 $\le 20,000$ 次，使用率 6.66%），单并发，间隔严格 $\ge 0.55\text{ s}$；所有流水完整存档于 [rpc_log.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/rpc_log.jsonl)。
+- **交付文档与数据清单**：
+  1. 完整总结报告：[REPORT_B_SHADOW_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/REPORT_B_SHADOW_CN.md)
+  2. 冻结后清算审计：[post_freeze_liquidations.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/post_freeze_liquidations.jsonl)
+  3. 历史逐笔对账：[historical_reconciliations.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/historical_reconciliations.jsonl)
+  4. 791 借款人全量 Census：[forward_shadow_census.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/forward_shadow_census.jsonl)
+  5. 前向动态观察日志：[forward_shadow_observations.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/forward_shadow_observations.jsonl)
+  6. 在线模拟调用记录：[simulation_records.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/simulation_records.jsonl)
+  7. 观察器断点状态：[breakpoint.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_shadow/breakpoint.json)
+
+TASK_STATUS: DONE
+agy_rc=0

@@ -1,0 +1,27 @@
+Compiling 2 files with Solc 0.8.26
+Solc 0.8.26 finished in 102.76ms
+Compiler run successful!
+
+Ran 2 tests for /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/rh-atomic-arbitrage-expansion-91d583/tests/rh_incremental/RhMorphoWwsNetExecutor.t.sol:RhGasUsdQuoteOfflineTest
+[PASS] test_quoteCallbackRejectsForgedSender() (gas: 567765)
+[PASS] test_quoteCallbackRejectsPoolWithoutActiveRequest() (gas: 571357)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 9.31ms (3.92ms CPU time)
+
+Ran 13 tests for /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/rh-atomic-arbitrage-expansion-91d583/tests/rh_incremental/RhMorphoWwsNetExecutor.t.sol:RhMorphoWwsNetExecutorSyntheticTest
+[PASS] test_SYNTHETIC_callbackPayloadTamperFails() (gas: 198084)
+[PASS] test_SYNTHETIC_competitionOrHealthyPositionFails() (gas: 180947)
+[PASS] test_SYNTHETIC_duplicateCallbackFails() (gas: 510736)
+[PASS] test_SYNTHETIC_payoutFailureRollsBackDebtAndProfit() (gas: 468784)
+[PASS] test_SYNTHETIC_preexistingBalanceRejectedForEachAsset() (gas: 11214883)
+[PASS] test_SYNTHETIC_profitThresholdRollsBackEverything() (gas: 451097)
+[PASS] test_SYNTHETIC_taxedPayoutRollsBackDebtAndProfit() (gas: 491027)
+[PASS] test_SYNTHETIC_unrepaidDebtRollsBack() (gas: 449394)
+[PASS] test_SYNTHETIC_zeroAssetClosureWithActualTaxInput() (gas: 456708)
+[PASS] test_forgedCallback() (gas: 9757)
+[PASS] test_morphoCallbackWithoutSession() (gas: 12574)
+[PASS] test_unauthorizedCaller() (gas: 10424)
+[PASS] test_wrongChainFails() (gas: 10480)
+Suite result: ok. 13 passed; 0 failed; 0 skipped; finished in 3.39ms (2.12ms CPU time)
+
+Ran 2 test suites in 25.42ms (12.70ms CPU time): 15 tests passed, 0 failed, 0 skipped (15 total tests)
+exit=0

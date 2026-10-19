@@ -1,0 +1,221 @@
+{
+ "inputs": {
+  "k": 4438318073,
+  "usdg_res": 169886992452,
+  "net_res": 1058157733226,
+  "block": 92414432
+ },
+ "LIF_wad": 1126760563380281690,
+ "note": "ANALYTIC model calibrated vs 38 fork-sim cases (<=1 raw unit); oracle drop is a synthetic stress, NOT a historical profit sample. Tax 95% assumed from fork cases.",
+ "scenarios": [
+  {
+   "drop_bp": 0,
+   "n_liquidatable": 2,
+   "n_executed_positive": 0,
+   "repaid_usdg_raw": 0,
+   "sum_independent_after_fee_raw": 0,
+   "sum_sequential_after_fee_raw": 0,
+   "rows": []
+  },
+  {
+   "drop_bp": 10,
+   "n_liquidatable": 2,
+   "n_executed_positive": 0,
+   "repaid_usdg_raw": 0,
+   "sum_independent_after_fee_raw": 0,
+   "sum_sequential_after_fee_raw": 0,
+   "rows": []
+  },
+  {
+   "drop_bp": 22,
+   "n_liquidatable": 3,
+   "n_executed_positive": 1,
+   "repaid_usdg_raw": 84875379,
+   "sum_independent_after_fee_raw": 4676142,
+   "sum_sequential_after_fee_raw": 4676142,
+   "rows": [
+    {
+     "borrower": "0x80b23b59d3019da27113c05314fe16895b3c6404",
+     "repaid": 84875379,
+     "seized": 132825051520985960,
+     "surplus_raw": 4722512,
+     "surplus_after_fee_raw": 4676142
+    }
+   ]
+  },
+  {
+   "drop_bp": 50,
+   "n_liquidatable": 3,
+   "n_executed_positive": 1,
+   "repaid_usdg_raw": 84875379,
+   "sum_independent_after_fee_raw": 4928144,
+   "sum_sequential_after_fee_raw": 4928144,
+   "rows": [
+    {
+     "borrower": "0x80b23b59d3019da27113c05314fe16895b3c6404",
+     "repaid": 84875379,
+     "seized": 133198830560442001,
+     "surplus_raw": 4974514,
+     "surplus_after_fee_raw": 4928144
+    }
+   ]
+  },
+  {
+   "drop_bp": 100,
+   "n_liquidatable": 3,
+   "n_executed_positive": 1,
+   "repaid_usdg_raw": 84875379,
+   "sum_independent_after_fee_raw": 5381690,
+   "sum_sequential_after_fee_raw": 5381690,
+   "rows": [
+    {
+     "borrower": "0x80b23b59d3019da27113c05314fe16895b3c6404",
+     "repaid": 84875379,
+     "seized": 133871551926908880,
+     "surplus_raw": 5428060,
+     "surplus_after_fee_raw": 5381690
+    }
+   ]
+  },
+  {
+   "drop_bp": 200,
+   "n_liquidatable": 3,
+   "n_executed_positive": 1,
+   "repaid_usdg_raw": 84875379,
+   "sum_independent_after_fee_raw": 6302659,
+   "sum_sequential_after_fee_raw": 6302659,
+   "rows": [
+    {
+     "borrower": "0x80b23b59d3019da27113c05314fe16895b3c6404",
+     "repaid": 84875379,
+     "seized": 135237588171061011,
+     "surplus_raw": 6349029,
+     "surplus_after_fee_raw": 6302659
+    }
+   ]
+  },
+  {
+   "drop_bp": 300,
+   "n_liquidatable": 4,
+   "n_executed_positive": 2,
+   "repaid_usdg_raw": 493554041,
+   "sum_independent_after_fee_raw": 41376407,
+   "sum_sequential_after_fee_raw": 40895939,
+   "rows": [
+    {
+     "borrower": "0x01467c420df8d9556fe5dbbf02b0c25c42226558",
+     "repaid": 408678662,
+     "seized": 657888050407532246,
+     "surplus_raw": 34180171,
+     "surplus_after_fee_raw": 34133801
+    },
+    {
+     "borrower": "0x80b23b59d3019da27113c05314fe16895b3c6404",
+     "repaid": 84875379,
+     "seized": 136631790110968857,
+     "surplus_raw": 6808508,
+     "surplus_after_fee_raw": 6762138
+    }
+   ]
+  },
+  {
+   "drop_bp": 500,
+   "n_liquidatable": 11,
+   "n_executed_positive": 2,
+   "repaid_usdg_raw": 8147153252,
+   "sum_independent_after_fee_raw": 1155724639,
+   "sum_sequential_after_fee_raw": 434175327,
+   "rows": [
+    {
+     "borrower": "0xbc44c15a0a67b8884eafaf7aeb3cd0cf150d0199",
+     "repaid": 8025853030,
+     "seized": 13191961260253920876,
+     "surplus_raw": 434182804,
+     "surplus_after_fee_raw": 434136434
+    },
+    {
+     "borrower": "0x8ac02c579796b54dd5c0c2aeccbd300e52da5be7",
+     "repaid": 121300222,
+     "seized": 199379158578952520,
+     "surplus_raw": 85263,
+     "surplus_after_fee_raw": 38893
+    }
+   ]
+  },
+  {
+   "drop_bp": 750,
+   "n_liquidatable": 11,
+   "n_executed_positive": 1,
+   "repaid_usdg_raw": 10032316288,
+   "sum_independent_after_fee_raw": 1669466384,
+   "sum_sequential_after_fee_raw": 677148728,
+   "rows": [
+    {
+     "borrower": "0xbc44c15a0a67b8884eafaf7aeb3cd0cf150d0199",
+     "repaid": 10032316288,
+     "seized": 16935625943341517789,
+     "surplus_raw": 677195098,
+     "surplus_after_fee_raw": 677148728
+    }
+   ]
+  },
+  {
+   "drop_bp": 1000,
+   "n_liquidatable": 15,
+   "n_executed_positive": 1,
+   "repaid_usdg_raw": 12038779546,
+   "sum_independent_after_fee_raw": 2382134979,
+   "sum_sequential_after_fee_raw": 978104042,
+   "rows": [
+    {
+     "borrower": "0xbc44c15a0a67b8884eafaf7aeb3cd0cf150d0199",
+     "repaid": 12038779546,
+     "seized": 20887271997711758975,
+     "surplus_raw": 978150412,
+     "surplus_after_fee_raw": 978104042
+    }
+   ]
+  },
+  {
+   "drop_bp": 1500,
+   "n_liquidatable": 59,
+   "n_executed_positive": 1,
+   "repaid_usdg_raw": 15665109003,
+   "sum_independent_after_fee_raw": 25691091628,
+   "sum_sequential_after_fee_raw": 1764592608,
+   "rows": [
+    {
+     "borrower": "0xd55dabbdbb768c8c157b64fe205fdb5b8284bc5f",
+     "repaid": 15665109003,
+     "seized": 28777712229256929953,
+     "surplus_raw": 1764638978,
+     "surplus_after_fee_raw": 1764592608
+    }
+   ]
+  },
+  {
+   "drop_bp": 2000,
+   "n_liquidatable": 100,
+   "n_executed_positive": 2,
+   "repaid_usdg_raw": 19026781568,
+   "sum_independent_after_fee_raw": 78485269950,
+   "sum_sequential_after_fee_raw": 2815204950,
+   "rows": [
+    {
+     "borrower": "0xdb93342558502d4f522e774eac55d71bff8e6130",
+     "repaid": 18634242473,
+     "seized": 36371693719272896172,
+     "surplus_raw": 2814253698,
+     "surplus_after_fee_raw": 2814207328
+    },
+    {
+     "borrower": "0xf8f074511df0f272c360ce48f342184ef42a825f",
+     "repaid": 392539095,
+     "seized": 766186858954541339,
+     "surplus_raw": 1043992,
+     "surplus_after_fee_raw": 997622
+    }
+   ]
+  }
+ ]
+}

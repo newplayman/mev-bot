@@ -1,0 +1,16 @@
+PASS model_vs_fork_38_cases_max_abs_err<=1_raw_unit :: n=38 max_err=1
+PASS day_start_blocks_increasing
+PASS day_boundary_timestamps_exact
+PASS liq_ledger_gross_incentive_identity :: 36
+PASS liq_ledger_window_is_7_full_days
+PASS census_unhealthy_set_equals_two_known_dust_positions :: ['0x316731dced1da84a57686c7541b60da76e150b7c', '0xb852e17f4b73954ae0fdbad84fa69693cd3fc968']
+PASS census_debt_nondecreasing_with_time
+PASS scenario_liquidatable_monotone
+PASS scenario_sequential_le_independent
+PASS A_v4_funded_margin_median_negative :: median=-0.0133 positives=4/12
+PASS A_release_nonces_contiguous
+PASS A_each_release_pays_exactly_2000_UNI
+PASS gates_identity_hash_stable_across_3_blocks :: 0x7f5af2016735a010
+PASS no_secret_or_rawtx_keys_in_outputs :: []
+RESULT ALL PASS
+exit=0

@@ -1,0 +1,89 @@
+{
+  "total_swaps": 1629,
+  "min_price": 597.2085448919589,
+  "max_price": 989.641407226941,
+  "lowest_5": [
+    {
+      "blockNumber": 89101399,
+      "txHash": "0xcbadceb35c5805edc3cb9af7fda0fdec8324be0e27a1d8b2b5e0cde515af493e",
+      "day": "2026-10-15",
+      "usdg_delta": -9477.367099,
+      "wwsnet_delta": 14.096017514387333,
+      "price_wwsnet": 597.2085448919589
+    },
+    {
+      "blockNumber": 89101399,
+      "txHash": "0xdb7e4393d6579711a0af929ecde8dc1b08cd177522a58e019e70743c620e6403",
+      "day": "2026-10-15",
+      "usdg_delta": 25.348246,
+      "wwsnet_delta": -0.04122178265899108,
+      "price_wwsnet": 609.5003054257934
+    },
+    {
+      "blockNumber": 89101400,
+      "txHash": "0xb80a1355ad9dace1edea06728b19e7e9f5e8c70dfe05cefd7a33e4a4512bc2cf",
+      "day": "2026-10-15",
+      "usdg_delta": 13.468326,
+      "wwsnet_delta": -0.02187279417631766,
+      "price_wwsnet": 609.6984918271755
+    },
+    {
+      "blockNumber": 89101400,
+      "txHash": "0x0c9c0d4f51d5d87a36344dddd4ab4276b6133b2280d51591f0516239c23a37f7",
+      "day": "2026-10-15",
+      "usdg_delta": 3122.397067,
+      "wwsnet_delta": -4.88589076289057,
+      "price_wwsnet": 656.5140474547964
+    },
+    {
+      "blockNumber": 89101401,
+      "txHash": "0x4f76993b54c61af387f765367277e3507098bdb39323a2d8ff845585379029fc",
+      "day": "2026-10-15",
+      "usdg_delta": -1610.627018,
+      "wwsnet_delta": 2.2963138342138354,
+      "price_wwsnet": 695.8192887603512
+    }
+  ],
+  "highest_5": [
+    {
+      "blockNumber": 88347939,
+      "txHash": "0x1e26d0fcee979bd10b871c33622dda734cef84b6d131090cbb2083c17fa50060",
+      "day": "2026-10-14",
+      "usdg_delta": -249.466698,
+      "wwsnet_delta": 0.2555869029658627,
+      "price_wwsnet": 985.1557704514182
+    },
+    {
+      "blockNumber": 88278362,
+      "txHash": "0xb819ae8f8e88372cafb028f4055900e3790b3f2d2e4b4a3bb577b833ecd7bd8b",
+      "day": "2026-10-14",
+      "usdg_delta": 146.974659,
+      "wwsnet_delta": -0.14779257047607156,
+      "price_wwsnet": 985.3159150925362
+    },
+    {
+      "blockNumber": 88278362,
+      "txHash": "0xb819ae8f8e88372cafb028f4055900e3790b3f2d2e4b4a3bb577b833ecd7bd8b",
+      "day": "2026-10-14",
+      "usdg_delta": 55.986575,
+      "wwsnet_delta": -0.0562354500754784,
+      "price_wwsnet": 985.9214997817138
+    },
+    {
+      "blockNumber": 88347939,
+      "txHash": "0xb05814865dc7b72e989a947fff76b95f4ff8b9735aad054689371c04db61f03c",
+      "day": "2026-10-14",
+      "usdg_delta": -488.149403,
+      "wwsnet_delta": 0.4989905287720864,
+      "price_wwsnet": 986.6717025549726
+    },
+    {
+      "blockNumber": 88347939,
+      "txHash": "0x4adf57d31caa734cc08427f678ba1439c1c1d02505722f817a1199581f5ab537",
+      "day": "2026-10-14",
+      "usdg_delta": 6248.000892,
+      "wwsnet_delta": -6.371490940409524,
+      "price_wwsnet": 989.641407226941
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+I have launched `probe_d_step1.py` as a background task to probe the NET asset suite (wwsNET, wsNET, NET, STAKING), query ERC-4626 standard interfaces, and scan Uniswap V2/V3 liquidity pools on freeze block 92414432. Standing by for task completion.
+I will wait for `task-38` to complete. Execution is progressing steadily with individual RPC calls paced at >= 0.5s.
+Task-38 is nearing completion (already finished probing USDG, WWSNET, WSNET, NET, and STAKING). I will pause and wait for the system notification.
+I have launched `probe_d_step2.py` as `task-53` to inspect the V3 WWSNET/USDG pool, dissect WWSNET/STAKING functions, and test all 11 Morpho collateral tokens for ERC-4626 conformance. Standing by for task completion.
+Task-53 is currently active and probing WWSNET/STAKING functions and Morpho collateral tokens. I will wait for completion.
+Task-53 is now checking STAKING functions and Morpho collateral tokens. Waiting for the system to notify when finished.
+The architecture is clearly identified: an OlympusDAO-style system with 8-hour rebasing epochs. Awaiting task-53 completion for remaining collateral scans.
+I have launched `probe_d_step3.py` as `task-66` to extract storage slots and calculate exact spot prices on V2 and V3 at freeze block 92414432. Waiting for task completion.
+I have launched `probe_d_step6_extremes.py` as `task-101` to probe the exact states of the historical dump (block 89101399), pump (block 88347939), and freeze block (92414432). Waiting for task completion.
+### D 方向（同步赎回与包装资产）执行完毕交付汇报
+
+交付文件已全部落地于 [`reports/rhinc_t1r_20261019/D/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/) 目录，包含主报告 [`REPORT_D_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/REPORT_D_CN.md)、机器可读证据库 [`evidence_d.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/evidence_d.json) 以及通过真实状态验证的测试套件 [`RhSyncRedemptionDTest.t.sol`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/RhSyncRedemptionDTest.t.sol)。
+
+---
+
+### 1. 核心结论与分类决策
+
+根据 `SPEC_RUN.md` 第 7、9、12 节统一口径，D 方向的综合评估状态分类为：**`WATCH`**。
+
+1. **颠覆旧假设：二级市场买入流动性真实存在**  
+   上一轮 codex 认为 D 方向买入份额流动性与价差未知。本轮通过全量工厂与事件审计证实：RH 链上存在高频活跃的 Uniswap V3 `WWSNET/USDG` 池（`0x8315627976cab8bd937eB53D44D009e265D0e4DC`，fee 1.0%），在 7 个完整 UTC 日（10-12 至 10-18）加 10-19 截至冻结时刻，累计发生 **1,629 笔真实 Swap**，流动性与交易生态真实存在。
+2. **第一性原理约束：刚性 6.23% 税费摩擦壁垒**  
+   底层代币 `NET`（`0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf`）在合约转账中硬编码了 **5.0% 的转账税（Transfer Tax = 500 bps）**。叠加 V3 1.0% 手续费与 V2 0.3% 手续费，单次正向原子套利的理论总摩擦损耗为：
+   $$\text{Friction} = 1 - (1 - 0.01) \times (1 - 0.05) \times (1 - 0.003) = \mathbf{6.232\%}$$
+   **任何名义折价低于 6.23% 的原子套利尝试在扣除税费后必亏。**
+3. **日常平静期判定：`NO_EDGE_IN_NORMAL_WINDOW`**  
+   在冻结块（`92414432`）状态下，V3 现货价为 709.80 USDG，赎回无税净值 712.57 USDG（名义价差仅 +0.39%）；扣除 5% 转账税后实际到手仅 676.94 USDG。借款 1 至 5,000 USDG 的净收益率严格为 **-5.87% 至 -13.13%**。日常平稳期不具备独立套利空间。
+4. **历史脱锚脉冲反事实：单笔理论利润 300.85 USDG（极度稀疏）**  
+   在 1,629 笔 Swap 中检索到 1 次极端脱锚事件（区块 `89101399`，2026-10-15）：单笔抛售 14.1 个 WWSNET 导致现货暴跌至 609.50 USDG，税后净价差达 **+17.17%**。网格仿真得出最优反事实借款规模为 **4,000 USDG**，理论业务净利润为 **300.85 USDG**。但该脉冲存续 $\le 1$ 区块即被回补，7 天内仅发生 1 次（占比 0.06%），不构成稳定持续收益。
+5. **策略定位与落地协同**：  
+   独立的买入-赎回套利不建议部署实盘；但 **`WWSNET.unwrap` $\rightarrow$ `STAKING.unstake` $\rightarrow$ `NET (扣 5% 税)` $\rightarrow$ `V2 换出 USDG` 逻辑，正是 B 方向（Morpho 清算）核心成立的变现退出腿**（清算折价奖励 $>10\%$ 足以击穿 5% 转账税）。因此，D 维持 **WATCH** 状态，变现逻辑与 B 方向共享复用。
+
+---
+
+### 2. 链上事实与排查依据
+
+- **网络与状态**：RH chainId `4663`，冻结块 `92414432`，Hash `0x1e86bd0f1af7db931b322af72f2579283221598b345db0f6d3978c3c73d80940`。
+- **ERC-4626 排查**：`WWSNET`、`WSNET`、`STAKING` 以及 Morpho 市场全部 11 个抵押品代币调用 `asset()`/`convertToAssets()` 全部回滚，**RH 链上不存在标准 ERC-4626 抵押资产**。
+- **架构定性**：NET 体系为 OlympusDAO 分叉。`WWSNET`（18 位小数）通过实时指数兑换为 `wsNET`（9 位小数），`STAKING`（`0xB078cc...`）按 8 小时周期（28,800s）累积 rebase 利息，在冻结块指数为 `4,438,318,073`。
+- **外部协议缺口**：WETH（`0x0bd7d308...`）为桥接代币，无本地 `deposit()`/`withdraw()` 逻辑；Pendle（PT/YT）与 MetaMorpho 官方合约在 RH 链上未部署（`code_len = 0`）。
+
+---
+
+### 3. 代码验证与交付索引
+
+Foundry 测试套件 [`RhSyncRedemptionDTest.t.sol`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/RhSyncRedemptionDTest.t.sol) 在真实归档节点 Fork（Block 92414432）下运行，**4 项测试全部通过（0 failed, 0 skipped）**：
+- `test_wwsnetIsNotErc4626`: 链上证实非 ERC-4626 接口行为；
+- `test_stakingArchitectureIdentities`: 验证 Olympus 质押合约与底层代币绑定的身份一致性；
+- `test_freezeBlockSpreadNegativeEV`: 数学证明冻结块下平稳期扣税后净收益率为严格负值；
+- `test_historicalDumpSpreadPositiveEV`: 数学证明历史大跌点税后折价达 +17.17%。
+
+完整细节请查阅 [`reports/rhinc_t1r_20261019/D/REPORT_D_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/D/REPORT_D_CN.md)。
+
+TASK_STATUS: DONE
+agy_rc=0
