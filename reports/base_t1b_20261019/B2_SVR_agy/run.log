@@ -1,0 +1,12 @@
+Starting batch SVR analysis in .
+Loaded 60 sampled transactions
+Loaded exit rows for 539 unique tx hashes
+[WARN] Endpoint https://base-rpc.publicnode.com returned 403, removing from pool.
+[10/60] Processed 0xcffc271f0228... retention=0.3418 bid_share=0.3418
+[20/60] Processed 0xc0eb42bbc917... retention=0.8980 bid_share=0.8947
+[30/60] Processed 0xec604230ec3b... retention=-1.0942 bid_share=1.4343
+[40/60] Processed 0x895f94d0f928... retention=1.0291 bid_share=1.0323
+[50/60] Processed 0x13e4cb939309... retention=0.8797 bid_share=0.8831
+[60/60] Processed 0x049327359c7b... retention=0.8741 bid_share=0.8733
+Wrote 60 rows to ./b2_rows.jsonl
+Saved summary to ./b2_summary.json

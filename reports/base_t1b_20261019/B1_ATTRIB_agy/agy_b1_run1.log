@@ -1,0 +1,5 @@
+正在同步主脚本到 U26D...
+root agent idle; waiting up to 30m0s for 1 background task(s)
+已在远端 U26D 启动全量归因测量流水线（1,038 笔净正清算样本），正在前台执行并实时写入 `run.log`，等待执行完毕通知。
+terminating 1 background task(s) on exit
+agy_rc=0

@@ -1,0 +1,468 @@
+{
+  "total_rows": 289,
+  "total_net_profit_usdc": 39411.12,
+  "table_1_trigger_class": {
+    "SELF_UPDATE": {
+      "burst_count": 113,
+      "burst_profit": 17768.750066000008,
+      "calm_count": 124,
+      "calm_profit": 19224.580434999996
+    },
+    "PRE_BLOCK": {
+      "burst_count": 3,
+      "burst_profit": 5.579102,
+      "calm_count": 0,
+      "calm_profit": 0.0
+    },
+    "SAME_BLOCK_PUSH": {
+      "burst_count": 20,
+      "burst_profit": 2314.1862530000008,
+      "calm_count": 4,
+      "calm_profit": 12.840057999999999
+    },
+    "IN_BLOCK_UNEXPLAINED": {
+      "burst_count": 20,
+      "burst_profit": 62.936691999999994,
+      "calm_count": 5,
+      "calm_profit": 22.243931
+    },
+    "HEALTHY_PRICE_UNCHANGED": {
+      "burst_count": 0,
+      "burst_profit": 0.0,
+      "calm_count": 0,
+      "calm_profit": 0.0
+    },
+    "UNKNOWN": {
+      "burst_count": 0,
+      "burst_profit": 0.0,
+      "calm_count": 0,
+      "calm_profit": 0.0
+    }
+  },
+  "table_2_collateral_symbol": {
+    "SOL": {
+      "SELF_UPDATE": {
+        "burst_count": 12,
+        "burst_profit": 919.449029,
+        "calm_count": 27,
+        "calm_profit": 3399.839581
+      },
+      "PRE_BLOCK": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "SAME_BLOCK_PUSH": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "IN_BLOCK_UNEXPLAINED": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "HEALTHY_PRICE_UNCHANGED": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "UNKNOWN": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      }
+    },
+    "WETH": {
+      "SELF_UPDATE": {
+        "burst_count": 60,
+        "burst_profit": 13024.069667000005,
+        "calm_count": 3,
+        "calm_profit": 139.944368
+      },
+      "PRE_BLOCK": {
+        "burst_count": 3,
+        "burst_profit": 5.579102,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "SAME_BLOCK_PUSH": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "IN_BLOCK_UNEXPLAINED": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "HEALTHY_PRICE_UNCHANGED": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "UNKNOWN": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      }
+    },
+    "\u5176\u5b83": {
+      "SELF_UPDATE": {
+        "burst_count": 11,
+        "burst_profit": 323.22488300000003,
+        "calm_count": 7,
+        "calm_profit": 166.16091400000002
+      },
+      "PRE_BLOCK": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "SAME_BLOCK_PUSH": {
+        "burst_count": 8,
+        "burst_profit": 33.018775,
+        "calm_count": 1,
+        "calm_profit": 3.858336
+      },
+      "IN_BLOCK_UNEXPLAINED": {
+        "burst_count": 20,
+        "burst_profit": 62.936691999999994,
+        "calm_count": 1,
+        "calm_profit": 6.284092
+      },
+      "HEALTHY_PRICE_UNCHANGED": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "UNKNOWN": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      }
+    },
+    "cbXRP": {
+      "SELF_UPDATE": {
+        "burst_count": 30,
+        "burst_profit": 3502.006487,
+        "calm_count": 87,
+        "calm_profit": 15518.635572000003
+      },
+      "PRE_BLOCK": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "SAME_BLOCK_PUSH": {
+        "burst_count": 12,
+        "burst_profit": 2281.1674780000008,
+        "calm_count": 3,
+        "calm_profit": 8.981722
+      },
+      "IN_BLOCK_UNEXPLAINED": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 4,
+        "calm_profit": 15.959839
+      },
+      "HEALTHY_PRICE_UNCHANGED": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      },
+      "UNKNOWN": {
+        "burst_count": 0,
+        "burst_profit": 0.0,
+        "calm_count": 0,
+        "calm_profit": 0.0
+      }
+    }
+  },
+  "table_3_pre_block_windows": {
+    "=1": {
+      "count": 3,
+      "profit": 5.579102,
+      "burst_count": 3,
+      "calm_count": 0
+    },
+    "2-5": {
+      "count": 0,
+      "profit": 0.0,
+      "burst_count": 0,
+      "calm_count": 0
+    },
+    "6-30": {
+      "count": 0,
+      "profit": 0.0,
+      "burst_count": 0,
+      "calm_count": 0
+    },
+    "31-300": {
+      "count": 0,
+      "profit": 0.0,
+      "burst_count": 0,
+      "calm_count": 0
+    },
+    ">300": {
+      "count": 0,
+      "profit": 0.0,
+      "burst_count": 0,
+      "calm_count": 0
+    }
+  },
+  "table_4_same_block_push": {
+    "total_count": 24,
+    "gap_distribution": {
+      "1": 0,
+      "2-5": 16,
+      "6-10": 0,
+      ">10": 8
+    },
+    "push_from_eq_liq_from_count": 0,
+    "push_from_eq_liq_from_pct": 0.0,
+    "top_push_to": [
+      [
+        "0x583dcfef0d240dc80753f0f0b26513fee27d9b77",
+        15
+      ],
+      [
+        "0xb2777b58f50388a9acf264023722c83be025dc1d",
+        4
+      ],
+      [
+        "0x79fc1d9e8a7425adc44183bf8e1efbcbf752de48",
+        3
+      ],
+      [
+        "0xa916996a8ff9ca7bbddb597c5e7ea0e9d473c16f",
+        2
+      ]
+    ],
+    "top_push_selectors": [
+      [
+        "0x4317ca01",
+        15
+      ],
+      [
+        "0x6fadcf72",
+        9
+      ]
+    ]
+  },
+  "table_5_self_update_top_emitters": [
+    {
+      "address": "0xd12810b19b596347a3afac206d3ca65d08594b3f",
+      "topic0": "0xb30ae37df2e9fe8753c017294b9a20f092b5fe5c82b9731d54368169af4e4145",
+      "collateral": "WETH",
+      "count": 205
+    },
+    {
+      "address": "0xfa9ebd1fc381c5babb495bb53664ae9b6665e4e4",
+      "topic0": "0x8d530b9ddc4b318d28fdd4c3a21fcfecece54c1a72a824f262985b99afef009b",
+      "collateral": "cbXRP",
+      "count": 117
+    },
+    {
+      "address": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "topic0": "0x7120161a7b3d31251e01294ab351ef15a41b91659a36032e4641bb89b121e321",
+      "collateral": "cbXRP",
+      "count": 102
+    },
+    {
+      "address": "0x05c84a58fe042275b37db038baacd15f410c7bb0",
+      "topic0": "0x8d530b9ddc4b318d28fdd4c3a21fcfecece54c1a72a824f262985b99afef009b",
+      "collateral": "WETH",
+      "count": 63
+    },
+    {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topic0": "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+      "collateral": "WETH",
+      "count": 52
+    },
+    {
+      "address": "0x52aa899454998be5b000ad077a46bbe360f4e497",
+      "topic0": "0x4d93b232a24e82b284ced7461bf4deacffe66759d5c24513e6f29e571ad78d15",
+      "collateral": "WETH",
+      "count": 52
+    },
+    {
+      "address": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "topic0": "0x7120161a7b3d31251e01294ab351ef15a41b91659a36032e4641bb89b121e321",
+      "collateral": "WETH",
+      "count": 47
+    },
+    {
+      "address": "0xbbbbbbb520d69a9775e85b458c58c648259fad5f",
+      "topic0": "0xadd7095becdaa725f0f33243630938c861b0bba83dfd217d4055701aa768ec2e",
+      "collateral": "WETH",
+      "count": 45
+    },
+    {
+      "address": "0xa238dd80c259a72e81d7e4664a9801593f98d1c5",
+      "topic0": "0x804c9b842b2748a22bb64b345453a3de7ca54a6ca45ce00d415894979e22897a",
+      "collateral": "cbXRP",
+      "count": 43
+    },
+    {
+      "address": "0x4e65fe4dba92790696d040ac24aa414708f5c0ab",
+      "topic0": "0x458f5fa412d0f69b08dd84872b0215675cc67bc1d5b6fd93300a1c3878b86196",
+      "collateral": "cbXRP",
+      "count": 43
+    }
+  ],
+  "table_6_in_block_unexplained_samples_count": 7,
+  "inconsistent_hf_count": 0,
+  "inconsistent_list": [],
+  "sample_paths": {
+    "SELF_UPDATE": [
+      {
+        "tx_hash": "0x4a5c1eae4032e60200bb5b5cf0c3e4ef0a1df60ddbdf4b4e919df19c77134355",
+        "path": "raw_rpc_samples/SELF_UPDATE_0x4a5c1eae.json"
+      },
+      {
+        "tx_hash": "0x4a5c1eae4032e60200bb5b5cf0c3e4ef0a1df60ddbdf4b4e919df19c77134355",
+        "path": "raw_rpc_samples/SELF_UPDATE_0x4a5c1eae.json"
+      },
+      {
+        "tx_hash": "0x4a5c1eae4032e60200bb5b5cf0c3e4ef0a1df60ddbdf4b4e919df19c77134355",
+        "path": "raw_rpc_samples/SELF_UPDATE_0x4a5c1eae.json"
+      }
+    ],
+    "IN_BLOCK_UNEXPLAINED": [
+      {
+        "tx_hash": "0x7ca81b05144b09bd96ef666dcf81bcafdce429e595e3e7b15f5dae5b14f2b24e",
+        "path": "raw_rpc_samples/IN_BLOCK_UNEXPLAINED_0x7ca81b05.json"
+      },
+      {
+        "tx_hash": "0x7ca81b05144b09bd96ef666dcf81bcafdce429e595e3e7b15f5dae5b14f2b24e",
+        "path": "raw_rpc_samples/IN_BLOCK_UNEXPLAINED_0x7ca81b05.json"
+      },
+      {
+        "tx_hash": "0x7ca81b05144b09bd96ef666dcf81bcafdce429e595e3e7b15f5dae5b14f2b24e",
+        "path": "raw_rpc_samples/IN_BLOCK_UNEXPLAINED_0x7ca81b05.json"
+      }
+    ],
+    "SAME_BLOCK_PUSH": [
+      {
+        "tx_hash": "0x1da8d057abd7a9691a8b77e32761a92ca82ea260d96a88a0b62d2fdd3f09d2e2",
+        "path": "raw_rpc_samples/SAME_BLOCK_PUSH_0x1da8d057.json"
+      },
+      {
+        "tx_hash": "0xf9a5900b84069ae5c0dac3488059d346217115b921d3a2fc58ec630ca59cfd11",
+        "path": "raw_rpc_samples/SAME_BLOCK_PUSH_0xf9a5900b.json"
+      },
+      {
+        "tx_hash": "0xf9a5900b84069ae5c0dac3488059d346217115b921d3a2fc58ec630ca59cfd11",
+        "path": "raw_rpc_samples/SAME_BLOCK_PUSH_0xf9a5900b.json"
+      }
+    ],
+    "PRE_BLOCK": [
+      {
+        "tx_hash": "0x1f2f6ada0e67b6f609e0f53e587af449645cb3d7b63284e4d891a336dcff0bb4",
+        "path": "raw_rpc_samples/PRE_BLOCK_0x1f2f6ada.json"
+      },
+      {
+        "tx_hash": "0xa28292618944af306b169449eccb6d2c50635f63bb8ae63a2ecc5d714b3240cf",
+        "path": "raw_rpc_samples/PRE_BLOCK_0xa2829261.json"
+      },
+      {
+        "tx_hash": "0x719a91ddf1de258bec231caf079ff92806bc35726c90a2deb9f5c318ce503e18",
+        "path": "raw_rpc_samples/PRE_BLOCK_0x719a91dd.json"
+      }
+    ]
+  },
+  "rpc_stats": {
+    "total_budget_used": 1124,
+    "endpoints": [
+      {
+        "url": "https://mainnet.base.org",
+        "supports_history": true,
+        "banned": false,
+        "total_requests": 225,
+        "success_requests": 204,
+        "count_429": 21,
+        "count_403": 0
+      },
+      {
+        "url": "https://base.drpc.org",
+        "supports_history": true,
+        "banned": false,
+        "total_requests": 899,
+        "success_requests": 899,
+        "count_429": 0,
+        "count_403": 0
+      },
+      {
+        "url": "https://base-mainnet.public.blastapi.io",
+        "supports_history": true,
+        "banned": false,
+        "total_requests": 0,
+        "success_requests": 0,
+        "count_429": 0,
+        "count_403": 0
+      },
+      {
+        "url": "https://base.gateway.tenderly.co",
+        "supports_history": true,
+        "banned": false,
+        "total_requests": 0,
+        "success_requests": 0,
+        "count_429": 0,
+        "count_403": 0
+      },
+      {
+        "url": "https://base.api.onfinality.io/public",
+        "supports_history": true,
+        "banned": false,
+        "total_requests": 0,
+        "success_requests": 0,
+        "count_429": 0,
+        "count_403": 0
+      },
+      {
+        "url": "https://base-rpc.publicnode.com",
+        "supports_history": false,
+        "banned": true,
+        "total_requests": 0,
+        "success_requests": 0,
+        "count_429": 0,
+        "count_403": 1
+      },
+      {
+        "url": "https://base.llamarpc.com",
+        "supports_history": false,
+        "banned": false,
+        "total_requests": 0,
+        "success_requests": 0,
+        "count_429": 0,
+        "count_403": 0
+      },
+      {
+        "url": "https://1rpc.io/base",
+        "supports_history": false,
+        "banned": false,
+        "total_requests": 0,
+        "success_requests": 0,
+        "count_429": 0,
+        "count_403": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 811.45
+}

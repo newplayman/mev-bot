@@ -1,0 +1,106 @@
+{
+  "total_analyzed": 60,
+  "burst_count": 33,
+  "calm_count": 27,
+  "retention_stats": {
+    "overall": {
+      "median": 0.850488,
+      "p25": 0.359107,
+      "p75": 0.999992,
+      "mean": 0.184379,
+      "count": 60
+    },
+    "burst": {
+      "median": 0.449489,
+      "p25": 0.337943,
+      "p75": 0.956702,
+      "mean": -0.216636,
+      "count": 33
+    },
+    "calm": {
+      "median": 0.939239,
+      "p25": 0.460321,
+      "p75": 1.004226,
+      "mean": 0.674509,
+      "count": 27
+    }
+  },
+  "bid_share_stats": {
+    "overall": {
+      "median": 0.931903,
+      "p25": 0.449154,
+      "p75": 1.032266,
+      "mean": 1.89528,
+      "count": 60
+    },
+    "burst": {
+      "median": 0.698948,
+      "p25": 0.343662,
+      "p75": 0.993848,
+      "mean": 2.64489,
+      "count": 33
+    },
+    "calm": {
+      "median": 0.971291,
+      "p25": 0.843934,
+      "p75": 1.032625,
+      "mean": 0.97909,
+      "count": 27
+    }
+  },
+  "recapture_registry": {
+    "0x4e65fe4dba92790696d040ac24aa414708f5c0ab": {
+      "code_len": 1933
+    },
+    "0x9b47d63fd901fc03d0c1213431ac6ea0bd3f9137": {
+      "code_len": 171
+    },
+    "0x27f0e7b1d5368452779ea713057e2dfb46bd9fab": {
+      "code_len": 23
+    },
+    "0x0000efc4ec03a7c47d3a38a9be7ff1d52dd01b99": {
+      "code_len": 176
+    },
+    "0x52aa899454998be5b000ad077a46bbe360f4e497": {
+      "code_len": 4462
+    },
+    "0x47ccea5cd849a0818d22a17925b99caa3d6aad6e": {
+      "code_len": 0
+    },
+    "0xb5e7427165c229f5d102d63029504511fd6635c0": {
+      "code_len": 0
+    }
+  },
+  "endpoint_stats": {
+    "https://mainnet.base.org": {
+      "success": 32,
+      "fail": 0,
+      "429": 0,
+      "403": 0
+    },
+    "https://base.drpc.org": {
+      "success": 32,
+      "fail": 0,
+      "429": 0,
+      "403": 0
+    },
+    "https://base-mainnet.public.blastapi.io": {
+      "success": 33,
+      "fail": 0,
+      "429": 0,
+      "403": 0
+    },
+    "https://base-rpc.publicnode.com": {
+      "success": 2,
+      "fail": 0,
+      "429": 0,
+      "403": 1
+    },
+    "https://1rpc.io/base": {
+      "success": 28,
+      "fail": 2,
+      "429": 2,
+      "403": 0
+    }
+  }
+}

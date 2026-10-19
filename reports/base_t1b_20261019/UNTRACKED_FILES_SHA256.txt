@@ -1,0 +1,2 @@
+# Files kept out of git (sha256, bytes, path)
+5f2f7ecec68f6abd52b4b2d856032cf7fcd79d163418d690da880b55e33f7a48  329725  reports/base_t1b_20261019/B2_SVR_agy/b2_bundle.tar.gz  (duplicate tarball of B2 outputs made by the executor)

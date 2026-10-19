@@ -1,0 +1,56 @@
+run1=749 resume1=289 dup_keys=0 merged_in_input=1038 input_pos=1038 missing=0 extra_not_in_input=0
+net input=143229.64 rows=143229.64 diff=0.0000
+days in input: 2026-09-24..2026-10-18 n_active_days=14 (calendar span counts below use 28d window, 26 calm days)
+
+T1 class x daytype: count / net / share-of-daytype
+  IN_BLOCK_UNEXPLAINED | burst: 196 / 4,821.9 / 4.1% | calm: 20 / 655.0 / 2.5%
+  PRE_BLOCK | burst: 14 / 77.1 / 0.1% | calm: 0 / 0.0 / 0.0%
+  SAME_BLOCK_PUSH | burst: 239 / 10,695.9 / 9.1% | calm: 5 / 19.1 / 0.1%
+  SELF_UPDATE | burst: 395 / 101,664.8 / 86.7% | calm: 169 / 25,295.7 / 97.4%
+  totals: burst 117,259.8  calm 25,969.9
+
+T2 class x collateral (net)
+  ('SELF_UPDATE', 'WETH'): 71,130.4
+  ('SELF_UPDATE', 'cbXRP'): 41,967.9
+  ('SELF_UPDATE', 'SOL'): 12,689.0
+  ('SAME_BLOCK_PUSH', 'cbXRP'): 7,935.5
+  ('IN_BLOCK_UNEXPLAINED', 'cbXRP'): 4,012.4
+  ('SAME_BLOCK_PUSH', 'WETH'): 2,614.7
+  ('IN_BLOCK_UNEXPLAINED', 'WETH'): 732.2
+  ('SELF_UPDATE', 'other'): 636.9
+  ('IN_BLOCK_UNEXPLAINED', 'cbZEC'): 586.6
+  ('SELF_UPDATE', 'cbZEC'): 533.7
+  ('SAME_BLOCK_PUSH', 'cbETH'): 130.9
+  ('IN_BLOCK_UNEXPLAINED', 'cbETH'): 95.6
+  ('PRE_BLOCK', 'cbXRP'): 71.6
+  ('IN_BLOCK_UNEXPLAINED', 'SOL'): 36.4
+  ('SAME_BLOCK_PUSH', 'SOL'): 34.0
+  ('IN_BLOCK_UNEXPLAINED', 'other'): 13.7
+  ('PRE_BLOCK', 'WETH'): 5.6
+  ('SELF_UPDATE', 'cbETH'): 2.6
+
+T3 PRE_BLOCK n=14
+  window_blocks: [(1, 14)]
+  window>=2: n=0 net=0.0; calm n=0 net=0.0 -> per calm day (26) 0.0; share of calm net 0.0%
+  winner lag after first landable block (L-F-1): [(0, 14)]
+  non_monotonic: 0
+
+T4 SAME_BLOCK_PUSH n=244
+  gap buckets: {'31-300': 107, '1': 50, '2-5': 24, '>300': 51, '6-30': 12}
+  push_to top: [('0x583dcfef0d:0x4317ca01', 199), ('0xa916996a8f:0x6fadcf72', 18), ('0x53e4cc064a:0x6fadcf72', 10), ('0xb2777b58f5:0x6fadcf72', 7), ('0x79fc1d9e8a:0x6fadcf72', 4)]
+  push_from==liq_from: 0 / 244
+
+T5 SELF_UPDATE n=564 net=126,960.5
+  tx_to: [('0x583dcfef0d240dc80753f0f0b26513fee27d9b77', 564)]
+  distinct tx_from: 10
+  dependency emitters: [(('0xfa9ebd1fc381c5babb495bb53664ae9b6665e4e4', '0x8d530b9d'), 239), (('0x05c84a58fe042275b37db038baacd15f410c7bb0', '0x8d530b9d'), 189), (('0x57b823541ab83ecdcd0b25a23d8fd572764d4ad9', '0x8d530b9d'), 93), (('0xb00e68fb3754ee8cc7b5f61348a2f09d53fb2e0e', '0x8d530b9d'), 22), (('0x540e67a10128a32bd7dee10067fd6e9c528201d3', '0x8d530b9d'), 15), (('0xe5ec87a39445b8d5b751b116802a53c5ae7e9df1', '0x8d530b9d'), 6)]
+
+T6 IN_BLOCK_UNEXPLAINED n=216 net=5,476.9 share_of_all=3.8%
+  by collateral: [('cbXRP', 141), ('cbETH', 32), ('WETH', 28), ('cbZEC', 10), ('SOL', 3), ('AERO', 2)]
+  tx_index buckets: {'>10': 210, '<=2': 6}
+  distinct tx_to: 26
+
+Other classes: Counter({'SELF_UPDATE': 564, 'SAME_BLOCK_PUSH': 244, 'IN_BLOCK_UNEXPLAINED': 216, 'PRE_BLOCK': 14})
+hf inconsistent: 0
+
+10/08 vs HF_GT: hf_rows=100 overlap_rows_in_B1=0 classes=Counter() pre_block_status=Counter()

@@ -1,0 +1,226 @@
+{
+  "contract": {
+    "address": "0x583dcfef0d240dc80753f0f0b26513fee27d9b77",
+    "bytecode_length_bytes": 24562,
+    "is_eip1967_proxy": false,
+    "eip1967_implementation": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "eip1967_admin": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "selector": "0x4317ca01",
+    "function_signature": "metacall((address,address,uint256,uint256,uint256,uint256,uint256,address,address,uint32,uint32,uint32,uint24,address,bytes,bytes),(address,address,uint256,uint256,uint256,uint256,address,address,bytes32,address,uint256,bytes,bytes)[],(address,address,uint256,uint256,address,address,bytes32,bytes32,bytes),address)",
+    "access_control_analysis": "To be detailed with bytecode audit & simulation results"
+  },
+  "simulation_results": [
+    {
+      "tx_hash": "0x5cad6debff5638debdc6f560e9d7486c6f4c8265b411ca918dadd4c693d67aa0",
+      "block_number": 52341833,
+      "day_utc": "2026-10-08",
+      "target_contract": "0x583dcfef0d240dc80753f0f0b26513fee27d9b77",
+      "selector": "0x4317ca01",
+      "input_len": 11018,
+      "orig_caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+      "orig_sim_raw": {
+        "_rpc_error": {
+          "code": 3,
+          "message": "execution reverted: panic: division or modulo by zero (0x12)",
+          "data": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012"
+        }
+      },
+      "orig_sim_decoded": {
+        "type": "Panic(uint256)",
+        "selector": "0x4e487b71",
+        "code": 18,
+        "raw": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012"
+      },
+      "random_caller": "0x1111111111111111111111111111111111111111",
+      "random_sim_raw": {
+        "_rpc_error": {
+          "code": 3,
+          "message": "execution reverted",
+          "data": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008"
+        }
+      },
+      "random_sim_decoded": {
+        "type": "CustomError",
+        "selector": "0x1eb2e749",
+        "data": "0000000000000000000000000000000000000000000000000000000000000008",
+        "raw": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008"
+      }
+    },
+    {
+      "tx_hash": "0x623d6da7c4493a28f301cede921e7c81fb198530d9d4b60b49f228c0d040607b",
+      "block_number": 52341758,
+      "day_utc": "2026-10-08",
+      "target_contract": "0x583dcfef0d240dc80753f0f0b26513fee27d9b77",
+      "selector": "0x4317ca01",
+      "input_len": 11018,
+      "orig_caller": "0xacb1aa42c2b87398005f130f110fb4a7d47294e0",
+      "orig_sim_raw": {
+        "_rpc_error": {
+          "code": 3,
+          "message": "execution reverted: panic: division or modulo by zero (0x12)",
+          "data": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012"
+        }
+      },
+      "orig_sim_decoded": {
+        "type": "Panic(uint256)",
+        "selector": "0x4e487b71",
+        "code": 18,
+        "raw": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012"
+      },
+      "random_caller": "0x1111111111111111111111111111111111111111",
+      "random_sim_raw": {
+        "_rpc_error": {
+          "code": 3,
+          "message": "execution reverted",
+          "data": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008"
+        }
+      },
+      "random_sim_decoded": {
+        "type": "CustomError",
+        "selector": "0x1eb2e749",
+        "data": "0000000000000000000000000000000000000000000000000000000000000008",
+        "raw": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008"
+      }
+    },
+    {
+      "tx_hash": "0xc0a51904f3bd704512b5c502e3812e7568cbbe6191c8110b4aa110899c26c1f9",
+      "block_number": 52781521,
+      "day_utc": "2026-10-18",
+      "target_contract": "0x583dcfef0d240dc80753f0f0b26513fee27d9b77",
+      "selector": "0x4317ca01",
+      "input_len": 13770,
+      "orig_caller": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1",
+      "orig_sim_raw": {
+        "_rpc_error": {
+          "code": 3,
+          "message": "execution reverted: panic: division or modulo by zero (0x12)",
+          "data": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012"
+        }
+      },
+      "orig_sim_decoded": {
+        "type": "Panic(uint256)",
+        "selector": "0x4e487b71",
+        "code": 18,
+        "raw": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012"
+      },
+      "random_caller": "0x1111111111111111111111111111111111111111",
+      "random_sim_raw": {
+        "_rpc_error": {
+          "code": 3,
+          "message": "execution reverted",
+          "data": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008"
+        }
+      },
+      "random_sim_decoded": {
+        "type": "CustomError",
+        "selector": "0x1eb2e749",
+        "data": "0000000000000000000000000000000000000000000000000000000000000008",
+        "raw": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008"
+      }
+    }
+  ],
+  "eoas": [
+    {
+      "address": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+      "nonce": 1460,
+      "balance_eth": 2.899633296447749,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1",
+      "nonce": 10951,
+      "balance_eth": 2.007312999870774,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0xd8637f7b633a6edb7bdf5a95dfff7f2b99cc0541",
+      "nonce": 9035,
+      "balance_eth": 1.995038204426345,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0x92e83da3bda8bf72aa855fb587f626d1b2770190",
+      "nonce": 10880,
+      "balance_eth": 1.8288202115671204,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0xacb1aa42c2b87398005f130f110fb4a7d47294e0",
+      "nonce": 9877,
+      "balance_eth": 3.0085053479056394,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0x255435d3f49b9c7094a60646a7f8f1b8bd483bd9",
+      "nonce": 8781,
+      "balance_eth": 1.9881116702132358,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0x01f973383af228622836a466227adc931ca463f6",
+      "nonce": 12531,
+      "balance_eth": 2.001534747648646,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0xe34fa7c2c84c31e847bc4256c73c4105305150c1",
+      "nonce": 11753,
+      "balance_eth": 1.9946753347625459,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0x6159e0ab35170e5df0b02d81af2d6f985f2b4746",
+      "nonce": 9775,
+      "balance_eth": 3.3225408837486827,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    },
+    {
+      "address": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+      "nonce": 11652,
+      "balance_eth": 1.9099566958369674,
+      "funder": "UNKNOWN (Public explorer page blocked automated scrape, marked UNKNOWN per spec)",
+      "call_pattern": "Strictly calls 0x583dcfef metacall selector 0x4317ca01"
+    }
+  ],
+  "endpoint_stats": {
+    "https://mainnet.base.org": {
+      "success": 8,
+      "fail": 0,
+      "429": 0,
+      "403": 0
+    },
+    "https://base.drpc.org": {
+      "success": 9,
+      "fail": 0,
+      "429": 0,
+      "403": 0
+    },
+    "https://base-mainnet.public.blastapi.io": {
+      "success": 8,
+      "fail": 0,
+      "429": 0,
+      "403": 0
+    },
+    "https://base-rpc.publicnode.com": {
+      "success": 1,
+      "fail": 0,
+      "429": 0,
+      "403": 1
+    },
+    "https://1rpc.io/base": {
+      "success": 6,
+      "fail": 0,
+      "429": 1,
+      "403": 0
+    }
+  }
+}

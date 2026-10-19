@@ -1,0 +1,312 @@
+{
+  "0x7dc02ff6c536b1d49d7fba770438d79f5bd1f1c78884629b7d1aaee19675782b": {
+    "market_id": "0x7dc02ff6c536b1d49d7fba770438d79f5bd1f1c78884629b7d1aaee19675782b",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x311935cd80b76769bf2ecc9d8ab7635b2139cf82",
+      "oracle": "0xe9725430f3a72611ac72eddc650625bce4f45dc7",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x975043adbb80fc32276cbf9bbcfd4a601a12462d",
+        "aggregator": "0x57b823541ab83ecdcd0b25a23d8fd572764d4ad9",
+        "aggregator_description": "SOL / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "SOL / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x57b823541ab83ecdcd0b25a23d8fd572764d4ad9",
+      "0x975043adbb80fc32276cbf9bbcfd4a601a12462d",
+      "0xe9725430f3a72611ac72eddc650625bce4f45dc7"
+    ]
+  },
+  "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda": {
+    "market_id": "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "oracle": "0xfea2d58cefcb9fcb597723c6bae66ffe4193afe4",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 860000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x71041dddad3595f9ced3dccfbe3d1f4b0a16bb70",
+        "aggregator": "0x05c84a58fe042275b37db038baacd15f410c7bb0",
+        "aggregator_description": "ETH / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "ETH / USD"
+      },
+      {
+        "role": "QUOTE_FEED_1",
+        "feed": "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+        "aggregator": "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+        "aggregator_description": "USDC / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "USDC / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x05c84a58fe042275b37db038baacd15f410c7bb0",
+      "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+      "0x71041dddad3595f9ced3dccfbe3d1f4b0a16bb70",
+      "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+      "0xfea2d58cefcb9fcb597723c6bae66ffe4193afe4"
+    ]
+  },
+  "0xe458a501c1103ca3b256f2bcb45d223263fb34b6349d82675494ce3a94ce1327": {
+    "market_id": "0xe458a501c1103ca3b256f2bcb45d223263fb34b6349d82675494ce3a94ce1327",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xb2000000000000000000008501b13360000cb2ec",
+      "oracle": "0xa3cb2d7204f47a468b82c6fab1ca9675e9f7a272",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0xc4a161651546983083aedddec5878a2eaf604890",
+        "aggregator": "0xb00e68fb3754ee8cc7b5f61348a2f09d53fb2e0e",
+        "aggregator_description": "ZEC / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "ZEC / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0xa3cb2d7204f47a468b82c6fab1ca9675e9f7a272",
+      "0xb00e68fb3754ee8cc7b5f61348a2f09d53fb2e0e",
+      "0xc4a161651546983083aedddec5878a2eaf604890"
+    ]
+  },
+  "0xd7520ad198b497b6eb75bc690268f4597630dbc12e305e9d4105843bab36e41d": {
+    "market_id": "0xd7520ad198b497b6eb75bc690268f4597630dbc12e305e9d4105843bab36e41d",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcbada732173e39521cdbe8bf59a6dc85a9fc7b8c",
+      "oracle": "0x35d87a743d1f2f7cafb42d855dc1c5df857ce45f",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x34cd971a092d5411bd69c10a5f0a7eef72c69041",
+        "aggregator": "0x540e67a10128a32bd7dee10067fd6e9c528201d3",
+        "aggregator_description": "ADA / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "ADA / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x34cd971a092d5411bd69c10a5f0a7eef72c69041",
+      "0x35d87a743d1f2f7cafb42d855dc1c5df857ce45f",
+      "0x540e67a10128a32bd7dee10067fd6e9c528201d3"
+    ]
+  },
+  "0xd4a903dc6d949519060c7707f9604fdc9772c046e05c2e3a8fce0bd7196e4109": {
+    "market_id": "0xd4a903dc6d949519060c7707f9604fdc9772c046e05c2e3a8fce0bd7196e4109",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcb585250f852c6c6bf90434ab21a00f02833a4af",
+      "oracle": "0x031b2efc8d70042ac8d9f5c793c4149ec4b60fde",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x9f0c1dd78c4cbdf5b9cf923a549a201edc676d34",
+        "aggregator": "0xfa9ebd1fc381c5babb495bb53664ae9b6665e4e4",
+        "aggregator_description": "XRP / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "XRP / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x031b2efc8d70042ac8d9f5c793c4149ec4b60fde",
+      "0x9f0c1dd78c4cbdf5b9cf923a549a201edc676d34",
+      "0xfa9ebd1fc381c5babb495bb53664ae9b6665e4e4"
+    ]
+  },
+  "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d": {
+    "market_id": "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22",
+      "oracle": "0x97ff9cbd7e77348b2b8ffbb883bf29452ad18295",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 770000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0xd7818272b9e248357d13057aab0b417af31e817d",
+        "aggregator": "0x71e021bc2e8a709b72ac7b6036e5b2bf30f263d0",
+        "aggregator_description": "CBETH / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "CBETH / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x71e021bc2e8a709b72ac7b6036e5b2bf30f263d0",
+      "0x97ff9cbd7e77348b2b8ffbb883bf29452ad18295",
+      "0xd7818272b9e248357d13057aab0b417af31e817d"
+    ]
+  },
+  "0x3b82e29f0890186d7a66059699e522930c4cbe78ffbccb468c577daa5bc4bc10": {
+    "market_id": "0x3b82e29f0890186d7a66059699e522930c4cbe78ffbccb468c577daa5bc4bc10",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xb2000000000000000000008501b13360000cb2ec",
+      "oracle": "0x3a7a65bc745ef2b3f6f134fe864473cfe558ecf7",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 770000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x69e5bc4988a9af30ec827c5609c0d41028446ec0",
+        "aggregator": "0xb00e68fb3754ee8cc7b5f61348a2f09d53fb2e0e",
+        "aggregator_description": "ZEC / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "ZEC / USD"
+      },
+      {
+        "role": "QUOTE_FEED_1",
+        "feed": "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+        "aggregator": "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+        "aggregator_description": "USDC / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "USDC / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x3a7a65bc745ef2b3f6f134fe864473cfe558ecf7",
+      "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+      "0x69e5bc4988a9af30ec827c5609c0d41028446ec0",
+      "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+      "0xb00e68fb3754ee8cc7b5f61348a2f09d53fb2e0e"
+    ]
+  },
+  "0xdaa04f6819210b11fe4e3b65300c725c32e55755e3598671559b9ae3bac453d7": {
+    "market_id": "0xdaa04f6819210b11fe4e3b65300c725c32e55755e3598671559b9ae3bac453d7",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x940181a94a35a4569e4529a3cdfb74e38fd98631",
+      "oracle": "0x96f1485daf396c2ab7e53dc76d7b330143cb2269",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x4ec5970fc728c5f65ba413992cd5ff6fd70fcff0",
+        "aggregator": "0xfcddfb2294beba43987516371febb2e677eb403e",
+        "aggregator_description": "AERO / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "AERO / USD"
+      },
+      {
+        "role": "QUOTE_FEED_1",
+        "feed": "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+        "aggregator": "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+        "aggregator_description": "USDC / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "USDC / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x4ec5970fc728c5f65ba413992cd5ff6fd70fcff0",
+      "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+      "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+      "0x96f1485daf396c2ab7e53dc76d7b330143cb2269",
+      "0xfcddfb2294beba43987516371febb2e677eb403e"
+    ]
+  },
+  "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836": {
+    "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+      "oracle": "0x663becd10dae6c4a3dcd89f1d76c1174199639b9",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 860000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x64c911996d3c6ac71f9b455b1e8e7266bcbd848f",
+        "aggregator": "0xe5ec87a39445b8d5b751b116802a53c5ae7e9df1",
+        "aggregator_description": "BTC / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "BTC / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x64c911996d3c6ac71f9b455b1e8e7266bcbd848f",
+      "0x663becd10dae6c4a3dcd89f1d76c1174199639b9",
+      "0xe5ec87a39445b8d5b751b116802a53c5ae7e9df1"
+    ]
+  },
+  "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e": {
+    "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+    "market_params": {
+      "loan_token": "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42",
+      "collateral_token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+      "oracle": "0xa857411cb2231a6a87a3bef987a4ced8a067d799",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 860000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x64c911996d3c6ac71f9b455b1e8e7266bcbd848f",
+        "aggregator": "0xe5ec87a39445b8d5b751b116802a53c5ae7e9df1",
+        "aggregator_description": "BTC / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "BTC / USD"
+      },
+      {
+        "role": "QUOTE_FEED_1",
+        "feed": "0xc91d87e81fab8f93699ecf7ee9b44d11e1d53f0f",
+        "aggregator": "0x46ba9365c7ce12224504cf8581f061a6942f8516",
+        "aggregator_description": "EUR / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "EUR / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x46ba9365c7ce12224504cf8581f061a6942f8516",
+      "0x64c911996d3c6ac71f9b455b1e8e7266bcbd848f",
+      "0xa857411cb2231a6a87a3bef987a4ced8a067d799",
+      "0xc91d87e81fab8f93699ecf7ee9b44d11e1d53f0f",
+      "0xe5ec87a39445b8d5b751b116802a53c5ae7e9df1"
+    ]
+  }
+}

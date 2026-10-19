@@ -1,0 +1,98 @@
+{
+  "tx_hash": "0xd6316e0a1be77584b8c153929518b5e808249117eb18b0cbec8b1599f4cd4b5a",
+  "block_number": 52321958,
+  "trigger_class": "SAME_BLOCK_PUSH",
+  "borrower": "0xa7a3990d41f0214c50c8198a4760c8d3cec1403b",
+  "receipt_summary": {
+    "status": "0x1",
+    "transactionIndex": 2218,
+    "from": "0xbfe4b7eb8ffbae927dd1cb4d6ac2a2542c1ce11c",
+    "to": "0xb4458d5997f0dea90b681bec7aedc1546f4214b2",
+    "log_count": 60
+  },
+  "liquidate_log": {
+    "address": "0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb",
+    "topics": [
+      "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41",
+      "0xd4a903dc6d949519060c7707f9604fdc9772c046e05c2e3a8fce0bd7196e4109",
+      "0x000000000000000000000000ac5c4ccfc12b2b85c091d12e78d675e888ce10c4",
+      "0x000000000000000000000000a7a3990d41f0214c50c8198a4760c8d3cec1403b"
+    ],
+    "data": "0x000000000000000000000000000000000000000000000000000000002a9c152400000000000000000000000000000000000000000000000000026d496964588100000000000000000000000000000000000000000000000000000000226e951b00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "blockHash": "0x281de5f54f638b07c52ca6fd4930fdf29dcff47c1321ad24773ccda6e9513f78",
+    "blockNumber": "0x31e5ea6",
+    "blockTimestamp": "0x6ac71a2f",
+    "transactionHash": "0xd6316e0a1be77584b8c153929518b5e808249117eb18b0cbec8b1599f4cd4b5a",
+    "transactionIndex": "0x8aa",
+    "logIndex": "0x797",
+    "removed": false
+  },
+  "market_dependencies": {
+    "market_id": "0xd4a903dc6d949519060c7707f9604fdc9772c046e05c2e3a8fce0bd7196e4109",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcb585250f852c6c6bf90434ab21a00f02833a4af",
+      "oracle": "0x031b2efc8d70042ac8d9f5c793c4149ec4b60fde",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x9f0c1dd78c4cbdf5b9cf923a549a201edc676d34",
+        "aggregator": "0xfa9ebd1fc381c5babb495bb53664ae9b6665e4e4",
+        "aggregator_description": "XRP / USD",
+        "aggregator_typeAndVersion": "DualAggregator 1.0.0",
+        "feed_description": "XRP / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x031b2efc8d70042ac8d9f5c793c4149ec4b60fde",
+      "0x9f0c1dd78c4cbdf5b9cf923a549a201edc676d34",
+      "0xfa9ebd1fc381c5babb495bb53664ae9b6665e4e4"
+    ]
+  },
+  "self_update_emitters": [
+    {
+      "address": "0xb90fe999be6869af0afc557dccfbe169ea3403d6",
+      "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+      "log_index": 4,
+      "is_dependency": false,
+      "is_price_topic": false
+    },
+    {
+      "address": "0x6c561b446416e1a00e8e93e221854d6ea4171372",
+      "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+      "log_index": 7,
+      "is_dependency": false,
+      "is_price_topic": false
+    }
+  ],
+  "prices": {
+    "price_L_minus_1": 1401920000000000000000000000000000000,
+    "price_L": 1394370900000000000000000000000000000,
+    "changed": true
+  },
+  "pre_block_eth_call": {
+    "status": "HEALTHY_AT_L-1",
+    "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+    "decoded_revert_reason": "position is healthy"
+  },
+  "offline_hf": {
+    "hf": 1.0013101505037403,
+    "borrowed_assets": 714872068,
+    "max_borrow": 715808658
+  },
+  "same_block_push": {
+    "hit": true,
+    "push_idx": 2212,
+    "gap": 6,
+    "push_tx_hash": "0x9e41fd4dcfad0ba8fc22bbc94bf99ff4cb3aa88fdcd3addf27f17d931f1887f7"
+  },
+  "window": {
+    "window_blocks": null,
+    "first_liquidatable_block": null
+  }
+}

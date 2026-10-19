@@ -1,0 +1,142 @@
+{
+  "summary": {
+    "status": "OPEN",
+    "mechanism": "Chainlink SVR on Base operates via Atlas (v1.6.4). The on-chain contract 0x583dcfef0d240dc80753f0f0b26513fee27d9b77 is the Atlas settlement contract. External searchers do not send transactions directly to 0x583dcfef; instead, they submit signed EIP-712 SolverOperations off-chain to the Searcher Gateway (wss://svr-bid-endpoint.chain.link). The winning operations are bundled and executed on-chain via metacall (0x4317ca01) by Atlas Bundler EOAs. Participation is permissionless without KYC or private whitelist.",
+    "access_classification": "OPEN"
+  },
+  "contract_details": {
+    "address": "0x583dcfef0d240dc80753f0f0b26513fee27d9b77",
+    "name_in_docs": "Atlas (v1.6.4)",
+    "bytecode_length_bytes": 24562,
+    "bytecode_length_hex": 49126,
+    "is_eip1967_proxy": false,
+    "eip1967_slots": {
+      "implementation": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "admin": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "function_selector": "0x4317ca01",
+    "function_signature": "metacall((address,address,uint256,uint256,uint256,uint256,uint256,address,address,uint32,uint32,uint32,uint24,address,bytes,bytes),(address,address,uint256,uint256,uint256,uint256,address,address,bytes32,address,uint256,bytes,bytes)[],(address,address,uint256,uint256,address,address,bytes32,bytes32,bytes),address)",
+    "dapp_control_contract": "0xa5E1a36938769cbd5a26f5e19D8FCB379f597c83"
+  },
+  "simulation_evidence": {
+    "description": "eth_call simulation at block L-1 comparing original caller (Atlas bundler) vs random unprivileged address (0x1111111111111111111111111111111111111111)",
+    "samples": [
+      {
+        "tx_hash": "0x5cad6debff5638debdc6f560e9d7486c6f4c8265b411ca918dadd4c693d67aa0",
+        "block_number": 52341833,
+        "sim_block": 52341832,
+        "day_utc": "2026-10-08",
+        "category": "Burst day (highest profit sample)",
+        "orig_caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+        "orig_caller_result": {
+          "rpc_code": 3,
+          "error_message": "execution reverted: panic: division or modulo by zero (0x12)",
+          "raw_revert_bytes": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012",
+          "revert_type": "Panic(0x12)"
+        },
+        "random_caller": "0x1111111111111111111111111111111111111111",
+        "random_caller_result": {
+          "rpc_code": 3,
+          "error_message": "execution reverted",
+          "raw_revert_bytes": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008",
+          "revert_type": "CustomError(0x1eb2e749, arg=0x08)"
+        }
+      },
+      {
+        "tx_hash": "0x623d6da7c4493a28f301cede921e7c81fb198530d9d4b60b49f228c0d040607b",
+        "block_number": 52341758,
+        "sim_block": 52341757,
+        "day_utc": "2026-10-08",
+        "category": "Burst day sample",
+        "orig_caller": "0xacb1aa42c2b87398005f130f110fb4a7d47294e0",
+        "orig_caller_result": {
+          "rpc_code": 3,
+          "error_message": "execution reverted: panic: division or modulo by zero (0x12)",
+          "raw_revert_bytes": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012",
+          "revert_type": "Panic(0x12)"
+        },
+        "random_caller": "0x1111111111111111111111111111111111111111",
+        "random_caller_result": {
+          "rpc_code": 3,
+          "error_message": "execution reverted",
+          "raw_revert_bytes": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008",
+          "revert_type": "CustomError(0x1eb2e749, arg=0x08)"
+        }
+      },
+      {
+        "tx_hash": "0xc0a51904f3bd704512b5c502e3812e7568cbbe6191c8110b4aa110899c26c1f9",
+        "block_number": 52781521,
+        "sim_block": 52781520,
+        "day_utc": "2026-10-18",
+        "category": "Calm day sample",
+        "orig_caller": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1",
+        "orig_caller_result": {
+          "rpc_code": 3,
+          "error_message": "execution reverted: panic: division or modulo by zero (0x12)",
+          "raw_revert_bytes": "0x4e487b710000000000000000000000000000000000000000000000000000000000000012",
+          "revert_type": "Panic(0x12)"
+        },
+        "random_caller": "0x1111111111111111111111111111111111111111",
+        "random_caller_result": {
+          "rpc_code": 3,
+          "error_message": "execution reverted",
+          "raw_revert_bytes": "0x1eb2e7490000000000000000000000000000000000000000000000000000000000000008",
+          "revert_type": "CustomError(0x1eb2e749, arg=0x08)"
+        }
+      }
+    ],
+    "bytecode_trace_analysis": "Disassembly reveals error 0x1eb2e749 is pushed at PC 0x23f4. An unprivileged caller fails access control check in the Atlas entry wrapper, reverting with 0x1eb2e749...08. The original caller passes the caller check, proceeding into execution before reverting with Panic(0x12) due to pre-state lack of price/oracle update."
+  },
+  "eoa_cluster_analysis": {
+    "is_single_entity": true,
+    "entity_identification": "FastLane Labs / Chainlink SVR Atlas Bundler & Relayer Cluster",
+    "accounts": [
+      {"address": "0x3c29a270dc6c52673e9f59d47636a7069575cba9", "nonce": 1460, "balance_eth": 2.8996, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1", "nonce": 10951, "balance_eth": 2.0073, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0xd8637f7b633a6edb7bdf5a95dfff7f2b99cc0541", "nonce": 9035, "balance_eth": 1.9950, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0x92e83da3bda8bf72aa855fb587f626d1b2770190", "nonce": 10880, "balance_eth": 1.8288, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0xacb1aa42c2b87398005f130f110fb4a7d47294e0", "nonce": 9877, "balance_eth": 3.0085, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0x255435d3f49b9c7094a60646a7f8f1b8bd483bd9", "nonce": 8781, "balance_eth": 1.9881, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0x01f973383af228622836a466227adc931ca463f6", "nonce": 12531, "balance_eth": 2.0015, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0xe34fa7c2c84c31e847bc4256c73c4105305150c1", "nonce": 11753, "balance_eth": 1.9947, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0x6159e0ab35170e5df0b02d81af2d6f985f2b4746", "nonce": 9775, "balance_eth": 3.3225, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"},
+      {"address": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d", "nonce": 11652, "balance_eth": 1.9100, "call_pattern": "Atlas metacall 0x4317ca01 only", "funder": "UNKNOWN"}
+    ]
+  },
+  "official_documentation": {
+    "source_url_atlas": "https://docs.chain.link/data-feeds/svr-feeds/searcher-onboarding-atlas",
+    "source_url_economics": "https://docs.chain.link/data-feeds/svr-feeds#economics-and-revenue-split",
+    "findings": [
+      {
+        "topic": "Auction / Relay Architecture",
+        "quote": "Chainlink Smart Value Recapture (SVR) has expanded to Base, Arbitrum, BNB Chain, and Monad with a new auction system, Atlas.",
+        "link": "https://docs.chain.link/data-feeds/svr-feeds/searcher-onboarding-atlas"
+      },
+      {
+        "topic": "Permissionless Access / Whitelist / KYC",
+        "quote": "Onboarding and access to the high-reputation set is permissionless and does not require communication with Chainlink Labs.",
+        "link": "https://docs.chain.link/data-feeds/svr-feeds/searcher-onboarding-atlas"
+      },
+      {
+        "topic": "Auction Settlement & Winner Ordering",
+        "quote": "Final winner ordering is determined by bid competitiveness, not reputation. If a low-reputation searcher submits the highest valid bid, that searcher can win.",
+        "link": "https://docs.chain.link/data-feeds/svr-feeds/searcher-onboarding-atlas"
+      },
+      {
+        "topic": "Gateway Endpoint & Protocol",
+        "quote": "Searchers communicate with the system through the Searcher Gateway, which serves as the entry point for reading user operations and submitting solutions... wss://svr-bid-endpoint.chain.link",
+        "link": "https://docs.chain.link/data-feeds/svr-feeds/searcher-onboarding-atlas"
+      },
+      {
+        "topic": "Bonding Requirement",
+        "quote": "While Chainlink oracles submit transactions on-chain and advance the associated gas costs, all searchers are required to atomically pay the gas costs of their liquidation and the oracle update within the transaction... Gas costs are automatically deducted from the searcher's bonded balance via depositAndBond on the Atlas contract.",
+        "link": "https://docs.chain.link/data-feeds/svr-feeds/searcher-onboarding-atlas"
+      },
+      {
+        "topic": "Revenue Split",
+        "quote": "When a protocol integrates Chainlink SVR Feeds, the recaptured oracle-related MEV is split between the integrating DeFi protocol and the Chainlink Network.",
+        "link": "https://docs.chain.link/data-feeds/svr-feeds/searcher-onboarding-atlas"
+      }
+    ]
+  }
+}

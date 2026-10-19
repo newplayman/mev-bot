@@ -1,0 +1,35 @@
+[*] 启动 RPC 端点探测中（历史探测块号: 51544052）...
+  [+] https://mainnet.base.org: 支持历史状态 (耗时 823.0ms)
+  [+] https://base.drpc.org: 支持历史状态 (耗时 646.1ms)
+  [+] https://base-mainnet.public.blastapi.io: 支持历史状态 (耗时 742.9ms)
+  [+] https://base.gateway.tenderly.co: 支持历史状态 (耗时 759.6ms)
+  [+] https://base.api.onfinality.io/public: 支持历史状态 (耗时 2265.0ms)
+  [X] https://base-rpc.publicnode.com: HTTP 403 封禁，永久剔除
+  [-] https://base.llamarpc.com: HTTP 525
+  [-] https://1rpc.io/base: 不支持历史状态: {'code': -32603, 'message': 'state at block #51544053 is pruned'}
+[*] 探测完成：可用历史端点 5 个，可用全局端点 7 个
+[*] 执行自检基准验证（tiebreak 8 笔）: tiebreak_8_rows.json
+  [PASS] Tiebreak 0 (0x629945e8): position is healthy
+  [PASS] Tiebreak 1 (0xee3517cd): position is healthy
+  [PASS] Tiebreak 2 (0x7ba8a9b6): position is healthy
+  [PASS] Tiebreak 3 (0x181c06bd): position is healthy
+  [PASS] Tiebreak 4 (0x79246108): position is healthy
+  [PASS] Tiebreak 5 (0xf7b44000): position is healthy
+  [PASS] Tiebreak 6 (0x78aa1af3): position is healthy
+  [PASS] Tiebreak 7 (0xf1bc87ff): position is healthy
+[*] 自检结果: 8/8 验证通过
+[*] 读取输入样本: exit_rows_30d.jsonl
+[*] 筛选出净正清算样本共 1038 笔
+[00:17:08] 进度: 50/1038 (4.8%) | 当前类: SELF_UPDATE | 已用请求预算: 318/40000
+[00:20:05] 进度: 100/1038 (9.6%) | 当前类: SELF_UPDATE | 已用请求预算: 552/40000
+[00:22:31] 进度: 150/1038 (14.5%) | 当前类: SAME_BLOCK_PUSH | 已用请求预算: 751/40000
+[00:24:10] 进度: 200/1038 (19.3%) | 当前类: SELF_UPDATE | 已用请求预算: 882/40000
+[00:26:04] 进度: 250/1038 (24.1%) | 当前类: IN_BLOCK_UNEXPLAINED | 已用请求预算: 1035/40000
+[00:27:50] 进度: 300/1038 (28.9%) | 当前类: IN_BLOCK_UNEXPLAINED | 已用请求预算: 1179/40000
+[00:29:30] 进度: 350/1038 (33.7%) | 当前类: IN_BLOCK_UNEXPLAINED | 已用请求预算: 1314/40000
+[00:31:23] 进度: 400/1038 (38.5%) | 当前类: SAME_BLOCK_PUSH | 已用请求预算: 1468/40000
+[00:33:02] 进度: 450/1038 (43.4%) | 当前类: SAME_BLOCK_PUSH | 已用请求预算: 1603/40000
+[00:35:59] 进度: 500/1038 (48.2%) | 当前类: IN_BLOCK_UNEXPLAINED | 已用请求预算: 1849/40000
+[00:38:14] 进度: 550/1038 (53.0%) | 当前类: SELF_UPDATE | 已用请求预算: 2032/40000
+[00:40:10] 进度: 600/1038 (57.8%) | 当前类: SELF_UPDATE | 已用请求预算: 2188/40000
+[00:41:47] 进度: 650/1038 (62.6%) | 当前类: IN_BLOCK_UNEXPLAINED | 已用请求预算: 2319/40000

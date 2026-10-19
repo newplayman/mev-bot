@@ -1,0 +1,31 @@
+[*] 启动 RPC 端点探测中（历史探测块号: 51544052）...
+  [+] https://mainnet.base.org: 支持历史状态 (耗时 783.1ms)
+  [+] https://base.drpc.org: 支持历史状态 (耗时 693.1ms)
+  [+] https://base-mainnet.public.blastapi.io: 支持历史状态 (耗时 722.2ms)
+  [+] https://base.gateway.tenderly.co: 支持历史状态 (耗时 744.9ms)
+  [+] https://base.api.onfinality.io/public: 支持历史状态 (耗时 1582.3ms)
+  [X] https://base-rpc.publicnode.com: HTTP 403 封禁，永久剔除
+  [-] https://base.llamarpc.com: HTTP 525
+  [-] https://1rpc.io/base: 不支持历史状态: {'code': -32603, 'message': 'state at block #51544053 is pruned'}
+[*] 探测完成：可用历史端点 5 个，可用全局端点 7 个
+[*] 执行自检基准验证（tiebreak 8 笔）: tiebreak_8_rows.json
+  [PASS] Tiebreak 0 (0x629945e8): position is healthy
+  [PASS] Tiebreak 1 (0xee3517cd): position is healthy
+  [PASS] Tiebreak 2 (0x7ba8a9b6): position is healthy
+  [PASS] Tiebreak 3 (0x181c06bd): position is healthy
+  [PASS] Tiebreak 4 (0x79246108): position is healthy
+  [PASS] Tiebreak 5 (0xf7b44000): position is healthy
+  [PASS] Tiebreak 6 (0x78aa1af3): position is healthy
+  [PASS] Tiebreak 7 (0xf1bc87ff): position is healthy
+[*] 自检结果: 8/8 验证通过
+[*] 读取输入样本: resume1/exit_rows_remaining.jsonl
+[*] 筛选出净正清算样本共 289 笔
+[00:49:44] 进度: 50/289 (17.3%) | 当前类: SAME_BLOCK_PUSH | 已用请求预算: 247/40000
+[00:52:41] 进度: 100/289 (34.6%) | 当前类: SELF_UPDATE | 已用请求预算: 493/40000
+[00:54:33] 进度: 150/289 (51.9%) | 当前类: SELF_UPDATE | 已用请求预算: 649/40000
+[00:57:22] 进度: 200/289 (69.2%) | 当前类: SELF_UPDATE | 已用请求预算: 888/40000
+[00:59:04] 进度: 250/289 (86.5%) | 当前类: SELF_UPDATE | 已用请求预算: 1028/40000
+[01:00:11] 进度: 289/289 (100.0%) | 当前类: SELF_UPDATE | 已用请求预算: 1124/40000
+[*] 正在生成汇总统计数据与报告...
+[*] 报告生成完毕: /home/u00/mev-research/base/t1b_b1_attrib_20261019/resume1/REPORT_B1_ATTRIB_CN.md
+[*] 全流程执行完成，总耗时 811.5 秒！

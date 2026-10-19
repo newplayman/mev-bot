@@ -1,0 +1,101 @@
+{
+  "tx_hash": "0x5c8051a950d006b7aaf77dfb5be813c6623ecde2ea501df76248410b666c08af",
+  "block_number": 51863954,
+  "trigger_class": "IN_BLOCK_UNEXPLAINED",
+  "borrower": "0x8089021005818d228d944fab4cc1d37875de2f67",
+  "receipt_summary": {
+    "status": "0x1",
+    "transactionIndex": 56,
+    "from": "0x6bc5c4a57cb52cd89c5452f04b01413a4e7e3130",
+    "to": "0xe9674a87681bda6f5eaceabe61c01537e4283137",
+    "log_count": 13
+  },
+  "liquidate_log": {
+    "address": "0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb",
+    "topics": [
+      "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41",
+      "0xdaa04f6819210b11fe4e3b65300c725c32e55755e3598671559b9ae3bac453d7",
+      "0x000000000000000000000000e9674a87681bda6f5eaceabe61c01537e4283137",
+      "0x0000000000000000000000008089021005818d228d944fab4cc1d37875de2f67"
+    ],
+    "data": "0x00000000000000000000000000000000000000000000000000000000059c7f060000000000000000000000000000000000000000000000000000492660ce1985000000000000000000000000000000000000000000000006dfecbedfb87e2f1300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "blockHash": "0x3e3e512b81c1a11263b3276397f03fd274acb5f9070abe55109f02f25a12be85",
+    "blockNumber": "0x3176192",
+    "blockTimestamp": "0x6ab92007",
+    "transactionHash": "0x5c8051a950d006b7aaf77dfb5be813c6623ecde2ea501df76248410b666c08af",
+    "transactionIndex": "0x38",
+    "logIndex": "0xcf",
+    "removed": false
+  },
+  "market_dependencies": {
+    "market_id": "0xdaa04f6819210b11fe4e3b65300c725c32e55755e3598671559b9ae3bac453d7",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x940181a94a35a4569e4529a3cdfb74e38fd98631",
+      "oracle": "0x96f1485daf396c2ab7e53dc76d7b330143cb2269",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "oracle_kind": "MorphoChainlinkOracleV2",
+    "feeds": [
+      {
+        "role": "BASE_FEED_1",
+        "feed": "0x4ec5970fc728c5f65ba413992cd5ff6fd70fcff0",
+        "aggregator": "0xfcddfb2294beba43987516371febb2e677eb403e",
+        "aggregator_description": "AERO / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "AERO / USD"
+      },
+      {
+        "role": "QUOTE_FEED_1",
+        "feed": "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+        "aggregator": "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+        "aggregator_description": "USDC / USD",
+        "aggregator_typeAndVersion": "AccessControlledOCR2Aggregator 1.0.0",
+        "feed_description": "USDC / USD"
+      }
+    ],
+    "vaults": [],
+    "dependency_addresses": [
+      "0x4ec5970fc728c5f65ba413992cd5ff6fd70fcff0",
+      "0x68be4c50235205ede361ac8244b1ee221cdda5e2",
+      "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b",
+      "0x96f1485daf396c2ab7e53dc76d7b330143cb2269",
+      "0xfcddfb2294beba43987516371febb2e677eb403e"
+    ]
+  },
+  "self_update_emitters": [
+    {
+      "address": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "topic0": "0x7120161a7b3d31251e01294ab351ef15a41b91659a36032e4641bb89b121e321",
+      "log_index": 2,
+      "is_dependency": false,
+      "is_price_topic": false
+    }
+  ],
+  "prices": {
+    "price_L_minus_1": 840905531207208825039250,
+    "price_L": 836454211399446746364790,
+    "changed": true
+  },
+  "pre_block_eth_call": {
+    "status": "HEALTHY_AT_L-1",
+    "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+    "decoded_revert_reason": "position is healthy"
+  },
+  "offline_hf": {
+    "hf": 1.002557524327583,
+    "borrowed_assets": 94142213,
+    "max_borrow": 94382984
+  },
+  "same_block_push": {
+    "hit": false,
+    "push_idx": null,
+    "gap": null,
+    "push_tx_hash": null
+  },
+  "window": {
+    "window_blocks": null,
+    "first_liquidatable_block": null
+  }
+}
