@@ -1,0 +1,72 @@
+已严格按照 `reports/rhinc_t1r_20261019/MAINLINE_REPORT_CN.md` 第 2.B.5 节建议原文实现粉尘永久 DoS 修复，完成全部反例与正例测试验证，交付物已完整落盘。
+
+### 1. 交付物与产出清单
+
+目标产出目录：[reports/rhinc_t1r_20261019/RH_SWEEP/](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/RH_SWEEP/)
+
+1. **新版合约文件**：
+   - [RhMorphoWwsNetExecutorSweep.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/RH_SWEEP/RhMorphoWwsNetExecutorSweep.sol)（根目录同步副本：[contracts/RhMorphoWwsNetExecutorSweep.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/contracts/RhMorphoWwsNetExecutorSweep.sol)）
+2. **扩充后的测试文件**：
+   - [RhMorphoWwsNetExecutorSweep.t.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/RH_SWEEP/RhMorphoWwsNetExecutorSweep.t.sol)（根目录同步副本：[tests/rh_incremental/RhMorphoWwsNetExecutorSweep.t.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/tests/rh_incremental/RhMorphoWwsNetExecutorSweep.t.sol)）
+3. **修复与测试核对报告**：
+   - [REPORT_RH_SWEEP_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/RH_SWEEP/REPORT_RH_SWEEP_CN.md)
+4. **原始测试输出日志**：
+   - 离线合成测试原始输出：[test_synthetic_raw.log](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/RH_SWEEP/test_synthetic_raw.log) (157 KB)
+   - 真实 Fork 独立进程测试原始输出：[test_fork_raw.log](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/RH_SWEEP/test_fork_raw.log) (332 KB)
+
+---
+
+### 2. 原件未改动验证（SHA256 零漂移）
+
+| 文件路径 | 状态 | SHA256 校验和 |
+|---|---|---|
+| `contracts/RhMorphoWwsNetExecutor.sol` | **原件绝对未改** | `ba05ed2f6b336518e57bb4ea46a9b45cdc286cf762e07ea2e85b2a9e4c4ad6da` |
+| `tests/rh_incremental/RhMorphoWwsNetExecutor.t.sol` | **原件绝对未改** | `28dd921f34113f117c2e6acc2c691dfd70c8e2ab701810c2bb70de6367e0db6c` |
+
+---
+
+### 3. 改动说明与原有保护未放宽核对
+
+1. **不可采用做法遵守**：
+   - **完全不放宽 `execute` 的零余额检查**，前置 `_requireZero(USDG/WWSNET/WSNET/NET, true)` 与后置 `_requireZero(..., false)` 检查 100% 保持原始逻辑不变。
+   - 坚决不使用预存余额兜底。
+2. **新增修复函数设计**：
+   - 新增仅 owner 可调用的 `sweep(address token)` 函数：
+     - 首行校验 `if (session != Session.Idle) revert InvalidSession();`（清算执行或回调过程中强锁拦截，禁止调用）；
+     - 鉴权校验 `if (msg.sender != owner) revert Unauthorized();`（仅 immutable owner 可调用）；
+     - 链 ID 校验 `if (block.chainid != CHAIN_ID) revert WrongChain();`；
+     - 资产白名单校验 `if (token != USDG && token != WWSNET && token != WSNET && token != NET) revert InvalidParameters();`（严格限制在 4 种受管辖资产范围，拒绝未知外部合约）；
+     - 划转机制：若余额大于 0，调用 `_transfer(token, owner, amount)` 将粉尘划转给唯一受益人 owner，使合约恢复零资产基线；触发 `Swept(token, owner, amount)` 事件。
+3. **原有保护未被放宽核验**：
+   - 零交易资产基线：100% 保持；
+   - 固定市场与退出路径：100% 保持；
+   - Immutable Owner：100% 保持；
+   - 会话回调校验：100% 保持；
+   - 精确偿债与最低利润校验：100% 保持；
+   - 外部协议 10 合约代码身份（`targetCodeIdentity`）校验：100% 保持。
+
+---
+
+### 4. 测试套件执行结果（全部 Exit 0）
+
+#### 4.1 离线合成测试（22 项全部 PASS，Exit 0，耗时 0.50s）
+- **反例 1（非 owner 调用被拒）**：`test_sweep_unauthorizedCallerReverts` -> `revert Unauthorized()`
+- **反例 2（清算过程中调用被拒）**：
+  - `test_sweep_inSessionAwaitingCallbackReverts` -> `revert InvalidSession()`
+  - `test_sweep_inSessionCallbackRunningReverts` -> `revert InvalidSession()`
+- **反例 3（非预期代币调用的行为）**：`test_sweep_unexpectedTokenReverts` -> `revert InvalidParameters()`（针对零地址、随机代币、协议非资产合约等显式拒绝）
+- **反例 4（跨链调用被拒）**：`test_sweep_wrongChainFails` -> `revert WrongChain()`
+- **正例功能（粉尘清理与事件）**：`test_sweep_cleansDustForEachAssetAndEmitsEvent` -> 四种资产粉尘分别转出给 owner，合约余额归零，零余额调用安全返回 0
+- **完整 DoS 解除验证**：`test_sweep_resolvesDustDosAndEnablesSubsequentExecution` -> 模拟打入 1 wei 粉尘导致 `PreexistingBalance` DoS；owner 调用 `sweep` 清理；后续清算正常执行完成，利润如数到账，各资产归零！
+- **原版全部 15 项离线控制流/报价测试**：全部保持 PASS。
+
+#### 4.2 真实状态 Fork 测试（家庭节点 `192.168.3.111:8547`，6 项独立进程全部 Exit 0）
+1. `test_realZeroAssetsClosurePaysOwner`: **exit 0** (0.89s, 业务净利润 667.91 USDG)
+2. `test_realSweepProtectionAndZeroAssetsClosure`: **exit 0** (0.92s, 验证真实链上状态下 `sweep` 非 owner 拒绝、非预期代币拒绝、零余额行为及真实清算闭环)
+3. `test_realProfitMinimumOrUnderlyingFailureRollsBack`: **exit 0** (0.89s)
+4. `test_realAlreadyLiquidatedOrHealthyFails`: **exit 0** (0.64s)
+5. `test_realPreviousBlockReachabilityDiagnostic`: **exit 0** (0.67s)
+6. `test_realTimeOnlyReachabilityDiagnostic`: **exit 0** (0.75s)
+
+TASK_STATUS: DONE
+agy_rc=0

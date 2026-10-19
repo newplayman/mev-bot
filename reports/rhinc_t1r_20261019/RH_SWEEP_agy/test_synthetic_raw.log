@@ -1,0 +1,1558 @@
+=== Command ===
+forge test --root /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/rh-synth-gczi6arg --contracts /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/contracts/RhMorphoWwsNetExecutorSweep.sol --out /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/rh-synth-gczi6arg/out --cache-path /var/folders/nh/kqbybfnx7lj9krdgf46js6_r0000gn/T/rh-synth-gczi6arg/cache --use /Users/bendu/.local/bin/solc --offline --no-storage-caching --match-contract RhMorphoWwsNetExecutorSweepSyntheticTest|RhGasUsdQuoteOfflineTest -vvvv
+
+=== Exit Code: 0 (elapsed 0.50s) ===
+
+=== STDOUT ===
+Compiling 4 files with Solc 0.8.26
+Solc 0.8.26 finished in 194.00ms
+Compiler run successful!
+
+Ran 2 tests for /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/tests/rh_incremental/RhMorphoWwsNetExecutor.t.sol:RhGasUsdQuoteOfflineTest
+[PASS] test_quoteCallbackRejectsForgedSender() (gas: 567765)
+Traces:
+  [567765] RhGasUsdQuoteOfflineTest::test_quoteCallbackRejectsForgedSender()
+    ├─ [529560] → new RhGasUsdQuote@0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f
+    │   └─ ← [Return] 2645 bytes of code
+    ├─ [0] VM::expectRevert(UnauthorizedCallback())
+    │   └─ ← [Return]
+    ├─ [900] RhGasUsdQuote::uniswapV3SwapCallback(-1, 1, 0x0000000000000000000000000000000000000000000000000000000000000001) [staticcall]
+    │   └─ ← [Revert] UnauthorizedCallback()
+    └─ ← [Stop]
+
+[PASS] test_quoteCallbackRejectsPoolWithoutActiveRequest() (gas: 571357)
+Traces:
+  [571357] RhGasUsdQuoteOfflineTest::test_quoteCallbackRejectsPoolWithoutActiveRequest()
+    ├─ [529560] → new RhGasUsdQuote@0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f
+    │   └─ ← [Return] 2645 bytes of code
+    ├─ [357] RhGasUsdQuote::POOL() [staticcall]
+    │   └─ ← [Return] 0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca
+    ├─ [0] VM::prank(0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca)
+    │   └─ ← [Return]
+    ├─ [0] VM::expectRevert(InvalidQuoteContext())
+    │   └─ ← [Return]
+    ├─ [3089] RhGasUsdQuote::uniswapV3SwapCallback(-1, 1, 0x0000000000000000000000000000000000000000000000000000000000000001) [staticcall]
+    │   └─ ← [Revert] InvalidQuoteContext()
+    └─ ← [Stop]
+
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 8.71ms (8.03ms CPU time)
+
+Ran 2 tests for /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/tests/rh_incremental/RhMorphoWwsNetExecutorSweep.t.sol:RhGasUsdQuoteOfflineTest
+[PASS] test_quoteCallbackRejectsForgedSender() (gas: 567765)
+Traces:
+  [567765] RhGasUsdQuoteOfflineTest::test_quoteCallbackRejectsForgedSender()
+    ├─ [529560] → new RhGasUsdQuote@0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f
+    │   └─ ← [Return] 2645 bytes of code
+    ├─ [0] VM::expectRevert(UnauthorizedCallback())
+    │   └─ ← [Return]
+    ├─ [900] RhGasUsdQuote::uniswapV3SwapCallback(-1, 1, 0x0000000000000000000000000000000000000000000000000000000000000001) [staticcall]
+    │   └─ ← [Revert] UnauthorizedCallback()
+    └─ ← [Stop]
+
+[PASS] test_quoteCallbackRejectsPoolWithoutActiveRequest() (gas: 571357)
+Traces:
+  [571357] RhGasUsdQuoteOfflineTest::test_quoteCallbackRejectsPoolWithoutActiveRequest()
+    ├─ [529560] → new RhGasUsdQuote@0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f
+    │   └─ ← [Return] 2645 bytes of code
+    ├─ [357] RhGasUsdQuote::POOL() [staticcall]
+    │   └─ ← [Return] 0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca
+    ├─ [0] VM::prank(0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca)
+    │   └─ ← [Return]
+    ├─ [0] VM::expectRevert(InvalidQuoteContext())
+    │   └─ ← [Return]
+    ├─ [3089] RhGasUsdQuote::uniswapV3SwapCallback(-1, 1, 0x0000000000000000000000000000000000000000000000000000000000000001) [staticcall]
+    │   └─ ← [Revert] InvalidQuoteContext()
+    └─ ← [Stop]
+
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 8.76ms (8.04ms CPU time)
+
+Ran 20 tests for /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/tests/rh_incremental/RhMorphoWwsNetExecutorSweep.t.sol:RhMorphoWwsNetExecutorSweepSyntheticTest
+[PASS] test_SYNTHETIC_callbackPayloadTamperFails() (gas: 198318)
+Traces:
+  [198318] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_callbackPayloadTamperFails()
+    ├─ [22580] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::setMode(3)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(InvalidSession())
+    │   └─ ← [Return]
+    ├─ [163637] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [25812] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [1436] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x0000000000000000000000000000000000000000000000000000000000000000)
+    │   │   │   └─ ← [Revert] InvalidSession()
+    │   │   └─ ← [Revert] InvalidSession()
+    │   └─ ← [Revert] InvalidSession()
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_competitionOrHealthyPositionFails() (gas: 181014)
+Traces:
+  [181014] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_competitionOrHealthyPositionFails()
+    ├─ [22580] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::setMode(2)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(custom error 0xf4844814)
+    │   └─ ← [Return]
+    ├─ [139474] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1637] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   └─ ← [Revert] NOT_LIQUIDATABLE_OR_ALREADY_LIQUIDATED
+    │   └─ ← [Revert] NOT_LIQUIDATABLE_OR_ALREADY_LIQUIDATED
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_duplicateCallbackFails() (gas: 513229)
+Traces:
+  [513229] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_duplicateCallbackFails()
+    ├─ [22580] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::setMode(4)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(InvalidSession())
+    │   └─ ← [Return]
+    ├─ [478547] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [340722] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [314410] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [41475] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   ├─ [27433] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 86520235860 [8.652e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [1052] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   └─ ← [Revert] InvalidSession()
+    │   │   └─ ← [Revert] InvalidSession()
+    │   └─ ← [Revert] InvalidSession()
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_payoutFailureRollsBackDebtAndProfit() (gas: 471256)
+Traces:
+  [570756] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_payoutFailureRollsBackDebtAndProfit()
+    ├─ [25579] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::setPayoutBehavior(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], true, 0)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(custom error 0xf4844814)
+    │   └─ ← [Return]
+    ├─ [521402] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [365982] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [312410] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [39475] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   ├─ [25433] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 86520235860 [8.652e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [25737] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   └─ ← [Return] true
+    │   │   └─ ← [Return] 100000000 [1e8], 1000000000 [1e9]
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ [1108] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1353] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 85520235860 [8.552e10])
+    │   │   └─ ← [Revert] PAYOUT_REJECTED
+    │   └─ ← [Revert] PAYOUT_REJECTED
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_preexistingBalanceRejectedForEachAsset() (gas: 12067424)
+Traces:
+  [12067424] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_preexistingBalanceRejectedForEachAsset()
+    ├─ [2943277] → new RhMorphoWwsNetExecutorSweep@0x1d1499e622D69689cdf9004d05Ec547d650Ff211
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   └─ ← [Return] 14481 bytes of code
+    ├─ [23086] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::mint(RhMorphoWwsNetExecutorSweep: [0x1d1499e622D69689cdf9004d05Ec547d650Ff211], 1)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectPartialRevert(0x46dd3267)
+    │   └─ ← [Return]
+    ├─ [23595] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0x1d1499e622D69689cdf9004d05Ec547d650Ff211]) [staticcall]
+    │   │   └─ ← [Return] 1
+    │   └─ ← [Revert] PreexistingBalance(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 1)
+    ├─ [2918277] → new RhMorphoWwsNetExecutorSweep@0xA4AD4f68d0b91CFD19687c881e50f3A00242828c
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   └─ ← [Return] 14481 bytes of code
+    ├─ [23086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xA4AD4f68d0b91CFD19687c881e50f3A00242828c], 1)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectPartialRevert(0x46dd3267)
+    │   └─ ← [Return]
+    ├─ [27151] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xA4AD4f68d0b91CFD19687c881e50f3A00242828c]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xA4AD4f68d0b91CFD19687c881e50f3A00242828c]) [staticcall]
+    │   │   └─ ← [Return] 1
+    │   └─ ← [Revert] PreexistingBalance(0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, 1)
+    ├─ [2918277] → new RhMorphoWwsNetExecutorSweep@0x03A6a84cD762D9707A21605b548aaaB891562aAb
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   └─ ← [Return] 14481 bytes of code
+    ├─ [23086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0x03A6a84cD762D9707A21605b548aaaB891562aAb], 1)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectPartialRevert(0x46dd3267)
+    │   └─ ← [Return]
+    ├─ [30706] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0x03A6a84cD762D9707A21605b548aaaB891562aAb]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0x03A6a84cD762D9707A21605b548aaaB891562aAb]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0x03A6a84cD762D9707A21605b548aaaB891562aAb]) [staticcall]
+    │   │   └─ ← [Return] 1
+    │   └─ ← [Revert] PreexistingBalance(0xb773ec2C326B7f98a5a83fc098825492F020a4c7, 1)
+    ├─ [2918277] → new RhMorphoWwsNetExecutorSweep@0xD6BbDE9174b1CdAa358d2Cf4D57D1a9F7178FBfF
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   └─ ← [Return] 14481 bytes of code
+    ├─ [23086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xD6BbDE9174b1CdAa358d2Cf4D57D1a9F7178FBfF], 1)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectPartialRevert(0x46dd3267)
+    │   └─ ← [Return]
+    ├─ [34261] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xD6BbDE9174b1CdAa358d2Cf4D57D1a9F7178FBfF]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xD6BbDE9174b1CdAa358d2Cf4D57D1a9F7178FBfF]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xD6BbDE9174b1CdAa358d2Cf4D57D1a9F7178FBfF]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xD6BbDE9174b1CdAa358d2Cf4D57D1a9F7178FBfF]) [staticcall]
+    │   │   └─ ← [Return] 1
+    │   └─ ← [Revert] PreexistingBalance(0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf, 1)
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_profitThresholdRollsBackEverything() (gas: 453502)
+Traces:
+  [553002] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_profitThresholdRollsBackEverything()
+    ├─ [0] VM::expectPartialRevert(0xc6ef2fc0)
+    │   └─ ← [Return]
+    ├─ [524294] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 115792089237316195423570985008687907853269984665640564039457584007913129639935 [1.157e77])
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [367982] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x72d8620eea27a568ab2efe78bc3b7e0ce3ddd4850e820eeec0d369a3c6c8cd40)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [314410] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x72d8620eea27a568ab2efe78bc3b7e0ce3ddd4850e820eeec0d369a3c6c8cd40)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [41475] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   ├─ [27433] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 86520235860 [8.652e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [25737] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   └─ ← [Return] true
+    │   │   └─ ← [Return] 100000000 [1e8], 1000000000 [1e9]
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ [1108] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   └─ ← [Revert] ProfitBelowMinimum(85520235860 [8.552e10], 115792089237316195423570985008687907853269984665640564039457584007913129639935 [1.157e77])
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2471] RhMorphoWwsNetExecutorSweep::executionNonce() [staticcall]
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_taxedPayoutRollsBackDebtAndProfit() (gas: 493520)
+Traces:
+  [612920] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_taxedPayoutRollsBackDebtAndProfit()
+    ├─ [45479] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::setPayoutBehavior(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], false, 100)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(PayoutMismatch())
+    │   └─ ← [Return]
+    ├─ [547155] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [365982] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [312410] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [39475] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   ├─ [25433] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 86520235860 [8.652e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [25737] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   └─ ← [Return] true
+    │   │   └─ ← [Return] 100000000 [1e8], 1000000000 [1e9]
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ [1108] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [23546] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 85520235860 [8.552e10])
+    │   │   └─ ← [Return] true
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 84665033502 [8.466e10]
+    │   └─ ← [Revert] PayoutMismatch()
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_unrepaidDebtRollsBack() (gas: 451755)
+Traces:
+  [531355] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_unrepaidDebtRollsBack()
+    ├─ [22580] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::setMode(1)
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(DebtNotRepaid())
+    │   └─ ← [Return]
+    ├─ [480235] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [339304] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [314410] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [41475] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   ├─ [27433] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 86520235860 [8.652e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   └─ ← [Return] 100000000 [1e8], 1000000000 [1e9]
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   └─ ← [Revert] DebtNotRepaid()
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [2574] RhMorphoWwsNetExecutorSweep::session() [staticcall]
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_SYNTHETIC_zeroAssetClosureWithActualTaxInput() (gas: 458615)
+Traces:
+  [578534] RhMorphoWwsNetExecutorSweepSyntheticTest::test_SYNTHETIC_zeroAssetClosureWithActualTaxInput()
+    ├─ [555951] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [367982] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [314410] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [41475] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   ├─ [27433] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 86520235860 [8.652e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [25737] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   └─ ← [Return] true
+    │   │   └─ ← [Return] 100000000 [1e8], 1000000000 [1e9]
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ [1108] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [22633] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 85520235860 [8.552e10])
+    │   │   └─ ← [Return] true
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ emit Executed(borrower: 0x0000000000000000000000000000000000001234, repaidShares: 100, collateralReceived: 100000000 [1e8], netSent: 100000000 [1e8], pairReceived: 95000000 [9.5e7], debtPaid: 1000000000 [1e9], usdOutput: 86520235860 [8.652e10], usdProfit: 85520235860 [8.552e10])
+    │   └─ ← [Return] 85520235860 [8.552e10]
+    ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 85520235860 [8.552e10]
+    ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   └─ ← [Return] 1000000000 [1e9]
+    ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [574] RhMorphoWwsNetExecutorSweep::session() [staticcall]
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_forgedCallback() (gas: 9779)
+Traces:
+  [9779] RhMorphoWwsNetExecutorSweepSyntheticTest::test_forgedCallback()
+    ├─ [0] VM::expectRevert(Unauthorized())
+    │   └─ ← [Return]
+    ├─ [788] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1, 0x0000000000000000000000000000000000000000000000000000000000000000)
+    │   └─ ← [Revert] Unauthorized()
+    └─ ← [Stop]
+
+[PASS] test_morphoCallbackWithoutSession() (gas: 12641)
+Traces:
+  [12641] RhMorphoWwsNetExecutorSweepSyntheticTest::test_morphoCallbackWithoutSession()
+    ├─ [0] VM::prank(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010)
+    │   └─ ← [Return]
+    ├─ [0] VM::expectRevert(InvalidSession())
+    │   └─ ← [Return]
+    ├─ [3052] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1, 0x0000000000000000000000000000000000000000000000000000000000000000)
+    │   └─ ← [Revert] InvalidSession()
+    └─ ← [Stop]
+
+[PASS] test_sweep_cleansDustForEachAssetAndEmitsEvent() (gas: 229107)
+Traces:
+  [291649] RhMorphoWwsNetExecutorSweepSyntheticTest::test_sweep_cleansDustForEachAssetAndEmitsEvent()
+    ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [23086] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 42)
+    │   └─ ← [Stop]
+    ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [31977] RhMorphoWwsNetExecutorSweep::sweep(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168)
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 42
+    │   ├─ [24633] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 42)
+    │   │   └─ ← [Return] true
+    │   ├─ emit Swept(token: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 42)
+    │   └─ ← [Return] 42
+    ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [4491] RhMorphoWwsNetExecutorSweep::sweep(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168)
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ emit Swept(token: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 0)
+    │   └─ ← [Return] 0
+    ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [23086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 42)
+    │   └─ ← [Stop]
+    ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [30003] RhMorphoWwsNetExecutorSweep::sweep(0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA)
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 42
+    │   ├─ [24633] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 42)
+    │   │   └─ ← [Return] true
+    │   ├─ emit Swept(token: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 42)
+    │   └─ ← [Return] 42
+    ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [4517] RhMorphoWwsNetExecutorSweep::sweep(0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA)
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ emit Swept(token: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 0)
+    │   └─ ← [Return] 0
+    ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [23086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 42)
+    │   └─ ← [Stop]
+    ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [30029] RhMorphoWwsNetExecutorSweep::sweep(0xb773ec2C326B7f98a5a83fc098825492F020a4c7)
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 42
+    │   ├─ [24633] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 42)
+    │   │   └─ ← [Return] true
+    │   ├─ emit Swept(token: 0xb773ec2C326B7f98a5a83fc098825492F020a4c7, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 42)
+    │   └─ ← [Return] 42
+    ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [4543] RhMorphoWwsNetExecutorSweep::sweep(0xb773ec2C326B7f98a5a83fc098825492F020a4c7)
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ emit Swept(token: 0xb773ec2C326B7f98a5a83fc098825492F020a4c7, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 0)
+    │   └─ ← [Return] 0
+    ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [23086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 42)
+    │   └─ ← [Stop]
+    ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [30078] RhMorphoWwsNetExecutorSweep::sweep(0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf)
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 42
+    │   ├─ [24656] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 42)
+    │   │   └─ ← [Return] true
+    │   ├─ emit Swept(token: 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 42)
+    │   └─ ← [Return] 42
+    ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   └─ ← [Return] 42
+    ├─ [4569] RhMorphoWwsNetExecutorSweep::sweep(0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf)
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ emit Swept(token: 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 0)
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_sweep_inSessionAwaitingCallbackReverts() (gas: 198724)
+Traces:
+  [198724] RhMorphoWwsNetExecutorSweepSyntheticTest::test_sweep_inSessionAwaitingCallbackReverts()
+    ├─ [22580] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::setMode(5)
+    │   └─ ← [Stop]
+    ├─ [22637] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::setReentrancyTarget(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598])
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(InvalidSession())
+    │   └─ ← [Return]
+    ├─ [140723] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2898] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [715] RhMorphoWwsNetExecutorSweep::sweep(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168)
+    │   │   │   └─ ← [Revert] InvalidSession()
+    │   │   └─ ← [Revert] InvalidSession()
+    │   └─ ← [Revert] InvalidSession()
+    └─ ← [Stop]
+
+[PASS] test_sweep_inSessionCallbackRunningReverts() (gas: 382394)
+Traces:
+  [382394] RhMorphoWwsNetExecutorSweepSyntheticTest::test_sweep_inSessionCallbackRunningReverts()
+    ├─ [22682] 0x59F95461E68e0c77605299791E1449f175165B54::setReentrancyTarget(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598])
+    │   └─ ← [Stop]
+    ├─ [0] VM::expectRevert(InvalidSession())
+    │   └─ ← [Return]
+    ├─ [347492] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [209667] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [183305] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [2507] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [715] RhMorphoWwsNetExecutorSweep::sweep(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168)
+    │   │   │   │   │   └─ ← [Revert] InvalidSession()
+    │   │   │   │   └─ ← [Revert] InvalidSession()
+    │   │   │   └─ ← [Revert] InvalidSession()
+    │   │   └─ ← [Revert] InvalidSession()
+    │   └─ ← [Revert] InvalidSession()
+    └─ ← [Stop]
+
+[PASS] test_sweep_resolvesDustDosAndEnablesSubsequentExecution() (gas: 834800)
+Traces:
+  [1048766] RhMorphoWwsNetExecutorSweepSyntheticTest::test_sweep_resolvesDustDosAndEnablesSubsequentExecution()
+    ├─ [555951] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [3170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [367982] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [314410] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0x3a4516be473b03d0d5e3abab892dc1ec5eaa920cadfd00c2134f1c920beac779)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [51190] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [27737] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [2917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12], 1000000000 [1e9], 0
+    │   │   │   ├─ [2801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   ├─ [2801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000000 [1e12]
+    │   │   │   ├─ [7725] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [41475] 0x59F95461E68e0c77605299791E1449f175165B54::swap(86520235860 [8.652e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   ├─ [27433] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 86520235860 [8.652e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 86520235860 [8.652e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [25737] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   └─ ← [Return] true
+    │   │   └─ ← [Return] 100000000 [1e8], 1000000000 [1e9]
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ [1108] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [22633] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 85520235860 [8.552e10])
+    │   │   └─ ← [Return] true
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ emit Executed(borrower: 0x0000000000000000000000000000000000001234, repaidShares: 100, collateralReceived: 100000000 [1e8], netSent: 100000000 [1e8], pairReceived: 95000000 [9.5e7], debtPaid: 1000000000 [1e9], usdOutput: 86520235860 [8.652e10], usdProfit: 85520235860 [8.552e10])
+    │   └─ ← [Return] 85520235860 [8.552e10]
+    ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 1)
+    │   └─ ← [Stop]
+    ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 1
+    ├─ [0] VM::expectPartialRevert(0x46dd3267)
+    │   └─ ← [Return]
+    ├─ [23151] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 1
+    │   └─ ← [Revert] PreexistingBalance(0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, 1)
+    ├─ [32003] RhMorphoWwsNetExecutorSweep::sweep(0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA)
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 1
+    │   ├─ [26633] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 1)
+    │   │   └─ ← [Return] true
+    │   ├─ emit Swept(token: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, recipient: RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], amount: 1)
+    │   └─ ← [Return] 1
+    ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [392351] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   ├─ [1565] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::idToMarketParams(0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589) [staticcall]
+    │   │   └─ ← [Return] MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] })
+    │   ├─ [425] 0x59F95461E68e0c77605299791E1449f175165B54::token0() [staticcall]
+    │   │   └─ ← [Return] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+    │   ├─ [424] 0x59F95461E68e0c77605299791E1449f175165B54::token1() [staticcall]
+    │   │   └─ ← [Return] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf
+    │   ├─ [402] 0x59F95461E68e0c77605299791E1449f175165B54::factory() [staticcall]
+    │   │   └─ ← [Return] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f
+    │   ├─ [965] 0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f::getPair(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf) [staticcall]
+    │   │   └─ ← [Return] 0x59F95461E68e0c77605299791E1449f175165B54
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 85520235860 [8.552e10]
+    │   ├─ [289282] 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010::liquidate(MarketParams({ loanToken: 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, collateralToken: 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA, oracle: 0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16, irm: 0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1, lltv: 625000000000000000 [6.25e17] }), 0x0000000000000000000000000000000000001234, 0, 100, 0xa0ea3937ba4a89fd792949eba032823c4c4d29f217cf092f0d3ef1f4d9cb6391)
+    │   │   ├─ [21086] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [259610] RhMorphoWwsNetExecutorSweep::onMorphoLiquidate(1000000000 [1e9], 0xa0ea3937ba4a89fd792949eba032823c4c4d29f217cf092f0d3ef1f4d9cb6391)
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [23132] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::unwrap(100000000 [1e8])
+    │   │   │   │   ├─ [21086] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [21008] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [27290] 0xB078cc304A0B264C5F3680DC0488954ACcd02E87::unstake(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   ├─ [3837] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [21086] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::mint(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 100000000 [1e8])
+    │   │   │   │   │   └─ ← [Stop]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 100000000 [1e8]
+    │   │   │   ├─ [917] 0x59F95461E68e0c77605299791E1449f175165B54::getReserves() [staticcall]
+    │   │   │   │   └─ ← [Return] 913479764140 [9.134e11], 1095000000 [1.095e9], 0
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1095000000 [1.095e9]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 913479764140 [9.134e11]
+    │   │   │   ├─ [2925] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::transfer(0x59F95461E68e0c77605299791E1449f175165B54, 100000000 [1e8])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   └─ ← [Return] 1190000000 [1.19e9]
+    │   │   │   ├─ [31875] 0x59F95461E68e0c77605299791E1449f175165B54::swap(72723497527 [7.272e10], 0, RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x)
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1190000000 [1.19e9]
+    │   │   │   │   ├─ [22633] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 72723497527 [7.272e10])
+    │   │   │   │   │   └─ ← [Return] true
+    │   │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 840756266613 [8.407e11]
+    │   │   │   │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(0x59F95461E68e0c77605299791E1449f175165B54) [staticcall]
+    │   │   │   │   │   └─ ← [Return] 1190000000 [1.19e9]
+    │   │   │   │   └─ ← [Stop]
+    │   │   │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   │   │   └─ ← [Return] 72723497527 [7.272e10]
+    │   │   │   ├─ [21008] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   │   └─ ← [Return] true
+    │   │   │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   │   │   └─ ← [Return] 1000000000 [1e9]
+    │   │   │   └─ ← [Stop]
+    │   │   ├─ [3837] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transferFrom(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 1000000000 [1e9])
+    │   │   │   └─ ← [Return] true
+    │   │   └─ ← [Return] 100000000 [1e8], 1000000000 [1e9]
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 71723497527 [7.172e10]
+    │   ├─ [1108] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::approve(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [1108] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::approve(0xB078cc304A0B264C5F3680DC0488954ACcd02E87, 0)
+    │   │   └─ ← [Return] true
+    │   ├─ [1170] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::allowance(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598], 0xB078cc304A0B264C5F3680DC0488954ACcd02E87) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [2733] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::transfer(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496], 71723497527 [7.172e10])
+    │   │   └─ ← [Return] true
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   │   └─ ← [Return] 0
+    │   ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweepSyntheticTest: [0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496]) [staticcall]
+    │   │   └─ ← [Return] 157243733387 [1.572e11]
+    │   ├─ emit Executed(borrower: 0x0000000000000000000000000000000000001234, repaidShares: 100, collateralReceived: 100000000 [1e8], netSent: 100000000 [1e8], pairReceived: 95000000 [9.5e7], debtPaid: 1000000000 [1e9], usdOutput: 72723497527 [7.272e10], usdProfit: 71723497527 [7.172e10])
+    │   └─ ← [Return] 71723497527 [7.172e10]
+    ├─ [801] 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0xb773ec2C326B7f98a5a83fc098825492F020a4c7::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    ├─ [801] 0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf::balanceOf(RhMorphoWwsNetExecutorSweep: [0xa0Cb889707d426A7A386870A03bc70d1b0697598]) [staticcall]
+    │   └─ ← [Return] 0
+    └─ ← [Stop]
+
+[PASS] test_sweep_unauthorizedCallerReverts() (gas: 11788)
+Traces:
+  [11788] RhMorphoWwsNetExecutorSweepSyntheticTest::test_sweep_unauthorizedCallerReverts()
+    ├─ [0] VM::prank(0x0000000000000000000000000000000000005555)
+    │   └─ ← [Return]
+    ├─ [0] VM::expectRevert(Unauthorized())
+    │   └─ ← [Return]
+    ├─ [2749] RhMorphoWwsNetExecutorSweep::sweep(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168)
+    │   └─ ← [Revert] Unauthorized()
+    └─ ← [Stop]
+
+[PASS] test_sweep_unexpectedTokenReverts() (gas: 27805)
+Traces:
+  [27805] RhMorphoWwsNetExecutorSweepSyntheticTest::test_sweep_unexpectedTokenReverts()
+    ├─ [0] VM::expectRevert(InvalidParameters())
+    │   └─ ← [Return]
+    ├─ [2950] RhMorphoWwsNetExecutorSweep::sweep(0x0000000000000000000000000000000000000000)
+    │   └─ ← [Revert] InvalidParameters()
+    ├─ [0] VM::expectRevert(InvalidParameters())
+    │   └─ ← [Return]
+    ├─ [2950] RhMorphoWwsNetExecutorSweep::sweep(0x111122223333444455556666777788889999aAaa)
+    │   └─ ← [Revert] InvalidParameters()
+    ├─ [0] VM::expectRevert(InvalidParameters())
+    │   └─ ← [Return]
+    ├─ [2950] RhMorphoWwsNetExecutorSweep::sweep(0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010)
+    │   └─ ← [Revert] InvalidParameters()
+    ├─ [0] VM::expectRevert(InvalidParameters())
+    │   └─ ← [Return]
+    ├─ [2950] RhMorphoWwsNetExecutorSweep::sweep(0x59F95461E68e0c77605299791E1449f175165B54)
+    │   └─ ← [Revert] InvalidParameters()
+    └─ ← [Stop]
+
+[PASS] test_sweep_wrongChainFails() (gas: 11964)
+Traces:
+  [11964] RhMorphoWwsNetExecutorSweepSyntheticTest::test_sweep_wrongChainFails()
+    ├─ [0] VM::chainId(1)
+    │   └─ ← [Return]
+    ├─ [0] VM::expectRevert(WrongChain())
+    │   └─ ← [Return]
+    ├─ [2771] RhMorphoWwsNetExecutorSweep::sweep(0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168)
+    │   └─ ← [Revert] WrongChain()
+    └─ ← [Stop]
+
+[PASS] test_unauthorizedCaller() (gas: 10424)
+Traces:
+  [10424] RhMorphoWwsNetExecutorSweepSyntheticTest::test_unauthorizedCaller()
+    ├─ [0] VM::prank(0x0000000000000000000000000000000000005555)
+    │   └─ ← [Return]
+    ├─ [0] VM::expectRevert(Unauthorized())
+    │   └─ ← [Return]
+    ├─ [918] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   └─ ← [Revert] Unauthorized()
+    └─ ← [Stop]
+
+[PASS] test_wrongChainFails() (gas: 10591)
+Traces:
+  [10591] RhMorphoWwsNetExecutorSweepSyntheticTest::test_wrongChainFails()
+    ├─ [0] VM::chainId(1)
+    │   └─ ← [Return]
+    ├─ [0] VM::expectRevert(WrongChain())
+    │   └─ ← [Return]
+    ├─ [940] RhMorphoWwsNetExecutorSweep::execute(0x0000000000000000000000000000000000001234, 100, 1)
+    │   └─ ← [Revert] WrongChain()
+    └─ ← [Stop]
+
+Suite result: ok. 20 passed; 0 failed; 0 skipped; finished in 10.42ms (9.02ms CPU time)
+
+Ran 3 test suites in 25.78ms (27.89ms CPU time): 24 tests passed, 0 failed, 0 skipped (24 total tests)
+
+
+=== STDERR ===
+
