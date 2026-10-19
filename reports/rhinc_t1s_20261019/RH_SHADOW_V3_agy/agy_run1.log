@@ -1,0 +1,3 @@
+error: agent executor error: generating and executing: iterateResponseStream: invalid stream chunk: event: error
+data: {"error":{"code":500,"message":"Internal error encountered.","status":"INTERNAL"}}
+AGY_ERROR: {"short_error":"agent executor error: generating and executing: iterateResponseStream: invalid stream chunk: event: error\ndata: {\"error\":{\"code\":500,\"message\":\"Internal error encountered.\",\"status\":\"INTERNAL\"}}","status":"UNKNOWN","error_code":2,"code_kind":"grpc","retryable":false,"error_id":"2f874d7b-932d-431e-b04f-71b58bfb5ca3-44"}

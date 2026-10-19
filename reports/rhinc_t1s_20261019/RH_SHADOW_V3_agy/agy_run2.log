@@ -1,0 +1,9 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+正在远端执行清算窗口抓取回放测试（`--capture-test-block 86652474`），窗口包含 41 个块的 callTracer、完整块和回执数据，正在等待其完成...
+已启动事件块 86652474 的边界窗口回放抓取测试，抓取范围为 [86652444..86652484]（共 41 个块），每个块将获取 callTracer 跟踪、完整交易明细及收据，正在等待抓取完成并落盘。
+实测 A 正在运行中（`--head-timing-only --duration 600`，持续 10 分钟）：
+- 已通过 WebSocket (`ws://127.0.0.1:8548`) 成功订阅 `newHeads`。
+- 本机 NTP 同步确认正常（`NTPSynchronized=yes`），已记录至 `clock_sync_host.jsonl`。
+- 当前正在以每秒采样的方式收集“每秒首块”（First-of-Second）到达延迟，初步统计显示样本数正常递增，中位数约 450ms，来源严格为 `ws`。
+- 任务执行完毕后系统将自动唤醒。
+已启动实测 B（`python3 rh_shadow_observer_v3.py --rounds 2`），程序正在进行 2 轮全市场（83 个 Morpho 市场及关联活跃借款人）的观测、预测、粉尘过滤、去重以及快车道/前向捕获逻辑，预计耗时约 6~7 分钟，执行完成后系统将自动唤醒。
