@@ -1,0 +1,79 @@
+I have launched the comprehensive liquidation collection and recall analysis script `collect_base_recall.py` on the Base mainnet across blocks 52672087 to chain head (covering 2026-10-16T06:52:00Z to present). I am awaiting the execution completion to verify outputs and finalize the report.
+正在执行链上全量 Liquidate 事件扫描，等待采集脚本执行完毕。
+采集已完成过半（超过75段），正在高速抓取后续区块段。
+进度更新：已完成90个分段，继续无缺口向链头推进。
+扫描接近末尾（目标138段，已达90段），继续等待完成。
+分段扫描已进入最后30段，等待最终富化与报告生成完成。
+已达120分段，发现176笔清算事件，即将完成分段扫描进入收尾。
+分段连续性核验已通过（138段零缺段），正在补齐176笔清算的receipt与优先费数据。
+数据补齐中，请稍候。
+# Base Morpho 真实清算事件全量采集与召回基准交付
+
+所有采集任务、零缺段验证及统计分析已全部执行完毕，交付物文件已完整落盘并完成一致性验证。
+
+---
+
+## 1. 核心出处凭证与起止定义
+
+- **Morpho Blue 合约**: `0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb`
+  - 出处文件: `tools/base_liq/research/g4_s0_recall.py#L37`、`tools/base_liq/sender/s1_config.live.json#L12`、`tools/base_liq/sender/crash_gate.py#L19`
+- **Liquidate 事件 Topic0**: `0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41`
+  - 出处文件: `tools/base_liq/research/g4_s0_recall.py#L38`（`Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)`）
+- **S0 监控市场清单（30 个）**:
+  - 出处文件: `tools/base_liq/research/fixtures/p7v3_approved_oracle_markets.json`（由 `tools/base_liq/research/test_p7v3_oracle_alignment.py#L21` 约束为 30 个 Approved 市场）
+- **全量市场数基准（约 241 个，当前存量 364 个）**:
+  - 出处文件: `tools/base_liq/research/g1_hf_evaluation.py#L622,L689-L693`、`tools/base_liq/research/dump_runtime_markets.py`
+- **二分法定位起止块**:
+  - 起始目标时间戳: `2026-10-16T06:52:00Z` (`1792133520`)
+  - 前置块: `#52672086`，时间戳 `1792133519` (`06:51:59Z`)
+  - **起始采集块**: `#52672087`，时间戳 `1792133521` (`06:52:01Z`)，Hash: `0x67542a9b0eac8f690b136c3e3df90bd5507ad8569053a35efbede6efe5956a6b`
+  - **终止最新块**: `#52810123`，时间戳 `1792409593` (`2026-10-19T11:33:13Z`)，Hash: `0x93aef682897b119779bfc05a4b2b64a3350db60ced4fe43d9d5ccbcba11b6466`
+  - 总区块跨度: **`138,037`** 个块
+
+---
+
+## 2. 交付文件清单
+
+所有产出已固化至 `reports/rhinc_t1r_20261019/BASE_RECALL/` 目录：
+
+1. **综合分析与审计报告**: [REPORT_BASE_RECALL_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_RECALL/REPORT_BASE_RECALL_CN.md)
+2. **全量清算明细**: [base_liquidations.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_RECALL/base_liquidations.jsonl) (共 176 笔，包含块号、时间戳、tx、tx_index、log_index、market_id、borrower、repaid_assets/shares、seized_assets、caller、tx_from、baseFee、effectiveGasPrice 及 priority_fee)
+3. **分段覆盖与连续性凭证**: [coverage_segments.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_RECALL/coverage_segments.json) (共 139 段，严格零缺段 `gapless: true`)
+4. **RPC 访问与限额日志**: [rpc_log.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_RECALL/rpc_log.jsonl) (共 374 次请求与响应审计记录)
+5. **验证脚本输出存档**: [verification_summary.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_RECALL/verification_summary.txt)
+
+---
+
+## 3. 分类统计与关键发现速览
+
+> **口径提示**：以下数据均为 Base 链上竞争者的真实历史成交，不属于我方收益；不评估我方可得收益，不包含执行方案与出价建议。
+
+- **总笔数**: `176` 笔 Liquidate 事件，分布于 `38` 笔交易中。
+- **市场归属**:
+  - 我方 S0 注册表 (30 个 Approved 市场): **`4`** 笔 (2.3%)，涉及 `USDC / cbETH` (3 笔) 和 `USDC / WETH` (1 笔)。
+  - 落在 241 全量市场但未纳入 S0: **`172`** 笔 (97.7%)，主要由 `USDC / cbXRP` (115 笔)、`USDC / cbDOGE` (28 笔)、`USDC / cbADA` (14 笔) 贡献。
+  - 外部未知市场: **`0`** 笔。
+- **按日分布 (UTC)**:
+  - `2026-10-16` (06:52 起): 5 笔
+  - `2026-10-17`: 68 笔
+  - `2026-10-18`: 103 笔
+- **清算方集中度 (Top 3)**:
+  - Caller: Top 1 (`0x8b61...`) 47.7%，Top 2 (`0x3ae5...`) 18.2%，Top 3 (`0x5f78...`) 9.1%。**前 3 名合计 75.0%**。
+  - Tx.From: Top 1 (`0xdcd7...`) 37.5%，Top 2 (`0x92e8...`) 17.0%，Top 3 (`0x0a23...`) 9.1%。**前 3 名合计 63.6%**。
+- **区块内排位 (`tx_index`) 分布**:
+  - `tx_index = 1` (紧随预言机更新 Backrun): 3 笔 (1.7%)
+  - `tx_index ∈ [2, 5]`: 3 笔 (1.7%)
+  - `tx_index ∈ [6, 15]`: 12 笔 (6.8%)
+  - `tx_index > 50` (低竞争/长尾市场): 158 笔 (89.8%)
+  - 中位数 P50 = `680.0`，均值 = `775.59`。
+- **实付优先费分位数 (`priority_fee_per_gas`)**:
+  - P10: `0.020760` Gwei
+  - P25: `0.035851` Gwei
+  - P50 (中位数): `0.074691` Gwei
+  - P75: `0.687237` Gwei
+  - P90: `3.000000` Gwei
+  - Max: `9.986037` Gwei
+  - Mean: `1.147239` Gwei
+
+TASK_STATUS: DONE
+agy_rc=0

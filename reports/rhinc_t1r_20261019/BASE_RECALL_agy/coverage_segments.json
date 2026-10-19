@@ -1,0 +1,992 @@
+{
+  "chain_id": 8453,
+  "contract": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+  "topic0": "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41",
+  "from_block": 52672087,
+  "from_block_hash": "0x67542a9b0eac8f690b136c3e3df90bd5507ad8569053a35efbede6efe5956a6b",
+  "from_timestamp": 1792133520,
+  "from_iso": "2026-10-16T06:52:00Z",
+  "to_block": 52810123,
+  "to_block_hash": "0x93aef682897b119779bfc05a4b2b64a3350db60ced4fe43d9d5ccbcba11b6466",
+  "to_timestamp": 1792409593,
+  "to_iso": "2026-10-19T11:33:13+00:00",
+  "total_blocks": 138037,
+  "total_segments": 139,
+  "total_events_found": 176,
+  "gapless": true,
+  "segments": [
+    {
+      "from_block": 52672087,
+      "to_block": 52673086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52673087,
+      "to_block": 52674086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52674087,
+      "to_block": 52675086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52675087,
+      "to_block": 52676086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52676087,
+      "to_block": 52677086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52677087,
+      "to_block": 52678086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52678087,
+      "to_block": 52679086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52679087,
+      "to_block": 52680086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52680087,
+      "to_block": 52681086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52681087,
+      "to_block": 52682086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52682087,
+      "to_block": 52683086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52683087,
+      "to_block": 52684086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52684087,
+      "to_block": 52685086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52685087,
+      "to_block": 52686086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52686087,
+      "to_block": 52687086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52687087,
+      "to_block": 52688086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52688087,
+      "to_block": 52689086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52689087,
+      "to_block": 52690086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52690087,
+      "to_block": 52691086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52691087,
+      "to_block": 52692086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52692087,
+      "to_block": 52693086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52693087,
+      "to_block": 52694086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52694087,
+      "to_block": 52695086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52695087,
+      "to_block": 52696086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52696087,
+      "to_block": 52697086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52697087,
+      "to_block": 52698086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52698087,
+      "to_block": 52699086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52699087,
+      "to_block": 52700086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52700087,
+      "to_block": 52701086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52701087,
+      "to_block": 52702086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52702087,
+      "to_block": 52703086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52703087,
+      "to_block": 52704086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52704087,
+      "to_block": 52705086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52705087,
+      "to_block": 52706086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52706087,
+      "to_block": 52707086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52707087,
+      "to_block": 52708086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52708087,
+      "to_block": 52709086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52709087,
+      "to_block": 52710086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52710087,
+      "to_block": 52711086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52711087,
+      "to_block": 52712086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52712087,
+      "to_block": 52713086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52713087,
+      "to_block": 52714086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52714087,
+      "to_block": 52715086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52715087,
+      "to_block": 52716086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52716087,
+      "to_block": 52717086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52717087,
+      "to_block": 52718086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52718087,
+      "to_block": 52719086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52719087,
+      "to_block": 52720086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52720087,
+      "to_block": 52721086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52721087,
+      "to_block": 52722086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52722087,
+      "to_block": 52723086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52723087,
+      "to_block": 52724086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52724087,
+      "to_block": 52725086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52725087,
+      "to_block": 52726086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52726087,
+      "to_block": 52727086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52727087,
+      "to_block": 52728086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52728087,
+      "to_block": 52729086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52729087,
+      "to_block": 52730086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52730087,
+      "to_block": 52731086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52731087,
+      "to_block": 52732086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52732087,
+      "to_block": 52733086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52733087,
+      "to_block": 52734086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52734087,
+      "to_block": 52735086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52735087,
+      "to_block": 52736086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52736087,
+      "to_block": 52737086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52737087,
+      "to_block": 52738086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52738087,
+      "to_block": 52739086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52739087,
+      "to_block": 52740086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52740087,
+      "to_block": 52741086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52741087,
+      "to_block": 52742086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 67
+    },
+    {
+      "from_block": 52742087,
+      "to_block": 52743086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52743087,
+      "to_block": 52744086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52744087,
+      "to_block": 52745086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52745087,
+      "to_block": 52746086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52746087,
+      "to_block": 52747086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52747087,
+      "to_block": 52748086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52748087,
+      "to_block": 52749086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52749087,
+      "to_block": 52750086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52750087,
+      "to_block": 52751086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52751087,
+      "to_block": 52752086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52752087,
+      "to_block": 52753086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52753087,
+      "to_block": 52754086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52754087,
+      "to_block": 52755086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52755087,
+      "to_block": 52756086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52756087,
+      "to_block": 52757086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52757087,
+      "to_block": 52758086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52758087,
+      "to_block": 52759086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52759087,
+      "to_block": 52760086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52760087,
+      "to_block": 52761086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52761087,
+      "to_block": 52762086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52762087,
+      "to_block": 52763086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52763087,
+      "to_block": 52764086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52764087,
+      "to_block": 52765086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52765087,
+      "to_block": 52766086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52766087,
+      "to_block": 52767086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52767087,
+      "to_block": 52768086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52768087,
+      "to_block": 52769086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52769087,
+      "to_block": 52770086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52770087,
+      "to_block": 52771086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52771087,
+      "to_block": 52772086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52772087,
+      "to_block": 52773086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 1
+    },
+    {
+      "from_block": 52773087,
+      "to_block": 52774086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52774087,
+      "to_block": 52775086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 2
+    },
+    {
+      "from_block": 52775087,
+      "to_block": 52776086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52776087,
+      "to_block": 52777086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52777087,
+      "to_block": 52778086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52778087,
+      "to_block": 52779086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52779087,
+      "to_block": 52780086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52780087,
+      "to_block": 52781086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52781087,
+      "to_block": 52782086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 99
+    },
+    {
+      "from_block": 52782087,
+      "to_block": 52783086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52783087,
+      "to_block": 52784086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52784087,
+      "to_block": 52785086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52785087,
+      "to_block": 52786086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52786087,
+      "to_block": 52787086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52787087,
+      "to_block": 52788086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52788087,
+      "to_block": 52789086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52789087,
+      "to_block": 52790086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52790087,
+      "to_block": 52791086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52791087,
+      "to_block": 52792086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52792087,
+      "to_block": 52793086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52793087,
+      "to_block": 52794086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52794087,
+      "to_block": 52795086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52795087,
+      "to_block": 52796086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52796087,
+      "to_block": 52797086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52797087,
+      "to_block": 52798086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52798087,
+      "to_block": 52799086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52799087,
+      "to_block": 52800086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52800087,
+      "to_block": 52801086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52801087,
+      "to_block": 52802086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52802087,
+      "to_block": 52803086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52803087,
+      "to_block": 52804086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52804087,
+      "to_block": 52805086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52805087,
+      "to_block": 52806086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52806087,
+      "to_block": 52807086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52807087,
+      "to_block": 52808086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52808087,
+      "to_block": 52809086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52809087,
+      "to_block": 52810086,
+      "span": 1000,
+      "status": "OK",
+      "events_count": 0
+    },
+    {
+      "from_block": 52810087,
+      "to_block": 52810123,
+      "span": 37,
+      "status": "OK",
+      "events_count": 0
+    }
+  ]
+}
