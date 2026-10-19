@@ -1,0 +1,71 @@
+{
+  "block": {
+    "number": 26225860,
+    "timestamp": 1792403699,
+    "base_fee_gwei": 0.087325463,
+    "base_fee_wei": 87325463
+  },
+  "pools": {
+    "3000": {
+      "pool": "0x1d42064fc4beb5f8aaf85f4617ae8b3b5b8bd801",
+      "sqrtPriceX96": "4370174459966831357356670976",
+      "tick": -57954,
+      "liquidity": "241368908942600421585664",
+      "weth_per_uni_spot": 0.0030425546081052786,
+      "cost_2000_uni_spot_eth": 6.085109216210557
+    },
+    "500": {
+      "pool": "0xfaa318479b7755b2dbfdd34dc306cb28b420ad12",
+      "sqrtPriceX96": "4364741695418771228118033920",
+      "tick": -57979,
+      "liquidity": "1913306341450420906581",
+      "weth_per_uni_spot": 0.0030349946314122554,
+      "cost_2000_uni_spot_eth": 6.069989262824511
+    },
+    "10000": {
+      "pool": "0x360b9726186c0f62cc719450685ce70280774dc8",
+      "sqrtPriceX96": "4365076010440575946132008879",
+      "tick": -57977,
+      "liquidity": "71115165359771882632",
+      "weth_per_uni_spot": 0.0030354595767516364,
+      "cost_2000_uni_spot_eth": 6.070919153503273
+    },
+    "100": {
+      "pool": "0x8026a88657a21f28c9f3d1db96c43303fca0cf58",
+      "sqrtPriceX96": "4356148023450364672163745094",
+      "tick": -58018,
+      "liquidity": "0",
+      "weth_per_uni_spot": 0.0030230552892323895,
+      "cost_2000_uni_spot_eth": 6.046110578464779
+    }
+  },
+  "quotes": {
+    "3000": {
+      "fee_tier": 3000,
+      "fee_pct": 0.3,
+      "amount_in_wei": "6106210342778986062",
+      "amount_in_eth": 6.106210342778986,
+      "sqrtPriceX96After": "4372172779226556101831385104",
+      "ticksCrossed": 1,
+      "gasEstimate": 94777,
+      "gas_cost_eth_base": 8.276445406751e-06,
+      "total_cost_eth_incl_gas": 6.106218619224393
+    },
+    "500": {
+      "fee_tier": 500,
+      "fee_pct": 0.05,
+      "amount_in_wei": "6443643716232939026",
+      "amount_in_eth": 6.443643716232939,
+      "sqrtPriceX96After": "4631164255513793178254900802",
+      "ticksCrossed": 3,
+      "gasEstimate": 142936,
+      "gas_cost_eth_base": 1.2481952379368e-05,
+      "total_cost_eth_incl_gas": 6.443656198185319
+    }
+  },
+  "bridge": {
+    "fee": "UNKNOWN",
+    "duration_seconds": "UNKNOWN",
+    "note": "L1 to RH bridge fee and duration not publicly provable onchain without third-party or historic bridge deposit receipts; marked UNKNOWN per spec."
+  }
+}

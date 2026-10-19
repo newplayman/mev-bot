@@ -1,0 +1,33 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+正在等待后台任务完成... 归档节点正在以 ≥0.55s 间隔安全读取 34 个清算区块的时间戳。
+正在通过只读 RPC（单并发、≥0.55 秒间隔）安全拉取 102 个 +1h/+6h/+24h 目标区块的 V2 池历史储备，等待任务完成后继续执行计算。
+已完成 B 方向“自有资金还款、持有抵押品、分批卖出”的历史回放与深度风险量化分析。所有交付物文件已写入磁盘，验证命令已全部执行完毕。
+
+### 交付物清单
+- **完整研究报告**：[`REPORT_CAP_B_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_B/REPORT_CAP_B_CN.md)
+- **逐例回放明细账本（38 案例）**：[`cap_b_cases.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_B/cap_b_cases.jsonl)
+- **聚合统计与资本循环模拟结果**：[`cap_b_summary.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_B/cap_b_summary.json)
+- **独立只读 RPC 请求日志（139 条）**：[`rpc_log.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_B/rpc_log.jsonl)
+- **分析与复算脚本**：[`compute_cap_b.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_B/compute_cap_b.py)
+
+---
+
+### 核心计算与量化结论摘要
+
+1. **基准原子版（同块串行扣减储备）**：
+   - 爆发日 10/10–10/11 的 33 笔清算中，同一区块多笔串行执行导致池深度被先驱交易消耗，总业务盈余从独立相加的 **1,035.43 USDG** 降至 **994.53 USDG**（串行滑点净损耗 **-40.90 USDG**，主要发生在 Block 84613190 的 4 笔大单连续清算中）。
+2. **持有版历史回放（反事实收益）**：
+   - 名义净盈余总和：串行原子版为 **994.53 USDG**；+1h 卖出为 **1,421.24 USDG**；+6h 卖出为 **1,504.86 USDG**；+24h 卖出为 **1,448.98 USDG**；TWAP 三等分卖出为 **1,506.57 USDG**。
+   - **“总和增加”是单一巨鲸驱动的严重偏斜假象**：总和增量的 **97.6%** 仅来自排名前 3 的超大清算（单笔还款 700~2,492 USDG）；
+   - **真实胜率与中位数全线告负**：+1h、+6h、+24h 及 TWAP 的中位数相对原子版差值全部为负（-0.001 ~ -4.03 USDG），胜率仅在 **33.3% ~ 48.5%**；在 +24h 方案中，**有 20 笔（60.6%）案例由于现货持续暴跌直接跌破成本线，造成严重本金亏损**。
+3. **持仓价格风险读数**：
+   - 33 笔案例持有 24 小时内的 V2 池价格相对清算块最大回撤均值为 **-14.88%**，中位数为 **-20.51%**，极值达 **-26.35%**；66.7% 的案例回撤超过 10%。
+4. **资本占用与资金循环模拟（Capital Recycling）**：
+   - 在 **1,000 USDG** 本金档位下，原子版依托交易内即刻回笼资金，成功覆盖 33 笔中的 **32 笔**（覆盖债务 3,045.76 USDG），实现净盈余 **542.05 USDG**；而持有版因资金被锁仓 1h~24h，资金链在爆发期迅速断裂，仅覆盖 **1,355.41 USDG** 债务，实际实现盈余仅 **156 ~ 263 USDG**（**不足原子版的一半**）。
+   - 在 **10,000 USDG** 及以上档位，本金才足以支撑峰值 4,994 USDG 的锁仓占用并 100% 覆盖全部案例，但为此需承担 20%~26% 的单边暴跌风险。
+5. **定性与实盘结论**：
+   - 状态评级：**`INCOMPATIBLE_ATOMIC`**（脱离交易内零本金原则）/ **`WATCH`**。
+   - 历史回放未计我方清算卖出对后续时点池深度的二次砸盘，存在严重**乐观偏差**。鉴于高资本占用、低周转率及单边暴跌亏损风险，**严禁实盘采用持有分批卖出策略，应坚守零本金原子清算主线**。
+
+TASK_STATUS: DONE
+agy_rc=0

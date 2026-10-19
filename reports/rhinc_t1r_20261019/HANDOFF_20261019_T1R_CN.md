@@ -15,6 +15,9 @@
 | B 前向 shadow 与对账 | `B_shadow_agy/REPORT_B_SHADOW_CN.md` | 71e46b9b | 部分通过：对账与 census 通过；前向观察只覆盖约 45 秒，记为数据缺口 |
 | 顾问裁决 | `ADVISOR_REPLY_T1R_CN.md` | 1de75366（Fable 追加前） | — |
 | RH 全部 Morpho 市场表（464 个市场，83 个有借款） | `B_markets_agy/REPORT_B_MARKETS_CN.md`、`B_markets_agy/markets_table.json` | c9397675、be0ae41b | PASS：agy 第 1 次因后台任务被杀只完成 275/464，一级续跑其只读脚本补齐；7 日清算合计 36 与主线一致；464 个 LIF 与公式全部一致 |
+| 带本金情景（1k/10k/100k）总文档 | `CAPITAL_SCENARIOS_CN.md` | fa0fb51d | 一级撰写；§5 CAP_B、§6 CAP_A 为实测 |
+| CAP_A 库存版逐笔对账 v2 | `CAP_A_agy/REPORT_CAP_A_v2_CN.md`、`reconciled_31.jsonl`、`reconcile_release.py` | 7d688a64、c03cdbf9 | PASS（v1 FAIL：USDG 重复计算，虚高 1.2–2.2 ETH/次，无脚本）；主网补货每次中位 −0.166 ETH |
+| CAP_B 持仓版回放 | `CAP_B_agy/cap_b_cases.jsonl` | d4b15d16 | 数据 PASS；标题结论被一级更正（中位数被当成合计），以 `CAPITAL_SCENARIOS_CN.md` §5 为准 |
 | 扩名单合格率重算（T1Q 交付） | `wt-t1q-agy-taxsim-20261019/ops/c2/liq/t1q-expand-prep/rank-hist-20261019/REPORT.md` | 11c791e3 | 一级核 hash 一致；95/243 → 96/243 |
 
 未入库的大文件（logs_misc.json、evidence.json、各 rpc_log）只在本地磁盘保留，sha256 与字节数见 `LARGE_FILES_SHA256.txt`。

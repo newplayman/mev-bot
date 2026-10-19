@@ -1,0 +1,97 @@
+开始 TokenJar 释放资金对账 (总计 31 笔释放, 主网成本基准: 6.1062 ETH)...
+
+================================================================================
+【释放交易详细对账】 Nonce: 1277 | Block: 86693165
+交易哈希: 0x3fd2cade5932# TokenJar 释放交易逐笔资金对账与库存版成本重估交付报告
+
+所有交付物与对账数据已全部落盘，并通过家庭只读 RPC 验证存档：
+- **可复现对账脚本**：[`reconcile_release.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/reconcile_release.py)
+- **31 笔完整对账账本**：[`reconciled_31.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/reconciled_31.jsonl)
+- **核心研究报告 (v2)**：[`REPORT_CAP_A_v2_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/REPORT_CAP_A_v2_CN.md)
+- **验证命令输出日志**：[`agy_cap_a_run2.log`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/agy_cap_a_run2.log)
+- **第 1 版历史原件**：[`REPORT_CAP_A_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/REPORT_CAP_A_CN.md)、[`proceeds_all31.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/proceeds_all31.json) 均未做任何改动。
+
+---
+
+## 一、 核心口径冲突破案：5.988 vs 7.466 的数学与链上真相
+
+针对一级验收提出的核心分歧（nonce 1277 主线记 `5.988`，上一轮记 `7.466`，且全部可见样本均差 1.2–2.2 ETH），经调用家庭只读 RPC 抓取 `eth_getTransactionReceipt` 与 `debug_traceTransaction`（callTracer）进行全指令穿透，发现真相如下：
+
+1. **5.988349 ETH 是唯一的【执行方实际到手】**：
+   在 nonce 1277 交易内，执行合约 `0x16be...` 将 TokenJar 释放出的全部 20 种资产（包含 3738.43 USDG 和 17 种长尾代币），在交易内部**全部通过 DEX 池兑换为了 WETH**，最终 unwrap 并将 **5.988349 ETH 原生币** 打入利润接收地址 `0xf3fd89e24333298bcb83a5df45134f1ba58449fc`。
+2. **7.465586 ETH 是【对 USDG 重复计算 (Double-Counting) 的错误估值】**：
+   上一轮脚本误以为 5.988 ETH 只是除 USDG 外的其他资产变现收益，额外把 TokenJar 释放出的 3738.434371 USDG 按照块 N-1 现货价（2530.6933 USDG/ETH）折算为 **1.477237 ETH** 又叠加了一次：
+   $$5.988349\text{ ETH} + 1.477237\text{ ETH} = 7.465586\text{ ETH}$$
+   两者差额与 USDG 折合价值的**误差为 0.0000000000 ETH（分毫不差）**！
+3. **样本普适性**：
+   对其余所有可见样本验证，其 1.2–2.2 ETH 的差距**100% 精确等于该笔释放中 TokenJar 出库的 USDG 按前一块汇率折算的 ETH**。上一轮 proceeds 属于典型的二次叠加错误。
+
+---
+
+## 二、 释放交易逐笔资金对账（Nonce 1277、1284、1295）
+
+| 审计维度 | Nonce 1277 (块 86693165) | Nonce 1284 (块 87711385) | Nonce 1295 (块 89348861) |
+|---|---|---|---|
+| **交易哈希** | `0x3fd2cade59...76e75c7` | `0x53242b1c70...6b4d6130c` | `0x07228f4da0...43ea6147` |
+| **执行者 / 归集地址** | `0x16be4e...` $\rightarrow$ `0xf3fd89e2...` | `0x16be4e...` $\rightarrow$ `0xf3fd89e2...` | `0x16be4e...` $\rightarrow$ `0xf3fd89e2...` |
+| **交易内转账事件数** | 601 笔 ERC-20, 8 笔 原生币 | 539 笔 ERC-20, 9 笔 原生币 | 493 笔 ERC-20, 15 笔 原生币 |
+| **TokenJar 释放资产** | 0.311900 ETH + 19 种 ERC-20 | 0.305251 ETH + 19 种 ERC-20 | 0.287438 ETH + 19 种 ERC-20 |
+| **Jar 释放 USDG 数量** | 3,738.434371 USDG | 4,688.048223 USDG | 5,298.005770 USDG |
+| **N-1 块 WETH/USDG 现价** | 2,530.6933 USDG/ETH | 2,501.1706 USDG/ETH | 2,440.4000 USDG/ETH |
+| **Jar 释放代币去向** | **全部 100% 变现为 WETH/ETH** | **全部 100% 变现为 WETH/ETH** | **全部 100% 变现为 WETH/ETH** |
+| **未变现代币截留** | **0 (无任何代币库存截留)** | **0 (无任何代币库存截留)** | **0 (无任何代币库存截留)** |
+| **执行方实际到手 ETH** | **5.988349 ETH** | **6.052925 ETH** | **6.176420 ETH** |
+| **上一轮 proceeds_eth** | 7.465586 ETH | 7.927268 ETH | 8.347354 ETH |
+| **两者差额 (上一轮 − 实际)** | **+1.477237 ETH** | **+1.874342 ETH** | **+2.170934 ETH** |
+| **Jar 释放 USDG 折合 ETH** | **1.477237 ETH** | **1.874342 ETH** | **2.170934 ETH** |
+| **吻合误差 (Diff − USDG)** | **0.0000000000 ETH** | **0.0000000000 ETH** | **0.0000000000 ETH** |
+
+### 4 大执行者集团归集全景
+1. **执行者 1 (`0x18ef07bb...`, 16 笔)**：变现后以 **WETH** 打入金库合约 `0x5c95ef8204bbd15f6e45fcb2c838652249785e19`（主线旧脚本只抓原生 ETH 导致遗漏为 null，本次全部精准补齐）；
+2. **执行者 2 (`0x16be4eb3...`, 9 笔)**：变现后 unwrap 为 **原生 ETH** 打入钱包 `0xf3fd89e24333298bcb83a5df45134f1ba58449fc`；
+3. **执行者 3 (`0x3b45f925...`, 3 笔)**：变现后 unwrap 为 **原生 ETH** 打入钱包 `0x90040f59f3f879cac7dc89a75bfcb507558058da`；
+4. **执行者 4 (`0xe772b30d...`, 3 笔)**：变现后以 **WETH** 打入钱包 `0xb619c0c82cdd33342cb80d799c6ccfb26e92a0ac`。
+
+---
+
+## 三、 全量 31 笔释放重算与库存版边际区间（重写第 4 节）
+
+产出文件：[`reconciled_31.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/reconciled_31.jsonl)  
+主网成本基准：[`l1_uni_cost.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/CAP_A/l1_uni_cost.json) 中 Uniswap V3 0.3% 池买入 2000 UNI 最优成本 **6.1062 ETH**。
+
+### 1. 31 笔释放差额统计分布
+$$\text{Margin Diff} = \text{实际到手 ETH} - 6.1062\text{ ETH}$$
+
+- **最小值 (Min)**：**-0.3672 ETH**（Nonce 1280，实际到手 5.7390 ETH，折合亏损 -929 USDG）
+- **中位数 (Median)**：**-0.1664 ETH**（Nonce 1288，实际到手 5.9398 ETH，折合亏损 -420 USDG）
+- **最大值 (Max)**：**+0.0702 ETH**（Nonce 1295，实际到手 6.1764 ETH，折合盈利 +171 USDG）
+- **均值 (Mean)**：**-0.1470 ETH**（折合亏损 -371 USDG）
+
+### 2. 重写第 4 节：单次释放真实边际对比表
+
+| 补货路径假设 | 补货单价基准 (ETH) | 最小边际 (ETH) | 中位边际 (ETH) | 最大边际 (ETH) | 中位边际折合 (USDG) | 盈利交易占比 |
+|---|---:|---:|---:|---:|---:|:---:|
+| **主网 Uniswap V3 补货 (0.3%池)** | 6.1062 | **-0.3672** | **-0.1664** | **+0.0702** | **-420 USDG** | **3.2% (1/31)** |
+| **RH 链上 V4 买入 (含1%费+冲击)** | 6.0773 | **-0.3383** | **-0.1375** | **+0.0991** | **-347 USDG** | **6.5% (2/31)** |
+| **RH 链上现货基准 (无费理论价)** | 5.9316 | **-0.1926** | **+0.0082** | **+0.2448** | **+21 USDG** | **51.6% (16/31)** |
+
+> **关键重估结论**：
+> 1. 真实经济现实下，在位者单次释放实际到手仅 5.74–6.18 ETH（中位数 5.94 ETH）。
+> 2. 若外部套利者从以太坊主网按现价 6.1062 ETH 买入 2000 UNI 并跨链释放，**单笔中位数净亏损 0.1664 ETH（-420 USDG）**，31 笔累计净亏损 **-4.5566 ETH**（约 -1.15 万 USDG）。
+> 3. 在位者持续运行的真正逻辑：其并非在主网二级市场现货追买 UNI，而是持有极低沉没成本底仓、或通过场外大宗/搬砖利差择时，亦或是为了回收 DEX 手续费进行的日常运维。
+
+### 3. 三档本金可行性重估
+- **1,000 USDG**：❌ **FAIL**（本金不足建立 2000 UNI 底仓）
+- **10,000 USDG**：❌ **FAIL**（本金缺口约 5,000 USDG）
+- **100,000 USDG**：❌ **FAIL (期望为负)**（虽本金充裕可支撑流水线，但单笔期望收益为负，越周转越亏损）
+
+### 4. 策略最终分类（按 SPEC §12）
+- **零本金版**：`NO_EDGE_IN_TESTED_WINDOW`（V4 买入含费边际为负）
+- **持有库存版**：`NO_EDGE_IN_TESTED_WINDOW` / `INCOMPATIBLE_ATOMIC`（主网补货边际中位为负，且违背交易内原子套利约束）
+
+---
+
+TASK_STATUS: DONE
+672 ETH | 中位=-0.1664 ETH | 最大=+0.0702 ETH
+================================================================================
+agy_rc=0
