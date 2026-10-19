@@ -1,0 +1,91 @@
+# SPEC W1_FIX1 返工执行报告：修 `--pgrep` 自匹配缺陷
+
+## 1. 缺陷修复说明
+
+### 1.1 缺陷机理
+在原实现中，[`check_process()`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/tools/watchdog/file_growth_watchdog.py#L39-L57) 使用 `subprocess.run(["pgrep", "-f", pgrep])`。看门狗进程启动时自身的命令行包含 `--pgrep <PATTERN>`。在 Linux 等系统上，`pgrep -f` 默认匹配进程完整命令行并且只过滤 pgrep 进程自身，从而会匹配到**看门狗进程本身的 PID**；当被监控进程挂掉后，`pgrep -f` 仍返回 rc=0 误报 `OK`。
+
+### 1.2 修复变更
+- 修改 [`tools/watchdog/file_growth_watchdog.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/tools/watchdog/file_growth_watchdog.py)：
+  - `check_process()` 中的 pgrep 分支改为读取 `pgrep -f` 输出的 PID 列表：
+    ```python
+    res = subprocess.run(["pgrep", "-f", pgrep], capture_output=True, text=True)
+    self_pids = {os.getpid(), os.getppid()}
+    matched = [int(p) for p in res.stdout.split() if p.isdigit() and int(p) not in self_pids]
+    return (True, "OK", f"pgrep '{pgrep}' matched pid(s): {matched}") if matched else (False, "DEAD", f"pgrep '{pgrep}' matched no process (DEAD)")
+    ```
+  - 严格排除当前看门狗自身 PID（`os.getpid()`）与父进程 PID（`os.getppid()`）。
+  - 剩余非空才判定存活（`OK`），并在 `detail` 中写出匹配到的有效 PID。
+- 修改 [`tools/watchdog/test_file_growth_watchdog.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/tools/watchdog/test_file_growth_watchdog.py)：
+  - 新增单测 [`test_8_pgrep_does_not_match_self`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/tools/watchdog/test_file_growth_watchdog.py#L323-L389)：
+    1. 生成一个只出现在看门狗自身 argv 里的随机 token，在真实子进程中运行看门狗 `--once`，断言产生 `DEAD` 告警；
+    2. 启动一个命令行含该 token 的 `sleep` 测试专属子进程，再跑一次 `--once`，断言存活且状态为 `OK`；
+    3. 在 `finally` 块中对该 `sleep` 子进程发送 `terminate()` 并等待其退出；
+    4. 单元层面对 `check_process()` 过滤 `os.getpid()` 和 `os.getppid()` 进行断言。
+
+---
+
+## 2. 代码行数验证
+
+执行命令：
+```bash
+wc -l tools/watchdog/file_growth_watchdog.py
+```
+
+输出：
+```text
+     198 tools/watchdog/file_growth_watchdog.py
+```
+> 主体代码严格控制在 198 行（≤ 200 行限制）。
+
+---
+
+## 3. 测试验证输出
+
+### 3.1 简洁输出
+执行命令：
+```bash
+python3 -m pytest -q tools/watchdog/test_file_growth_watchdog.py
+```
+
+输出：
+```text
+.........                                                                [100%]
+9 passed in 0.88s
+```
+
+### 3.2 详细测试列表
+执行命令：
+```bash
+python3 -m pytest -v tools/watchdog/test_file_growth_watchdog.py
+```
+
+输出：
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 9 items
+
+tools/watchdog/test_file_growth_watchdog.py::test_1_file_continuous_growth_no_alert PASSED [ 11%]
+tools/watchdog/test_file_growth_watchdog.py::test_2_stall_alert_marker_remind_and_recovery PASSED [ 22%]
+tools/watchdog/test_file_growth_watchdog.py::test_3_file_missing_alert PASSED [ 33%]
+tools/watchdog/test_file_growth_watchdog.py::test_4_heartbeat_stale_alert PASSED [ 44%]
+tools/watchdog/test_file_growth_watchdog.py::test_5_process_dead_and_signal_safety PASSED [ 55%]
+tools/watchdog/test_file_growth_watchdog.py::test_6_notify_cmd_failure_handling PASSED [ 66%]
+tools/watchdog/test_file_growth_watchdog.py::test_7_state_file_resumption_no_duplicate_alert PASSED [ 77%]
+tools/watchdog/test_file_growth_watchdog.py::test_self_heartbeat_and_cli_once PASSED [ 88%]
+tools/watchdog/test_file_growth_watchdog.py::test_8_pgrep_does_not_match_self PASSED [100%]
+
+============================== 9 passed in 0.89s ===============================
+```
+
+详细报告已写入：[`reports/base_t1b_20261019/W1_WATCHDOG_agy/REPORT_W1_FIX1_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/reports/base_t1b_20261019/W1_WATCHDOG_agy/REPORT_W1_FIX1_CN.md)
+
+---
+
+TASK_STATUS: DONE
+agy_rc=0

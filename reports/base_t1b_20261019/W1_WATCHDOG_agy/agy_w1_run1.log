@@ -1,0 +1,53 @@
+已完成 SPEC W1_WATCHDOG 的全部功能实现、自动化测试验证与交付文档。
+
+### 交付物清单
+1. **看门狗核心脚本**：[`tools/watchdog/file_growth_watchdog.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/tools/watchdog/file_growth_watchdog.py)（代码主体共 **197 行**，严格控制在 **≤200 行** 限制内，仅使用 Python 标准库）。
+2. **测试套件**：[`tools/watchdog/test_file_growth_watchdog.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/tools/watchdog/test_file_growth_watchdog.py)（覆盖全部 7 项测试要求及 CLI E2E 模式）。
+3. **技术文档**：[`tools/watchdog/README_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/tools/watchdog/README_CN.md)（含参数详解、JSON 告警行规范、nohup 常驻及 crontab 示例命令）。
+4. **交付报告**：[`reports/base_t1b_20261019/W1_WATCHDOG_agy/REPORT_W1_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019/reports/base_t1b_20261019/W1_WATCHDOG_agy/REPORT_W1_CN.md)（包含真实命令执行输出及状态声明）。
+
+---
+
+### 验证执行记录
+
+#### 1. 代码行数统计 (`wc -l`)
+```text
+$ wc -l tools/watchdog/file_growth_watchdog.py
+     197 tools/watchdog/file_growth_watchdog.py
+```
+
+#### 2. 测试套件执行 (`pytest`)
+```text
+$ python3 -m pytest -q tools/watchdog/test_file_growth_watchdog.py
+........                                                                 [100%]
+8 passed in 0.48s
+```
+
+#### 3. 纯 Python 环境运行 (`python3`)
+```text
+$ python3 tools/watchdog/test_file_growth_watchdog.py
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-watchdog-20261019
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+collected 8 items                                                              
+
+tools/watchdog/test_file_growth_watchdog.py::test_1_file_continuous_growth_no_alert PASSED [ 12%]
+tools/watchdog/test_file_growth_watchdog.py::test_2_stall_alert_marker_remind_and_recovery PASSED [ 25%]
+tools/watchdog/test_file_growth_watchdog.py::test_3_file_missing_alert PASSED [ 37%]
+tools/watchdog/test_file_growth_watchdog.py::test_4_heartbeat_stale_alert PASSED [ 50%]
+tools/watchdog/test_file_growth_watchdog.py::test_5_process_dead_and_signal_safety PASSED [ 62%]
+tools/watchdog/test_file_growth_watchdog.py::test_6_notify_cmd_failure_handling PASSED [ 75%]
+tools/watchdog/test_file_growth_watchdog.py::test_7_state_file_resumption_no_duplicate_alert PASSED [ 87%]
+tools/watchdog/test_file_growth_watchdog.py::test_self_heartbeat_and_cli_once PASSED [100%]
+
+============================== 8 passed in 0.46s ===============================
+```
+
+---
+
+### 安全与环境约束核查
+- **绝不干预被监控进程**：监控存活仅使用 `os.kill(pid, 0)`（在测试 5 中拦截校验信号列表，断言从未发送除 0 以外的任何信号）。
+- **零删除操作**：严格遵守禁止删除要求，代码中无 `rm -rf`、`os.remove` 等逻辑；异常时写入的 `stop-marker` 在全部恢复时保持留存，不自动删除。
+- **作用域隔离**：未修改 `tools/watchdog/` 与 `reports/base_t1b_20261019/W1_WATCHDOG_agy/` 以外的文件，未执行 `git commit` 或 `git push`。
+agy_rc=0
