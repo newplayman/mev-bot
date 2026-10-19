@@ -36,4 +36,6 @@
 ## 分工（与 T1Q 已协商）
 - 现有 2–4 跳全部归 T1Q，包括扩名单、D′ 证明、发送端、实盘机。
 - 新方向 A/B/D/E 归 T1R。
-- 两线共用 Fable 顾问会话 `local_555c2d3e`。
+- 两线共用 Fable 顾问会话 `local_555c2d3e`（实际模型 claude-fable-5-1，10/16 创建，熟悉 T1Q 实盘首单线）。
+- 本轮另开的会话 `local_ba3906e4`（标题写着 Fable）实际运行 opus-5-5：启动时指定 Fable 被系统忽略（新会话模型不能高于发起方）。它只写了第一份裁决，之后停止提问，留档不删。
+- 覆盖盘点后的前 3 名排序：`COVERAGE_agy/ADVISOR_TOP3_CN.md`（Fable，ead3b87a）。
