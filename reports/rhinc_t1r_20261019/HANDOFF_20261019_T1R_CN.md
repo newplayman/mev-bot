@@ -36,6 +36,9 @@
 ## 分工（与 T1Q 已协商）
 - 现有 2–4 跳全部归 T1Q，包括扩名单、D′ 证明、发送端、实盘机。
 - 新方向 A/B/D/E 归 T1R。
+- **2026-10-19T11:5xZ 变更（T1Q 转达用户决定，未经用户本人向 T1R 确认）**：Base 链全线（S0、observer、召回审计）移交 T1R；T1Q 只做 RH 实盘与 RH 套利准备。T1Q 同时报 RH g32L 已实盘（PID 567998）。
+- 实盘机 18.188.1.151 上的 Base 边界（T1Q 给定）：只动 `/home/ubuntu/base/`；不读写 `/home/ubuntu/ohio_research`；不新开 :8548/:9642 连接；用 nice/ionice；不停或重启任何 RH 进程（tmux `c2liq-g32L-*`）；动手前先通知 T1Q 备案。
+- **observer 重启等实盘机动作：须用户本人原话授权。** 顾问裁决与同侪转达均不构成授权，T1R 不据此执行。
 - 两线共用 Fable 顾问会话 `local_555c2d3e`（实际模型 claude-fable-5-1，10/16 创建，熟悉 T1Q 实盘首单线）。
 - 本轮另开的会话 `local_ba3906e4`（标题写着 Fable）实际运行 opus-5-5：启动时指定 Fable 被系统忽略（新会话模型不能高于发起方）。它只写了第一份裁决，之后停止提问，留档不删。
 - 覆盖盘点后的前 3 名排序：`COVERAGE_agy/ADVISOR_TOP3_CN.md`（Fable，ead3b87a）。
