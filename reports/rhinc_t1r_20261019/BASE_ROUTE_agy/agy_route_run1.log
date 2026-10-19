@@ -1,0 +1,64 @@
+已完成 Base 主网已部署 Morpho 清算合约（`0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF`）退出路由能力的只读核查，交付物与 RPC 日志已全部落盘至 [`reports/rhinc_t1r_20261019/BASE_ROUTE/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_ROUTE/)。
+
+---
+
+### 1. 核心结论
+
+**判定结果：(A) 无需重新部署即可处理长尾抵押品！**
+
+我方已部署的清算合约**具备直接处理任意长尾抵押品（如 cbXRP、cbDOGE、cbADA）经任意池卖出的通用能力**，不存在写死蓝筹代币或固定池的情况：
+- **无需重新部署**：目标池地址、兑换方向、滑点、代币路径完全通过调用参数（calldata）动态传入。
+- **无需调用任何 Setter**：链上合约不存在任何池白名单或代币白名单，亦未实现任何 setter 函数。
+- **业务瓶颈不在链上**：实测 97.7% 清算集中在包装山寨币而未被捕获，原因在于**链下 S0 监控与抵押品白名单策略（如 `collateral_policy.py` 中的发行人豁免规则与 30 个蓝筹配置）进行了链下过滤**，而非链上合约能力限制。
+
+---
+
+### 2. 部署记录与链上只读比对证据
+
+通过 Base 公共 RPC 多端点轮询（`base-rpc.publicnode.com`、`gateway.tenderly.co`、`mainnet.base.org`）获取链上数据，并与本地编译产物对比：
+
+- **网络与地址**：Base Mainnet (`chainId: 8453`)，合约地址 [`0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_ROUTE/contract_verification.json)
+- **部署交易与区块**：Tx Hash `0xbc26fa6d6d8337ca5ef5162220e5d02167ebcf681a25e4f2bca95d808bff7374`，部署区块 `52512453`，回执 `status = 1`，Gas Used `1,747,344`
+- **Owner / Morpho 读数**：
+  - `owner()`: `0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3`
+  - `morpho()`: `0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb`
+- **链上 Codehash**：
+  - 代码长度：`7,828` 字节
+  - 链上 Keccak256：`0x2cccd106c808763a1e068791fe28c2f7de9a07cfd89c2197014d35b116b897dc`
+  - 链上原始 SHA256：`3cf7baa1aa57d5cd6d2e028f56af8e506f2be5bcc11d05a194a1bf2a2e0d0ef7`
+  - **屏蔽 Immutable 槽位后 SHA256**：`f27ad9ff1a5a546b954258434dd23aca48752744ed22665f852b12cc89cc0532`
+- **编译产物比对**：与仓库中 [`MorphoLiquidator.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c112-r9-fnCWSC/tools/base_liq/out/MorphoLiquidator.sol/MorphoLiquidator.json) 遮蔽 `immutableReferences`（`owner` 与 `morpho` 共 13 个槽位）后的 SHA256 **完全一致（100% Match）**。
+
+---
+
+### 3. 源码与字节码核查详情（函数与行号）
+
+基于 [`tools/base_liq/contracts/MorphoLiquidator.sol`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/tools/base_liq/contracts/MorphoLiquidator.sol)：
+
+1. **目标池/路由器/代币传入机制**：
+   - **动态参数传入**：行 128-129 的 `liquidate(MarketParams calldata mp, address borrower, uint256 seizedAssets, Route calldata route, uint256 minProfit)` 接收外部动态传入的任意 `MarketParams`（指定抵押品与借贷代币）与 `Route`（1~3 跳的任意目标池 `hop.pool`、兑换方向 `hop.zeroForOne`、滑点 `hop.minOut`）。
+   - **零硬编码**：构造函数（行 117-121）仅固化不可变的 `owner` 与 `morpho` 实例，无任何硬编码池或代币地址。
+2. **白名单与限制条件校验**：
+   - **零链上白名单**：全合约**不存在任何池白名单映射或代币白名单数组**。
+   - **接口有效性校验**：行 134-135、217-218、254-255、280 要求代币合约必须有代码（`token.code.length > 0`）；行 174-175 仅校验池地址非零且有代码（`hop.pool.code.length > 0`）、`minOut > 0`、`kind` 为 0 或 1。
+   - **设计注释佐证**：行 80 明确声明 `@dev Owner is immutable; the owner must supply only pools from its offchain route whitelist.`，证明白名单管理完全交由链下，链上保持免许可。
+3. **支持的 DEX 换币场所**：
+   - **Uniswap V3 兼容 ABI (`kind == 0`)**：行 176-177、210-232。兼容原生 Uniswap V3 池及同 ABI 的 **Aerodrome Slipstream (CL)** 池；行 196 与行 200 分别实现了 `uniswapV3SwapCallback` 与 `slipstreamSwapCallback`。
+   - **Aerodrome V2 (`kind == 1`)**：行 178-180、247-265。支持 Aerodrome V2 Classic 的 Volatile 与 Stable 池。
+   - **跳数限制**：行 131 限制 `1 <= route.hops.length <= 3`。
+   - **任意 Calldata 透传**：**不支持**（为防止越权与被钓鱼，不开放任意 call）。
+4. **Owner 权限函数与 Setter**：
+   - 权限方法仅 2 个：`liquidate`（行 128）与 `withdraw`（行 204）。
+   - **合约不存在任何 Setter 函数**。因为没有白名单状态，所以无需 setter 即可直接使用新池。
+
+---
+
+### 4. 交付文件清单
+
+- 详细核查报告：[`reports/rhinc_t1r_20261019/BASE_ROUTE/REPORT_BASE_ROUTE_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_ROUTE/REPORT_BASE_ROUTE_CN.md)
+- 链上核查与比对数据：[`reports/rhinc_t1r_20261019/BASE_ROUTE/contract_verification.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_ROUTE/contract_verification.json)
+- RPC 请求与响应日志：[`reports/rhinc_t1r_20261019/BASE_ROUTE/rpc_log.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_ROUTE/rpc_log.jsonl)
+- 执行脚本与终端输出：[`reports/rhinc_t1r_20261019/BASE_ROUTE/check_base_contract.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_ROUTE/check_base_contract.py)、[`reports/rhinc_t1r_20261019/BASE_ROUTE/agy_route_run1.log`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_ROUTE/agy_route_run1.log)
+
+TASK_STATUS: DONE
+agy_rc=0

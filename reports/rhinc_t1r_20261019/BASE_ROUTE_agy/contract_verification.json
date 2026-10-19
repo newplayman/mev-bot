@@ -1,0 +1,17 @@
+{
+  "timestamp_utc": "2026-10-19T11:53:04.693621+00:00",
+  "chain_id": 8453,
+  "contract_address": "0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF",
+  "deploy_tx": "0xbc26fa6d6d8337ca5ef5162220e5d02167ebcf681a25e4f2bca95d808bff7374",
+  "deploy_block": 52512453,
+  "deploy_status": 1,
+  "owner": "0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3",
+  "morpho": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+  "code_bytes_length": 7828,
+  "code_keccak256": "0x2cccd106c808763a1e068791fe28c2f7de9a07cfd89c2197014d35b116b897dc",
+  "code_sha256_raw": "3cf7baa1aa57d5cd6d2e028f56af8e506f2be5bcc11d05a194a1bf2a2e0d0ef7",
+  "masked_runtime_sha256": "f27ad9ff1a5a546b954258434dd23aca48752744ed22665f852b12cc89cc0532",
+  "expected_masked_runtime_sha256": "f27ad9ff1a5a546b954258434dd23aca48752744ed22665f852b12cc89cc0532",
+  "artifact_matched": true,
+  "immutable_references_count": 2
+}
