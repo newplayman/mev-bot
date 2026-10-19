@@ -1,0 +1,1579 @@
+[
+  {
+    "market_id": "0x2338841846c6796db46f3c8639df54abcfd7198a22935a168932ea28073377ac",
+    "created_block": 17516,
+    "loan_token": {
+      "address": "0xab7c5de616fe66ce2ca8592889a0deb992b8b7d3",
+      "symbol": "E20M",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x1149b3d6afff8377d6e9bb028cd1831fad63ebb4",
+      "symbol": "E20M",
+      "decimals": 18
+    },
+    "oracle": "0xa221544dc168edfc2213eb6e6374892f9c8988f5",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 860000000000000000,
+    "freeze_borrow_assets": 103025162206302334689,
+    "freeze_borrow_shares": 102978175805515247996441740
+  },
+  {
+    "market_id": "0x0309c02dabf0be02682af1a2bde9a457f4df0f0b6bc889cde3f948e5315e4114",
+    "created_block": 34762,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xde770c84fe66e063336b31737cfe9790f18c4087",
+      "symbol": "spUSDG",
+      "decimals": 6
+    },
+    "oracle": "0xe694c531f65c4babc88a52d7178476e095e51574",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 8196688628222,
+    "freeze_borrow_shares": 8109280816292595261
+  },
+  {
+    "market_id": "0x919a9b6b94dae7c86620eaf7a08e597aae8a4c3a9e9c7671771fbaf62b6b61c7",
+    "created_block": 43404,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x40858070814a57fdf33a613ae84fe0a8b4a874f7",
+      "symbol": "syrupUSDG",
+      "decimals": 6
+    },
+    "oracle": "0x152c638fad68913739ee19ba8ef47faeb09dca91",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 118191457590143,
+    "freeze_borrow_shares": 116594530109477425820
+  },
+  {
+    "market_id": "0xc845da65a020ddca5f132efa8fea79676d8edfdea504226a4c01e7a9e34cddd6",
+    "created_block": 45057,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34",
+      "symbol": "USDe",
+      "decimals": 18
+    },
+    "oracle": "0xe64849bd4ad03dfabbe02bb521de19997a19055f",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 307907804367539,
+    "freeze_borrow_shares": 303898790763910212406
+  },
+  {
+    "market_id": "0x42b79dfb20cf39e6bf2a1e87b936bf8aea7830bec2f11e28013991b87b626e2b",
+    "created_block": 1521068,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xb020a149d894e1577d80ec91d3079ec77f4b75a6",
+      "symbol": "",
+      "decimals": 6
+    },
+    "oracle": "0x0c77bf8778ec9cc21185345e41d92ad92eba5f9b",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 2000415,
+    "freeze_borrow_shares": 2000000000000
+  },
+  {
+    "market_id": "0xc23401d6f83231c83bcf4c67c7e7988105b5ad3a59b88c7fbccb205ff179ce5c",
+    "created_block": 1522239,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x7532a6eef82e8d2bc2d214e05963428d600572ec",
+      "symbol": "",
+      "decimals": 6
+    },
+    "oracle": "0xb77d97e3009e2290e0fca1753cae752ddc41dc3b",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 1300053,
+    "freeze_borrow_shares": 1300000000000
+  },
+  {
+    "market_id": "0xf4dff250826a86627545e5c6594b3b249db3ad2ec5eed56c02833d2a67acf445",
+    "created_block": 1537097,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+      "symbol": "TSLA",
+      "decimals": 18
+    },
+    "oracle": "0x280855a5bf983bf005f19992c157007930b3de2a",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 11887334,
+    "freeze_borrow_shares": 11871920350498
+  },
+  {
+    "market_id": "0x039503b6308d6d818d181e626d3fbc667d6e68393c3d74332a6124cd2dd6e755",
+    "created_block": 5937424,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+      "symbol": "CASHCAT",
+      "decimals": 18
+    },
+    "oracle": "0x1bc8edc42a2d5abdc094e56bec1bebbcf516990a",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 142578,
+    "freeze_borrow_shares": 142442557356
+  },
+  {
+    "market_id": "0x0909e699852eb642f6578f771a5350086f46076edfe4f77b97b5106799678d96",
+    "created_block": 7201206,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xca016c2f0398540efc92eca0a5ffe70432002e8d",
+      "symbol": "",
+      "decimals": 6
+    },
+    "oracle": "0xe345977cdfb12c3ebd68cdc03150b33cf275cd19",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 8005287,
+    "freeze_borrow_shares": 8002594683933
+  },
+  {
+    "market_id": "0xe2a07cbdc2e9fc1d78618f8373a174ed426edc4c7ffc4c1ef8188414bb7bb7d0",
+    "created_block": 7334721,
+    "loan_token": {
+      "address": "0x0dd4364136cf704479d8509795730b5d16f24e5c",
+      "symbol": "csUSDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xa003ec16d87a7f40685eab505bae6f01b16f8611",
+      "symbol": "csWETH",
+      "decimals": 18
+    },
+    "oracle": "0xfbb16f46b92607aa1b1a26b0e01da02f8521502b",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 860000000000000000,
+    "freeze_borrow_assets": 1200017,
+    "freeze_borrow_shares": 1199987857456
+  },
+  {
+    "market_id": "0x1cef8d4d43f30e1b7ea39266d0564ce22ebeef7707a26f56117ff137b446396b",
+    "created_block": 10451259,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34",
+      "symbol": "USDe",
+      "decimals": 18
+    },
+    "oracle": "0xe64849bd4ad03dfabbe02bb521de19997a19055f",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 965000000000000000,
+    "freeze_borrow_assets": 910000,
+    "freeze_borrow_shares": 910000000000
+  },
+  {
+    "market_id": "0x8b2af4d69ad861a4099b995b6279aeaf6a905225a0ee889bce424c7faf19b7d9",
+    "created_block": 12357219,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x12f190a9f9d7d37a250758b26824b97ce941bf54",
+      "symbol": "AMZN",
+      "decimals": 18
+    },
+    "oracle": "0x5480f1c1516c3edcb79c449dccc06c280502f632",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 420,
+    "freeze_borrow_shares": 420000000
+  },
+  {
+    "market_id": "0x2c3b7d9de42cea70ce6672ec8ad97f49638fc620e7cc0989361080ed5b89f044",
+    "created_block": 15988522,
+    "loan_token": {
+      "address": "0x8c864e587d054cba3fc8d79054a700dc93988796",
+      "symbol": "USDG",
+      "decimals": 0
+    },
+    "collateral_token": {
+      "address": "0xd0f200ba2b8f3cacfb0df2c40a5e3869b18aa839",
+      "symbol": "WETH",
+      "decimals": 18
+    },
+    "oracle": "0x2092530001fbaac6ba4988e3e30fd8b2a6951bd5",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 1000070771,
+    "freeze_borrow_shares": 999343557202867
+  },
+  {
+    "market_id": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+    "created_block": 16676769,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+      "symbol": "wsNET",
+      "decimals": 18
+    },
+    "oracle": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 961350044299,
+    "freeze_borrow_shares": 892057288497365842
+  },
+  {
+    "market_id": "0x66306c087add8907752320b309934abcc354d21626de8115c79df49d9c214edc",
+    "created_block": 18052573,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "symbol": "NVDA",
+      "decimals": 18
+    },
+    "oracle": "0xc5b8a6c5fdf14f9744db1c8595f49e42ce23031a",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 50292661696,
+    "freeze_borrow_shares": 50274297812853374
+  },
+  {
+    "market_id": "0x4edbd2f2f3b33bc5f80ab588def67fab8c10945fc99f855d80ff4bef2c4aa1f0",
+    "created_block": 18052863,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x411efb0e7f985935daec3d4c3ebaea0d0ad7d89f",
+      "symbol": "SLV",
+      "decimals": 18
+    },
+    "oracle": "0xf9d9f865b2fbe53f507e4430ee7319890b61c415",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 13000000,
+    "freeze_borrow_shares": 13000000000000
+  },
+  {
+    "market_id": "0x597227ca652ea5e8afb6e4801ecd766a4d6eb9b3b9fafa9127ba88a8b1f19629",
+    "created_block": 18200075,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "oracle": "0xe9d89df41f3ed22832cc32fd64e94a145f757315",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 3130000,
+    "freeze_borrow_shares": 3130000000000
+  },
+  {
+    "market_id": "0x50bc39b5722fb5634c436d74c6787f3c125b879e7b73cf9e9ecc01bbb57b8e55",
+    "created_block": 18584009,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "symbol": "SPY",
+      "decimals": 18
+    },
+    "oracle": "0xe8dab19184f72b5a5a9d51a6c50a1b04b0669ce7",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 7827736631,
+    "freeze_borrow_shares": 7825992471284649
+  },
+  {
+    "market_id": "0x6b8a1f62d88d1cd1e8de609aef07cafc8226172ba703e57c52c3730350e61df1",
+    "created_block": 18626451,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xa30fa36db767ad9ed3f7a60fc79526fb4d56d344",
+      "symbol": "USO",
+      "decimals": 18
+    },
+    "oracle": "0xd60e92007ccdfc767544e8921f4f36bee310f7a1",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 484,
+    "freeze_borrow_shares": 483997184
+  },
+  {
+    "market_id": "0x7c820d6a09502d63be80bb8025ec479d29d7c06e70f8df65a92aaeed23a366e2",
+    "created_block": 20286559,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "symbol": "WETH",
+      "decimals": 18
+    },
+    "oracle": "0xe994ecc2c3629f3fae3719f39c66681f173784e4",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 18811626085,
+    "freeze_borrow_shares": 21434172611835906
+  },
+  {
+    "market_id": "0x0107cb59f42c4392806ecfccc8a8d57e993322801073706720bd6ee2822db13d",
+    "created_block": 21121709,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+      "symbol": "CASHCAT",
+      "decimals": 18
+    },
+    "oracle": "0xe93e89364240d2b0159b7002907d607bb288e528",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 3737,
+    "freeze_borrow_shares": 3737797665
+  },
+  {
+    "market_id": "0xb41b34c5989420ad080e79363a9cfe3e23bec7459fcd2d88029250da370288df",
+    "created_block": 21754878,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+      "symbol": "TSLA",
+      "decimals": 18
+    },
+    "oracle": "0xca76875634e0b9759aa6610dc3092e92fcefe46e",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 12443701,
+    "freeze_borrow_shares": 12443710443699
+  },
+  {
+    "market_id": "0x69400cfe81f2ae381b9a9f27076a4d637338379d999e9ffdfbde52f0876312ee",
+    "created_block": 21754990,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xc0d6457c16cc70d6790dd43521c899c87ce02f35",
+      "symbol": "META",
+      "decimals": 18
+    },
+    "oracle": "0xf7282cd4277296d41d6fdb80e2fbd73f03881b6c",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 2461524400,
+    "freeze_borrow_shares": 2461483530666836
+  },
+  {
+    "market_id": "0xb5ba72c0d55c353fa37c0bea104eb117afb2f4934473bcb736d2218ae5686746",
+    "created_block": 21755323,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a",
+      "symbol": "PLTR",
+      "decimals": 18
+    },
+    "oracle": "0x3b1905b76fa4cff867ba33c6222d227e29f99bcc",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 30054170,
+    "freeze_borrow_shares": 29999915217650
+  },
+  {
+    "market_id": "0xda5584635e8b14ea18f674dbe4243365505910fefd8e3aa1ac9bfaac0eba74e8",
+    "created_block": 21755476,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xc72b96e0e48ecd4dc75e1e45396e26300bc39681",
+      "symbol": "INTC",
+      "decimals": 18
+    },
+    "oracle": "0x9395486f2f3e9a02929ea4f5587c2e7b05394eee",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 15400139,
+    "freeze_borrow_shares": 15399742599266
+  },
+  {
+    "market_id": "0x74fece475178af9e06d31fb64f405046a305f8f0abc588782f596d6f261c1fbb",
+    "created_block": 21755808,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xb90a19ff0af67f7779aff50a882a9cff42446400",
+      "symbol": "SNDK",
+      "decimals": 18
+    },
+    "oracle": "0xacc181b6ec81b2d444967e4f69254fd436cf17d6",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 3510000,
+    "freeze_borrow_shares": 3510000000000
+  },
+  {
+    "market_id": "0x01ab931866f6753d9246d451284c03d2b9cdf7f351120bc2e79045941777e7aa",
+    "created_block": 24443591,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+      "symbol": "AAPL",
+      "decimals": 18
+    },
+    "oracle": "0xd209b6d73f7c1d196f768f419f500161ebd437e6",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 860000000000000000,
+    "freeze_borrow_assets": 76847,
+    "freeze_borrow_shares": 76782899408
+  },
+  {
+    "market_id": "0x508b47fb12dbb8747644d4436aae65489b5f2819936adefc8a591323f64a5b01",
+    "created_block": 28388343,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x6330d8c3178a418788df01a47479c0ce7ccf450b",
+      "symbol": "COIN",
+      "decimals": 18
+    },
+    "oracle": "0x05dd0593082aea1f5fbbe560d0a6a4d52451e980",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 110003558,
+    "freeze_borrow_shares": 109997451054883
+  },
+  {
+    "market_id": "0x127353ba63e08f74d8e9ce8a1c2b41b5f89c7167135b1c09fbed34a71b4cb06b",
+    "created_block": 28529946,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "symbol": "WETH",
+      "decimals": 18
+    },
+    "oracle": "0x5e3645ed6ace5b212ad7cf51c75154897e2f80ad",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 860000000000000000,
+    "freeze_borrow_assets": 2008830,
+    "freeze_borrow_shares": 1993865106686
+  },
+  {
+    "market_id": "0x01baec96478004fc7b74c8dfe38abef8d716fea59ffd481b6ec74db915d3bc80",
+    "created_block": 31981645,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xec262a75e413fafd0df80480274532c79d42da09",
+      "symbol": "MSTR",
+      "decimals": 18
+    },
+    "oracle": "0x64fce7f7526f6e4e38d5d69ffa2d7ee89462b4de",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 66000001,
+    "freeze_borrow_shares": 65999999984616
+  },
+  {
+    "market_id": "0xf0959f62e748938cf260ca6fe7cb21a412e0a6643913460f4a6770c3f4b90af6",
+    "created_block": 32470546,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xdf0992e440dd0be65bd8439b609d6d4366bf1cb5",
+      "symbol": "CRCL",
+      "decimals": 18
+    },
+    "oracle": "0x5407188617476660ff02833608c88c20394e52e1",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 55001215,
+    "freeze_borrow_shares": 54999730007296
+  },
+  {
+    "market_id": "0xaba3ac501ce4c6b80c08ed0dba19e1ac0de495f17af3ed692a38e92d176a6c9e",
+    "created_block": 33785928,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "symbol": "PONS",
+      "decimals": 18
+    },
+    "oracle": "0x935ceeb089c0e76d6820cea563baa55dc8d053d0",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 28553786685,
+    "freeze_borrow_shares": 28350324259783813
+  },
+  {
+    "market_id": "0x378713071c58206c6a826287d0051bcae113d83d6e3d3b6370b7e73128d06162",
+    "created_block": 34293619,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xe934e36a439c94017b64a3fece66af12099abf50",
+      "symbol": "STONKBROKER",
+      "decimals": 18
+    },
+    "oracle": "0x0f460e6c6ec5d8e72773c8de928a60e654fcd9a5",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 300000000,
+    "freeze_borrow_shares": 300000000000000
+  },
+  {
+    "market_id": "0x1efd13a2d1dc66a2466e7c25820537028e604791f00454d9c686fdfbf70f404d",
+    "created_block": 35306016,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xfed493f38c1aacb4ea4e6a11f8b9287849ee0096",
+      "symbol": "mGLO",
+      "decimals": 18
+    },
+    "oracle": "0xcb6edd02fdb9b0f2893e590ebed889214f4df650",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 30083000586241,
+    "freeze_borrow_shares": 29826870141797152935
+  },
+  {
+    "market_id": "0x6e6762ae397a2b3f2500ea2f48f8adce0eadfbf54cbc37f6108602e907e844ad",
+    "created_block": 35922335,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+      "symbol": "Index",
+      "decimals": 18
+    },
+    "oracle": "0xecbab3444cd824bbd8a5d8d1185a8cbe88e6b309",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 1553458842,
+    "freeze_borrow_shares": 1549256100875495
+  },
+  {
+    "market_id": "0xe3813a231ef3c073d21615ab0a8788ebfae23e95e7e5571880c7619d5b05f404",
+    "created_block": 40894298,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+      "symbol": "AAPL",
+      "decimals": 18
+    },
+    "oracle": "0xff1d77a191a338674ccf17af48f7f9384587e457",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 337668750,
+    "freeze_borrow_shares": 337668750000000
+  },
+  {
+    "market_id": "0x298e8ff9b31f22be90507bc61b55e66ab93e78b55a60593035e309ed93137cb8",
+    "created_block": 45544667,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x05b37fb53a299a1b874a619e1c4c404d52c36f4c",
+      "symbol": "RDDT",
+      "decimals": 18
+    },
+    "oracle": "0xb597b9dacfd878d4af432c95a86ba73e1b0c9e42",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 3680000,
+    "freeze_borrow_shares": 3680000000000
+  },
+  {
+    "market_id": "0x077088f9ae5f5c1d35439ee68f4bdbb176368a1a73fd4c8cb8e004143d0c5c30",
+    "created_block": 45975493,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "symbol": "SPY",
+      "decimals": 18
+    },
+    "oracle": "0x3697e6e149b8f080a753d3f624600a3a3c9cc72c",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 942,
+    "freeze_borrow_shares": 941970391
+  },
+  {
+    "market_id": "0xf47c7a7a1ff6c7444e6fcfa20a71f439e4525f4f9640fe6ba5c080f6f2a9d33f",
+    "created_block": 48445356,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+      "symbol": "wsNET",
+      "decimals": 18
+    },
+    "oracle": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 130367439,
+    "freeze_borrow_shares": 130220007541067
+  },
+  {
+    "market_id": "0xc6e16cff2bcf185639562ab937b7a1c381522768ff16aefc85a25ff6ab1c45ea",
+    "created_block": 51845487,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+      "symbol": "AI",
+      "decimals": 18
+    },
+    "oracle": "0x161f8693194ba2aac477b8f61c9c2eb566659627",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 78046848,
+    "freeze_borrow_shares": 76510859036585
+  },
+  {
+    "market_id": "0x0b6969a5312a72617720a9c992760b12884a6faab277ce8f410b939b17ce52d5",
+    "created_block": 52016493,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "symbol": "PONS",
+      "decimals": 18
+    },
+    "oracle": "0x07a8b7c2efe8cb37b4a3fe01f87d711b205c5aff",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 9001993,
+    "freeze_borrow_shares": 9000003201576
+  },
+  {
+    "market_id": "0x071fb8a90e74f8b3ff3f517f581db96875f3b609a4f0f42efa5c158da9f4b0be",
+    "created_block": 52087237,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x9b52d1c25c002ba6ff5b68e8f9ff4f2a27099e8f",
+      "symbol": "NOTHING",
+      "decimals": 18
+    },
+    "oracle": "0x0f932e0fe68b0219820ffcb4c2b1906e29bedacc",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 123874831,
+    "freeze_borrow_shares": 123726577958759
+  },
+  {
+    "market_id": "0xe6284cf12d0603aee18ff5ab412e262cf99f120e967579111d7a51f37f276f54",
+    "created_block": 53373996,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x5e81213613b6b86eab4c6c50d718d34359459786",
+      "symbol": "TTWO",
+      "decimals": 18
+    },
+    "oracle": "0x7d8d501dd8d7b0b4e8707df134146a702a5cd5de",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 49001628,
+    "freeze_borrow_shares": 48998639463035
+  },
+  {
+    "market_id": "0x639f19732ce4cd54b9f3509f3acee6e8d5d20ff5e75b7c94c20808f48196d826",
+    "created_block": 54453980,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "symbol": "NVDA",
+      "decimals": 18
+    },
+    "oracle": "0xb5736a58ce6370dad1888d8996cf64a22e622bb8",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 40002,
+    "freeze_borrow_shares": 40000000000
+  },
+  {
+    "market_id": "0x7c1e38bf461da47df9805ae9b7e97a12ec023625a1f92d2a403b3b9a92260894",
+    "created_block": 57650719,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+      "symbol": "CASHCAT",
+      "decimals": 18
+    },
+    "oracle": "0xc62f83ddbdf103512f288ba0ba97756cb63244bc",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 767196187,
+    "freeze_borrow_shares": 761716096205651
+  },
+  {
+    "market_id": "0x95312f02c1dae8407b2c80468a5657a9bd19c45ac277f1a61aa52c11444c5314",
+    "created_block": 58487863,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "symbol": "NVDA",
+      "decimals": 18
+    },
+    "oracle": "0x418da8be2d981f152fd9fc64ed42be2cdea52c5a",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 911371,
+    "freeze_borrow_shares": 910000000000
+  },
+  {
+    "market_id": "0x10151e2ac82a820153520d9d77d56de1c84775e23b79bdc11e2e34282d9afa10",
+    "created_block": 58488700,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "oracle": "0xb9bde79161100a218d8b036cbf69cbcdfb71440a",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 910000,
+    "freeze_borrow_shares": 910000000000
+  },
+  {
+    "market_id": "0x947ae981cc823024ea00b602f6ea72d049cac05d66ef096198ceeb998651c175",
+    "created_block": 58489230,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+      "symbol": "AAPL",
+      "decimals": 18
+    },
+    "oracle": "0xc03399c6b3179859f0104be26aee6f20f83589f3",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 910000,
+    "freeze_borrow_shares": 910000000000
+  },
+  {
+    "market_id": "0xe29c7d3790037800101ecbad9c45de2067698d206cbcab7c25069a9f43c9eb98",
+    "created_block": 58489775,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+      "symbol": "TSLA",
+      "decimals": 18
+    },
+    "oracle": "0x21167ce53f2cd12be8bc8525e0fda8474b042158",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 910000,
+    "freeze_borrow_shares": 910000000000
+  },
+  {
+    "market_id": "0x7408b08b03e05ffd2d21c797489a0e77a28e4bb36acb4e827c69e805d06272b4",
+    "created_block": 58490291,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3",
+      "symbol": "GOOGL",
+      "decimals": 18
+    },
+    "oracle": "0x75e5f0e2fa72e6633371868ec62ddeaf534914d0",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 910000,
+    "freeze_borrow_shares": 910000000000
+  },
+  {
+    "market_id": "0x8b16891f032a93b771347c9cb470a780e6699dd701553d3402aa3cdba6189c3e",
+    "created_block": 58919124,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "symbol": "NVDA",
+      "decimals": 18
+    },
+    "oracle": "0xed29d310cfa91778a5850538da28ed42234cb78c",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 619137982882,
+    "freeze_borrow_shares": 607676741582529073
+  },
+  {
+    "market_id": "0x9b4b47cdf7e295341c6c6cdfd3efb9805c4a5b3d580dba0c0c39d3a4232b297b",
+    "created_block": 58919124,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "oracle": "0x872f9d8955b34e841227a92de755cd63042ab7a5",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 521585771735,
+    "freeze_borrow_shares": 513515772406948238
+  },
+  {
+    "market_id": "0xdeb4782d012d5fd3b24962538c2f6559049d70bda4dabd2e4212dacb96c28d45",
+    "created_block": 58919124,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+      "symbol": "AAPL",
+      "decimals": 18
+    },
+    "oracle": "0xd625d488d552775d2867194c618b945e5ddfe097",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 199544812118,
+    "freeze_borrow_shares": 196784538696361361
+  },
+  {
+    "market_id": "0x7fa81b10e5d21b2e4c571f862442bc11aff2ed14f02335868d0ff933fd40d0ba",
+    "created_block": 58919124,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3",
+      "symbol": "GOOGL",
+      "decimals": 18
+    },
+    "oracle": "0x12ec3474d1e321e0aab065278b97fbc7eda5f424",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 262552996650,
+    "freeze_borrow_shares": 258725932284992700
+  },
+  {
+    "market_id": "0x2e1859aa8f143b7220088f80562c6dfe0bf8e52b87d9cedf8da8805f231994ce",
+    "created_block": 58919124,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xe93237c50d904957cf27e7b1133b510c669c2e74",
+      "symbol": "MSFT",
+      "decimals": 18
+    },
+    "oracle": "0xcb9a035fe0e8f321e36286405febc70de42db34e",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 5022074,
+    "freeze_borrow_shares": 4996039928392
+  },
+  {
+    "market_id": "0x010141ba8b3cfffa2845706e45dc58d754dc1b4fbdc7126147361b8b382f58e8",
+    "created_block": 59390166,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd0008837448b4af6cbb804e37b1c06edf3ecb871",
+      "symbol": "scV4-ETH-USDG-FR",
+      "decimals": 18
+    },
+    "oracle": "0xd0008837448b4af6cbb804e37b1c06edf3ecb871",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 860000000000000000,
+    "freeze_borrow_assets": 268593,
+    "freeze_borrow_shares": 268580814692
+  },
+  {
+    "market_id": "0xe5a6d99c3721ef2ab00fb16f0ad226bc7c87a90394f82e27dc6bbca4b1d95c5d",
+    "created_block": 59478020,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+      "symbol": "AI",
+      "decimals": 18
+    },
+    "oracle": "0x66e5882a324b0a2441dd12289806d7e2ef9befff",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 8575785940,
+    "freeze_borrow_shares": 8511603307186400
+  },
+  {
+    "market_id": "0x1a31d1c8c05a98b94777663912e4166bf50f3fcdc9c3c3d29deb55634ac58239",
+    "created_block": 59480835,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "symbol": "PONS",
+      "decimals": 18
+    },
+    "oracle": "0x9ff810f075d8d1d9bd73516574c2634e0289528b",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 2892924502,
+    "freeze_borrow_shares": 2871261893577020
+  },
+  {
+    "market_id": "0xae1c6160c3f3dd7884579d235b48f66d18770e6d27be29c59abe344d44ac67ce",
+    "created_block": 59861321,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xcf3a65a3b54241577881faa7003e4335247f3fb2",
+      "symbol": "vUSDG",
+      "decimals": 18
+    },
+    "oracle": "0xb49940deca4190520a5c31ab1ad6f57e69cf47ef",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 40000096,
+    "freeze_borrow_shares": 39999946666809
+  },
+  {
+    "market_id": "0xedc213c29e117c66ae8deb3b53af2ce3b66a9011c2152e83e412b2c5cd40ea3e",
+    "created_block": 60236190,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xf23942801cd33c75a2d6e4832bc2fb05ca1044ec",
+      "symbol": "BIGTECH",
+      "decimals": 18
+    },
+    "oracle": "0x74bcb2e87637bb605e1d1ce8652d666bb25f8998",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 132701292,
+    "freeze_borrow_shares": 131643852532388
+  },
+  {
+    "market_id": "0x9eb061674020355c26a343c01eacf31b39a1dbb79f35a0596412bb7f14e33cee",
+    "created_block": 64397327,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd51f5d3bb4ac528f58b08e574daa56e9bf58c230",
+      "symbol": "STEERUV417",
+      "decimals": 18
+    },
+    "oracle": "0x267dd757fbb8b4c064a6bcf6a1cccd5014c39b1b",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 5305422444,
+    "freeze_borrow_shares": 5228860418546613
+  },
+  {
+    "market_id": "0xea3d01844f641e5bd21048649af5d4534aefae8f63b83ce6d7739a7c55d7809c",
+    "created_block": 66223660,
+    "loan_token": {
+      "address": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "symbol": "SPY",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x895a94d387cf0d8d8dc3e0d6d99d5f9583781a79",
+      "symbol": "scV4-SPY-TSM-S",
+      "decimals": 18
+    },
+    "oracle": "0x895a94d387cf0d8d8dc3e0d6d99d5f9583781a79",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 57000000000000000,
+    "freeze_borrow_shares": 57000000000000000000000
+  },
+  {
+    "market_id": "0x880ea4d1c1fd411b197f8c624f9c77da91efd4db983ffaeed9126e24716d523b",
+    "created_block": 66224313,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x887156b65660d59239506ead2e311c82c269afd6",
+      "symbol": "scV3-CRCL-USDG-U",
+      "decimals": 18
+    },
+    "oracle": "0x887156b65660d59239506ead2e311c82c269afd6",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 40488385,
+    "freeze_borrow_shares": 40488385000000
+  },
+  {
+    "market_id": "0xdccef1665b1a5711bf406bbcfe194512c4eaa58f64cce171bd15a18eaac6117b",
+    "created_block": 66224448,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd4b3dec1df59c95420b9f72065133ee88a630f4c",
+      "symbol": "scV3-USDG-NVDA-U",
+      "decimals": 18
+    },
+    "oracle": "0xd4b3dec1df59c95420b9f72065133ee88a630f4c",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 164056844,
+    "freeze_borrow_shares": 164056844000000
+  },
+  {
+    "market_id": "0xf5ff7d546af5e72f3912d2aa723088fd0bf66fddc158714995637714d9db6e4c",
+    "created_block": 66554173,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "symbol": "NVDA",
+      "decimals": 18
+    },
+    "oracle": "0x37cf511fa79b8446f1c23d6a81df117f28240be0",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 262933638,
+    "freeze_borrow_shares": 262648541065019
+  },
+  {
+    "market_id": "0x21ea2a012b888120e328775c2a7bf6fb4619cf4c4c631ad1c9b6db51f8882d5a",
+    "created_block": 66566832,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "oracle": "0x90805011f903b1d31ce2a3c6dbfdccff282b30b4",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 60009046,
+    "freeze_borrow_shares": 59941119760480
+  },
+  {
+    "market_id": "0xcaa167af7ba0422c76424fae56167b7db25bf19f4f435215e6dd7d06a943bdac",
+    "created_block": 66586535,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+      "symbol": "AAPL",
+      "decimals": 18
+    },
+    "oracle": "0xa39f2c101bcc19ad5d0c7b83281f94a5ade2a344",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 1001,
+    "freeze_borrow_shares": 1000000000
+  },
+  {
+    "market_id": "0xba01f6625137b692c5dd86afb8e654b4016d7b64e36dfca4124e84bef98bc4d2",
+    "created_block": 66588297,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3",
+      "symbol": "GOOGL",
+      "decimals": 18
+    },
+    "oracle": "0xe8f50ad9c0d52dd90c324d63ae936681e6736b2d",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 48314814,
+    "freeze_borrow_shares": 48263164809129
+  },
+  {
+    "market_id": "0x22e4598e5cc16cff0056e72d61c5f1f2f8bf5bbffc22da5277ab196939c8a59e",
+    "created_block": 66592140,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+      "symbol": "TSLA",
+      "decimals": 18
+    },
+    "oracle": "0xe343124476849d6f161e380d682b9603e97903d3",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 419927751,
+    "freeze_borrow_shares": 419444948793971
+  },
+  {
+    "market_id": "0x0cb0e9f9b4cd699d5150daa3639954e88fd9c5fb8e2a38200c4235bb2620c0c9",
+    "created_block": 71394762,
+    "loan_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x1373d1b2f086a873fd5e40eb89db11c3700b0000",
+      "symbol": "ORBIT",
+      "decimals": 18
+    },
+    "oracle": "0xbcdfa190ca410a8d5b71569a535e443ca9a5ec46",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 124232,
+    "freeze_borrow_shares": 124221622882
+  },
+  {
+    "market_id": "0x45cac3271bc6e316dd71220a9592e9d109159e2c926f1617cce04b1ecf76e575",
+    "created_block": 72267439,
+    "loan_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x1373d1b2f086a873fd5e40eb89db11c3700b0000",
+      "symbol": "ORBIT",
+      "decimals": 18
+    },
+    "oracle": "0x17c387b17209c2e556d215c1dfb59617ff7df00a",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 1100016291092329,
+    "freeze_borrow_shares": 1100002000000054000000
+  },
+  {
+    "market_id": "0x8097c1d1000eb657e75265384137041ac92856c8dc0b72c99569c3681320a430",
+    "created_block": 72629225,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+      "symbol": "DELTA",
+      "decimals": 18
+    },
+    "oracle": "0x2451b59456fcbd35ca1dbdc75b271fa94db3eb90",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 129042336,
+    "freeze_borrow_shares": 128992704068363
+  },
+  {
+    "market_id": "0x132199a4b13054ef54ec5c145c6bb2124bfdb0d65e696421f07478226e24ccb0",
+    "created_block": 73031636,
+    "loan_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x1373d1b2f086a873fd5e40eb89db11c3700b0000",
+      "symbol": "ORBIT",
+      "decimals": 18
+    },
+    "oracle": "0xe1964ba4bfca591d5f9595ee9285524147f2ef53",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 3123989218764685,
+    "freeze_borrow_shares": 3123934450132113229715
+  },
+  {
+    "market_id": "0x449450db3fd05fae5a7c00a46d68eb3679334d3962d1fa978f7138cae8bb1d8a",
+    "created_block": 74961895,
+    "loan_token": {
+      "address": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "symbol": "SPCX",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x104d8f490916146f9654d161892edcc718410000",
+      "symbol": "ORBIT",
+      "decimals": 18
+    },
+    "oracle": "0x496178e222a6915ef72911a5e7f0e2838572e8a5",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 73636686035254562973,
+    "freeze_borrow_shares": 70953331431372835740315502
+  },
+  {
+    "market_id": "0xf9f800bd2d65b19b69914e34fc726f43de36d934b71c43e131983d08bdb0ffd3",
+    "created_block": 75727451,
+    "loan_token": {
+      "address": "0x67240805b8477a514c3f9707f20fc05f34145505",
+      "symbol": "USDG",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x67a4cfdb94fb09ca78a3e5cb0c437654ad112688",
+      "symbol": "CASHCAT",
+      "decimals": 18
+    },
+    "oracle": "0xd21d46cd91d04b2456c367e063898ac847af3149",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 3000,
+    "freeze_borrow_shares": 3000000000
+  },
+  {
+    "market_id": "0x16442dce6528b3b21e47bf0161d3ebd7cb64d2a9644b24a5828af8f1a1a1b661",
+    "created_block": 75727451,
+    "loan_token": {
+      "address": "0x67240805b8477a514c3f9707f20fc05f34145505",
+      "symbol": "USDG",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x9b713609f4413d3349b267f0a3b244c3dda48dc7",
+      "symbol": "USDe",
+      "decimals": 18
+    },
+    "oracle": "0x976d5b2ef975ff34b8ce499e4c5205d510a2e923",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 915000000000000000,
+    "freeze_borrow_assets": 158511267893,
+    "freeze_borrow_shares": 158509272872354881
+  },
+  {
+    "market_id": "0xf4f0a163746f88d5ab417326a20f1dc5d8cbbe4107c40dbbfaa8d834237b7be5",
+    "created_block": 75727451,
+    "loan_token": {
+      "address": "0x67240805b8477a514c3f9707f20fc05f34145505",
+      "symbol": "USDG",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x18b2de41ae2b9797048b9c95d565cd0de295b024",
+      "symbol": "CASHCAT",
+      "decimals": 18
+    },
+    "oracle": "0xdb3064683f1d0832656c26755a94cde68ffc89f7",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 148247356647268,
+    "freeze_borrow_shares": 148181499507389667179
+  },
+  {
+    "market_id": "0xe58c0ffcc4911cb154a743907765bc0043febd771543640c461bc7392d1dbfb4",
+    "created_block": 75727451,
+    "loan_token": {
+      "address": "0x67240805b8477a514c3f9707f20fc05f34145505",
+      "symbol": "USDG",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0x7eb41c1ac065d2ca4c024a449e954a43e52d7b9e",
+      "symbol": "AI",
+      "decimals": 18
+    },
+    "oracle": "0x6da7ff2aa48c61db4b72bfc172bbedd5b5d2b208",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 142498206359317,
+    "freeze_borrow_shares": 142464575105302496473
+  },
+  {
+    "market_id": "0x8b5bc0a1e34399c96931c6b645c02bec416d1b3e4bbc09b7cde95594dea7426d",
+    "created_block": 75727451,
+    "loan_token": {
+      "address": "0x67240805b8477a514c3f9707f20fc05f34145505",
+      "symbol": "USDG",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0xed695f0f5c0790c5fe5681e628cbbcaf471f8f30",
+      "symbol": "PONS",
+      "decimals": 18
+    },
+    "oracle": "0x01ba9bd2dadf0a67a6029b49082905127b69a464",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 19605678814,
+    "freeze_borrow_shares": 19600462402550422
+  },
+  {
+    "market_id": "0xfbeb9596a8a0202dde46de7a49af15ee963c8678a71edb6dd1c8b283595cbdae",
+    "created_block": 80805472,
+    "loan_token": {
+      "address": "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68",
+      "symbol": "QQQ",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+      "symbol": "steakUSDG",
+      "decimals": 18
+    },
+    "oracle": "0xbc28fc7b2b83e0faa03962c7b7432c39caa94a7c",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 3306755871887561,
+    "freeze_borrow_shares": 3306280000000000000000
+  },
+  {
+    "market_id": "0xf3524baf7647833311fe49cfea9153664b0284574e804f5078ec7e100fb86529",
+    "created_block": 80805698,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x508e23274c39c60c345e35b1f0188be180717cb9",
+      "symbol": "bNVDA",
+      "decimals": 18
+    },
+    "oracle": "0x62c20e5afcfcb1a2bbe30891ab77334c31c956d2",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 625000000000000000,
+    "freeze_borrow_assets": 804246435,
+    "freeze_borrow_shares": 804231218332267
+  },
+  {
+    "market_id": "0xeb1739b2a69dd22a4285d366a06698a01018b37c24d2994fefe19cc72f313613",
+    "created_block": 81764515,
+    "loan_token": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "symbol": "USDG",
+      "decimals": 6
+    },
+    "collateral_token": {
+      "address": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "symbol": "SPY",
+      "decimals": 18
+    },
+    "oracle": "0xae67ae490e82f186f34977cb6ed117b2585ecf6f",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 770000000000000000,
+    "freeze_borrow_assets": 910000,
+    "freeze_borrow_shares": 910000000000
+  },
+  {
+    "market_id": "0x765426eb40a5c2e706dd80eb2f52876b5cd9bce738de28095ac12cafa32da78e",
+    "created_block": 83379048,
+    "loan_token": {
+      "address": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+      "symbol": "Index",
+      "decimals": 18
+    },
+    "collateral_token": {
+      "address": "0xea602781e4c724b2eccc19e83774eb360f02a274",
+      "symbol": "cUSDG",
+      "decimals": 18
+    },
+    "oracle": "0x6ae7e61074dfe75275384f00662f78bb2b7e9d7e",
+    "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+    "lltv": 385000000000000000,
+    "freeze_borrow_assets": 83057787550071807914,
+    "freeze_borrow_shares": 83057787550071807914000000
+  }
+]

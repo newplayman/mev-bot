@@ -1,0 +1,79 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+### RH Morpho 全市场前向观察器（只读、预测与对账）交付总结
+
+依据 `reports/rhinc_t1r_20261019/COVERAGE/COVERAGE_ADVISOR_TOP3_CN.md` 第 1 条与 `reports/rhinc_t1r_20261019/B_TRIAGE/REPORT_B_TRIAGE_CN.md`，面向 Robinhood 链上全量 Morpho 借贷市场的前向只读观察器已全部开发、两轮前台实测验证完毕，并已在 `amd-mi50` 专用机成功转入全天候常驻运行。
+
+---
+
+### 一、交付物与落盘索引
+
+1. **报告文档**：
+   - [`reports/rhinc_t1r_20261019/B_FWD/REPORT_B_FWD_CN.md`](file:///Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_FWD/REPORT_B_FWD_CN.md)：包含观察器架构设计、前 2 轮实测数据指标、常驻 PID 与启停方式、告警自保机制、复现命令与远端校验和。
+2. **预测与对账取回样本**：
+   - [`reports/rhinc_t1r_20261019/B_FWD/predictions.jsonl`](file:///Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_FWD/predictions.jsonl)：实测产生的预测数据流水（包含仓位、market、HR、预测越线时刻 $T^*$、预测落块、首见时刻与首见块高）。
+   - [`reports/rhinc_t1r_20261019/B_FWD/reconciliations.jsonl`](file:///Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_FWD/reconciliations.jsonl)：真实清算对账数据流水接口（包含实际清算区块、tx、赢家 tx_index、实际越线时刻、领先区块数、$\Delta T$ 误差秒数）。
+3. **观察器核心程序与数据配置**：
+   - [`reports/rhinc_t1r_20261019/B_FWD/fwd_observer.py`](file:///Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_FWD/fwd_observer.py)：前向观察器主程序（含 RPC 单并发调步、自保告警守护线程、增量 Borrow/Liquidate 日志监听、对账逻辑、断点续跑）。
+   - [`reports/rhinc_t1r_20261019/B_FWD/markets_83.json`](file:///Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_FWD/markets_83.json)：83 个有债 Morpho 市场结构底表。
+   - [`reports/rhinc_t1r_20261019/B_FWD/market_borrowers.json`](file:///Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/B_FWD/market_borrowers.json)：各市场活跃借款人地址映射池。
+
+---
+
+### 二、前 2 轮前台实测验证结果
+
+在部署常驻前，观察器在 `amd-mi50` 前台跑满 2 轮完整审计验证：
+- **市场与仓位覆盖**：覆盖全量 83 个有债 Morpho 市场，每轮精确审计 193 个活跃有债仓位；
+- **RPC 预算与速率**：单并发串行，请求间隔严格保持 $\ge 0.42\text{ s}$；Cycle 1 发出 450 次 RPC，Cycle 2 发出 450 次 RPC（累计 900 次，远低于 200 万次上限，单轮远低于 2500 次上限）；
+- **预测触发验证**：
+  - 成功捕获边缘近越线样本 `0x80b23b59...`（债务约 $84.90\text{ USDG}$）：
+    - Cycle 1 测定 $HR = 1.001899$（债务资产 `84,900,050`）；
+    - Cycle 2 测定 $HR = 1.001876$（债务资产增至 `84,902,028`）；
+    - 印证了随着区块时间单调推移，时间计息单调累积，健康度单调下降；首见时刻 `first_seen_block = 92597557` 精确锁定。
+- **断点续跑**：Cycle 1 结束保存 `checkpoint.json`，Cycle 2 平滑继承，前台验证退出码为 0。
+
+---
+
+### 三、amd-mi50 常驻部署信息
+
+- **运行节点主机**：`amd-mi50`（`ssh d3-111-claude`）
+- **本地 RPC 节点**：`http://127.0.0.1:8547`（严格单并发，零外网依赖）
+- **远端工作目录**：`/data2/rh_morpho_fwd_20261019/`（独立新建于 `/data2`，未触碰 `/data` 或 `/home`）
+- **常驻进程 PID**：`4151846`（Session ID `4151846`，`setsid + nohup` 守护运行，脱离终端注销影响）
+- **启动命令**：
+  ```bash
+  cd /data2/rh_morpho_fwd_20261019 && setsid nohup python3 fwd_observer.py --daemon > /dev/null 2>&1 &
+  ```
+
+#### 远端文件 SHA256 审计清单
+| 远端文件路径 | SHA256 校验和 |
+|---|---|
+| `/data2/rh_morpho_fwd_20261019/fwd_observer.py` | `381c10fcd9ccba1e54092262d6bfc496021b635de847868270f8eba8fb44bdbe` |
+| `/data2/rh_morpho_fwd_20261019/predict.py` | `ce75ebcf5cea35465208cfae3c7d106c89af3a025c2cb40b52e45fcb2df40c6e` |
+| `/data2/rh_morpho_fwd_20261019/markets_83.json` | `b43ddd72d85e0558eaa479b7aa3fd1d7b1f6ab7a6d00264e21f57ff91f47080c` |
+| `/data2/rh_morpho_fwd_20261019/market_borrowers.json` | `123aaa5f613b7289027b43b6b4c702a999861a9f63e392329adc01edd4b055ba` |
+| `/data2/rh_morpho_fwd_20261019/checkpoint.json` | `8eb78f3373f6aaa198855368e8d86f041e5eef2f92f41f55e5e4e65536459425` |
+| `/data2/rh_morpho_fwd_20261019/predictions.jsonl` | `376a5caf8400c58ab3b8d3f4629f79bc055d074759f4f4db9bff95410b57c640` |
+
+---
+
+### 四、告警规则与常用运维操作
+
+1. **输出活跃守护（Watchdog）**：独立线程每 30 秒轮询输出文件增长；若停滞超过 15 分钟即写 `alerts.jsonl` 并向日志打标 `ALERT`；
+2. **节点落后防死循环**：节点时钟落后当前时间超过 100 秒（> 50 块）触发 `ALERT` 并休眠 10 秒；
+3. **RPC 连续故障熔断**：连续错误达 20 次触发熔断并休眠 30 秒，拒绝死循环；
+4. **安全停机与退出标示**：向进程发送 `kill -15 4151846` 时，进程捕获信号后原子写入包含停机原因、累计调用量和时间戳的 `STOP` 文件，杜绝静默退出。
+
+```bash
+# 查看常驻进程状态
+ssh d3-111-claude "ps -p 4151846 -o pid,ppid,sid,stat,cmd"
+
+# 实时查看日志
+ssh d3-111-claude "tail -f /data2/rh_morpho_fwd_20261019/observer.log"
+
+# 安全停止
+ssh d3-111-claude "kill -15 4151846"
+```
+
+TASK_STATUS: DONE
+terminating 1 background task(s) on exit
+agy_rc=0
