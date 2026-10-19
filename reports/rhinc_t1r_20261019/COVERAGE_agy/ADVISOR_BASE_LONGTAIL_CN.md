@@ -20,3 +20,10 @@
 
 ## 对排序的影响
 BASE_EXIT + 合约路由能力 + 30 天回看三项出来前，排序不动（第 1 RH Morpho、第 2 条件式 Base）。三项都过 → Base 长尾升第 1，RH Morpho 退第 2；S0 注册表立即改为数据驱动（不等首单——它只是只读配置，不是钱）。
+
+---
+## 补充（15:3xZ）：条件 (b) PASS 已收到（BASE_ROUTE_agy/T1_ACCEPTANCE_CN.md：MorphoLiquidator.sol 仅 owner/morpho 两个 immutable、路由与市场参数全由 calldata 传入、链上无白名单无 setter、支持 V3 式与 V2/Aerodrome 式两类池；0x67d8…8DaF 7,828 字节、owner()/morpho() 一致）
+接受"Base 从重新部署缩短为改链下配置"。两点随 BASE_EXIT/BASE_30D 一起带进排序：
+1. 合约无链上白名单 = 全部安全闸在链下调用方。Base 发送端必须复制 RH 主线那套：池/代币代码哈希逐笔钉死、cbXRP/cbADA/cbDOGE 的 D′ 零税证明、路由 calldata 与候选 journal 逐字 BOUND。"calldata 传路由"越灵活，越要防链下配置被改。
+2. 两类池接口覆盖不到 Curve/自定义 AMM。BASE_EXIT 的池普查按"退出深度 × 接口类型"两维出表，接口不在覆盖内的深度不计入可兑现。
+（本条因本会话消息限流未能即时送达 T1R；T1R 拷目录时可见。）
