@@ -1,0 +1,570 @@
+[
+  {
+    "index": 11,
+    "block": 52345467,
+    "block_hex_b_minus_1": "0x31eba7a",
+    "block_hex_b": "0x31eba7b",
+    "market_name": "SOL/USDC",
+    "market_id": "0x7dc02ff6c536b1d49d7fba770438d79f5bd1f1c78884629b7d1aaee19675782b",
+    "borrower": "0x629945e8cb3c2106f849a582d2ff8b61f44f7816",
+    "tx_hash": "0xd961ee0f5ba376fed29a3e46b1be3cc28cf5744538e534c8b12661609341fae0",
+    "real_caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x311935cd80b76769bf2ecc9d8ab7635b2139cf82",
+      "oracle": "0xe9725430f3a72611ac72eddc650625bce4f45dc7",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 64480509748910150,
+      "collateral": 999582679052
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 6714257875122,
+      "total_borrow_shares": 6488004745347154585
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 106855950250000000000000000000000000,
+      "price_b_minus_1": 106855950250000000000000000000000000,
+      "price_b": 106310450310000000000000000000000000,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 66729108157,
+      "max_borrow_b1": 66757098139,
+      "hf_b_minus_2": 1.0004194568573304,
+      "hf_b_minus_1": 1.0004194568573304,
+      "hf_b_post": 0.9953123125928188,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+        "repaid_shares": 100317,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+        "repaid_shares": 644805097489101,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 644805097489101,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+        "repaid_shares": 100317,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  },
+  {
+    "index": 35,
+    "block": 52341835,
+    "block_hex_b_minus_1": "0x31eac4a",
+    "block_hex_b": "0x31eac4b",
+    "market_name": "SOL/USDC",
+    "market_id": "0x7dc02ff6c536b1d49d7fba770438d79f5bd1f1c78884629b7d1aaee19675782b",
+    "borrower": "0xee3517cd078a82a35b850e0cd8a827b49a44f30c",
+    "tx_hash": "0xfbd194a70abf719c55c4e9e4b0a2142059425355b51410702f86e2e61c683157",
+    "real_caller": "0xe34fa7c2c84c31e847bc4256c73c4105305150c1",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x311935cd80b76769bf2ecc9d8ab7635b2139cf82",
+      "oracle": "0xe9725430f3a72611ac72eddc650625bce4f45dc7",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 26131512624933562,
+      "collateral": 395722987265
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 6848127670210,
+      "total_borrow_shares": 6617451051301167384
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 110533760000000000000000000000000000,
+      "price_b_minus_1": 110533760000000000000000000000000000,
+      "price_b": 109264444580000000000000000000000000,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 27042426651,
+      "max_borrow_b1": 27337968562,
+      "hf_b_minus_2": 1.0109288236153566,
+      "hf_b_minus_1": 1.0109288236153566,
+      "hf_b_post": 0.9993198134458351,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0xe34fa7c2c84c31e847bc4256c73c4105305150c1",
+        "repaid_shares": 208845,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0xe34fa7c2c84c31e847bc4256c73c4105305150c1",
+        "repaid_shares": 261315126249335,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 261315126249335,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0xe34fa7c2c84c31e847bc4256c73c4105305150c1",
+        "repaid_shares": 208845,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  },
+  {
+    "index": 7,
+    "block": 52343393,
+    "block_hex_b_minus_1": "0x31eb260",
+    "block_hex_b": "0x31eb261",
+    "market_name": "WETH/USDC",
+    "market_id": "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda",
+    "borrower": "0x7ba8a9b621cffccec097ab5b7bc9382285610474",
+    "tx_hash": "0xf1edec0a3a7171eb5abfd8ba009f8b3abab706ed95285a6dca72736bd1d96448",
+    "real_caller": "0x92e83da3bda8bf72aa855fb587f626d1b2770190",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "oracle": "0xfea2d58cefcb9fcb597723c6bae66ffe4193afe4",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 860000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 82462171470936285,
+      "collateral": 44954916061786064900
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 92574402800088,
+      "total_borrow_shares": 81518309556849590920
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 2427528939215105930621737939,
+      "price_b_minus_1": 2427528939215105930621737939,
+      "price_b": 2421647472245006485613588014,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 93646277984,
+      "max_borrow_b1": 93851249341,
+      "hf_b_minus_2": 1.0021887827408904,
+      "hf_b_minus_1": 1.0021887827408904,
+      "hf_b_post": 0.999760659179601,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0x92e83da3bda8bf72aa855fb587f626d1b2770190",
+        "repaid_shares": 838493,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0x92e83da3bda8bf72aa855fb587f626d1b2770190",
+        "repaid_shares": 824621714709362,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 824621714709362,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0x92e83da3bda8bf72aa855fb587f626d1b2770190",
+        "repaid_shares": 838493,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  },
+  {
+    "index": 13,
+    "block": 52343003,
+    "block_hex_b_minus_1": "0x31eb0da",
+    "block_hex_b": "0x31eb0db",
+    "market_name": "WETH/USDC",
+    "market_id": "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda",
+    "borrower": "0x181c06bda0b14cb49b0c83b55c40cfc244956b54",
+    "tx_hash": "0xcffc271f0228256ce631d0a66e7c6e229a0c468a67411cb47016e3cec949cf53",
+    "real_caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "oracle": "0xfea2d58cefcb9fcb597723c6bae66ffe4193afe4",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 860000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 56170715628788979,
+      "collateral": 30616271713925637792
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 92681496275394,
+      "total_borrow_shares": 81612708778995453841
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 2430434667204927386012470653,
+      "price_b_minus_1": 2430434667204927386012470653,
+      "price_b": 2422273255771619985531692690,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 63788912894,
+      "max_borrow_b1": 63993329412,
+      "hf_b_minus_2": 1.00320457754688,
+      "hf_b_minus_1": 1.00320457754688,
+      "hf_b_post": 0.9998358117026167,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+        "repaid_shares": 559439,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+        "repaid_shares": 561707156287889,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 561707156287889,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0x3c29a270dc6c52673e9f59d47636a7069575cba9",
+        "repaid_shares": 559439,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  },
+  {
+    "index": 3,
+    "block": 52344905,
+    "block_hex_b_minus_1": "0x31eb848",
+    "block_hex_b": "0x31eb849",
+    "market_name": "cbLTC/USDC",
+    "market_id": "0x9125d0fa03c3137166df68bcc72283477830de2a4a5536512374c573ad4583c3",
+    "borrower": "0x7924610891989f1c7bc16b23c78b7a38d3847cd5",
+    "tx_hash": "0x288927b9861944bd8fdfbb2ccfd436c7a108258b9e105b129bde8ef665500ff8",
+    "real_caller": "0xd8637f7b633a6edb7bdf5a95dfff7f2b99cc0541",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcb17c9db87b595717c857a08468793f5bab6445f",
+      "oracle": "0x47f961e6653423a77b1ef8fb680ee53bf7d8a00d",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 128625280364105332,
+      "collateral": 354678906336
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 973089228633,
+      "total_borrow_shares": 913134415139418632
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 621279832500000000000000000000000000,
+      "price_b_minus_1": 621279832500000000000000000000000000,
+      "price_b": 618019886800000000000000000000000000,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 137070591993,
+      "max_borrow_b1": 137721782199,
+      "hf_b_minus_2": 1.0047507652555645,
+      "hf_b_minus_1": 1.0047507652555645,
+      "hf_b_post": 0.9994786917677889,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0xd8637f7b633a6edb7bdf5a95dfff7f2b99cc0541",
+        "repaid_shares": 507382,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0xd8637f7b633a6edb7bdf5a95dfff7f2b99cc0541",
+        "repaid_shares": 1286252803641053,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 1286252803641053,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0xd8637f7b633a6edb7bdf5a95dfff7f2b99cc0541",
+        "repaid_shares": 507382,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  },
+  {
+    "index": 10,
+    "block": 52345536,
+    "block_hex_b_minus_1": "0x31ebabf",
+    "block_hex_b": "0x31ebac0",
+    "market_name": "cbLTC/USDC",
+    "market_id": "0x9125d0fa03c3137166df68bcc72283477830de2a4a5536512374c573ad4583c3",
+    "borrower": "0xf7b440001139360bd0348a93ec7d5e91390b12e3",
+    "tx_hash": "0xbc503b6bc46ca1f2fe2d9488c27833d4867c160bc0a72ce9b3e438293ee22d9c",
+    "real_caller": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcb17c9db87b595717c857a08468793f5bab6445f",
+      "oracle": "0x47f961e6653423a77b1ef8fb680ee53bf7d8a00d",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 67681582217238912,
+      "collateral": 187977527093
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 849454996547,
+      "total_borrow_shares": 797115254314445318
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 614693367900000000000000000000000000,
+      "price_b_minus_1": 614693367900000000000000000000000000,
+      "price_b": 610284370400000000000000000000000000,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 72125652944,
+      "max_borrow_b1": 72217837011,
+      "hf_b_minus_2": 1.0012781037430825,
+      "hf_b_minus_1": 1.0012781037430825,
+      "hf_b_post": 0.9940962584653396,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1",
+        "repaid_shares": 48241,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1",
+        "repaid_shares": 676815822172389,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 676815822172389,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0xdcd7d20b14c9d6214418a93dead5f55c270bd6f1",
+        "repaid_shares": 48241,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  },
+  {
+    "index": 5,
+    "block": 52342205,
+    "block_hex_b_minus_1": "0x31eadbc",
+    "block_hex_b": "0x31eadbd",
+    "market_name": "cbXRP/USDC",
+    "market_id": "0xd4a903dc6d949519060c7707f9604fdc9772c046e05c2e3a8fce0bd7196e4109",
+    "borrower": "0x78aa1af3eb219b36e3217a7c47f5c3e256b708c8",
+    "tx_hash": "0xa3f666b3ca61732ea02a4ea65263949cb62bbe120a99ad3e67ead9e9a483340b",
+    "real_caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcb585250f852c6c6bf90434ab21a00f02833a4af",
+      "oracle": "0x031b2efc8d70042ac8d9f5c793c4149ec4b60fde",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 113320253986019116,
+      "collateral": 140168903528
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 56681752021550,
+      "total_borrow_shares": 54159251311183336306
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 1354830000000000000000000000000000000,
+      "price_b_minus_1": 1354830000000000000000000000000000000,
+      "price_b": 1343360000000000000000000000000000000,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 118598215078,
+      "max_borrow_b1": 118690647228,
+      "hf_b_minus_2": 1.0007793721848108,
+      "hf_b_minus_1": 1.0007793721848108,
+      "hf_b_post": 0.99230676721062,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+        "repaid_shares": 224920,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+        "repaid_shares": 1133202539860191,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 1133202539860191,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+        "repaid_shares": 224920,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  },
+  {
+    "index": 8,
+    "block": 52321958,
+    "block_hex_b_minus_1": "0x31e5ea5",
+    "block_hex_b": "0x31e5ea6",
+    "market_name": "cbXRP/USDC",
+    "market_id": "0xd4a903dc6d949519060c7707f9604fdc9772c046e05c2e3a8fce0bd7196e4109",
+    "borrower": "0xf1bc87ffd8aa6dae08c2c2fb09851d0a8a7bf816",
+    "tx_hash": "0x9e41fd4dcfad0ba8fc22bbc94bf99ff4cb3aa88fdcd3addf27f17d931f1887f7",
+    "real_caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+    "market_params": {
+      "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "collateral_token": "0xcb585250f852c6c6bf90434ab21a00f02833a4af",
+      "oracle": "0x031b2efc8d70042ac8d9f5c793c4149ec4b60fde",
+      "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+      "lltv": 625000000000000000
+    },
+    "position_b_minus_1": {
+      "borrow_shares": 80820662619168020,
+      "collateral": 96691756501
+    },
+    "market_state_b_minus_1": {
+      "total_borrow_assets": 57427481541486,
+      "total_borrow_shares": 54876116807551055165
+    },
+    "oracle_prices": {
+      "price_b_minus_2": 1401920000000000000000000000000000000,
+      "price_b_minus_1": 1401920000000000000000000000000000000,
+      "price_b": 1394370900000000000000000000000000000,
+      "price_changed_b2_to_b1": false,
+      "price_changed_b1_to_b": true
+    },
+    "hand_calc": {
+      "borrowed_assets_b1": 84578271583,
+      "max_borrow_b1": 84721317045,
+      "hf_b_minus_2": 1.0016912790876746,
+      "hf_b_minus_1": 1.0016912790876746,
+      "hf_b_post": 0.996297342459964,
+      "is_liquidatable_b_minus_1": false
+    },
+    "morpho_calls": {
+      "call_b_minus_1_real_shares": {
+        "caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+        "repaid_shares": 2625302,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_1pct_shares": {
+        "caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+        "repaid_shares": 808206626191680,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_minus_1_dummy_caller": {
+        "caller": "0x000000000000000000000000000000000000dEaD",
+        "repaid_shares": 808206626191680,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      },
+      "call_b_real_shares": {
+        "caller": "0xeeacf719dbbbe9a2a06c076ab6bd5beb08e8c41d",
+        "repaid_shares": 2625302,
+        "selector": "0x08c379a0",
+        "raw_revert_bytes": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000013706f736974696f6e206973206865616c74687900000000000000000000000000",
+        "decoded_reason": "position is healthy"
+      }
+    }
+  }
+]

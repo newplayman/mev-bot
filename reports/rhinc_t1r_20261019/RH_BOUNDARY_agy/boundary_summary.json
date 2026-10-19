@@ -1,0 +1,417 @@
+{
+  "total_events": 220,
+  "valid_b_star_events": 206,
+  "unknown_b_star_events": 14,
+  "category_counts": {
+    "CATEGORY_3_IN_BLOCK": 12,
+    "CATEGORY_1_AT_N_MINUS_1": 27,
+    "CATEGORY_2_TIME_PUSH": 179,
+    "CATEGORY_3_IN_BLOCK_UPDATE": 2
+  },
+  "delta_b_overall": {
+    ">=3": 39,
+    "=2": 5,
+    "=0": 121,
+    "<0": 39,
+    "=1": 2
+  },
+  "winner_tx_index_1_overall": 165,
+  "exact_boundary_overall": 112,
+  "exact_boundary_pct": 54.37,
+  "cat_analysis": {
+    "CATEGORY_3_IN_BLOCK": {
+      "total": 9,
+      "dist": {
+        ">=3": 5,
+        "=2": 4
+      },
+      "w_idx1": 0,
+      "exact": 0,
+      "pct_exact": 0.0
+    },
+    "CATEGORY_1_AT_N_MINUS_1": {
+      "total": 26,
+      "dist": {
+        "=2": 1,
+        ">=3": 23,
+        "=1": 2
+      },
+      "w_idx1": 7,
+      "exact": 0,
+      "pct_exact": 0.0
+    },
+    "CATEGORY_2_TIME_PUSH": {
+      "total": 171,
+      "dist": {
+        "=0": 121,
+        "<0": 39,
+        ">=3": 11
+      },
+      "w_idx1": 158,
+      "exact": 112,
+      "pct_exact": 65.5
+    }
+  },
+  "idx_buckets": {
+    "2-5": 19,
+    "6-20": 11,
+    "=1": 165,
+    ">20": 11
+  },
+  "strict_morpho_reverts_total": 0,
+  "strict_morpho_gas_total_wei": 0,
+  "winner_reverts_total": 617,
+  "winner_revert_gas_total_wei": 2191104012178000,
+  "winner_stats": {
+    "0xbed0d9914b3901c6a4c4f33ecdf6068db53a491e": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 3067264040000
+    },
+    "0x7435740823bf477cbb8380b21cff4d21c64d9755": {
+      "wins": 2,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 39945940696000
+    },
+    "0x969afc62482aed4bf6947f70c94541ec8863b21d": {
+      "wins": 2,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 34823597930000
+    },
+    "0x53df34c5443155be14c5a639a58eb87195478054": {
+      "wins": 10,
+      "reverts": 97,
+      "revert_gas_wei": 622086330404000,
+      "win_gas_wei": 731417814988000
+    },
+    "0xacc343bd27538d4f7d1ad053aba59a128e417163": {
+      "wins": 2,
+      "reverts": 26,
+      "revert_gas_wei": 67271229168000,
+      "win_gas_wei": 86724601104000
+    },
+    "0x72512e63c0c70797b96902228fa8acc1211b7cee": {
+      "wins": 15,
+      "reverts": 23,
+      "revert_gas_wei": 148813321160000,
+      "win_gas_wei": 419284702876000
+    },
+    "0x3586aa1db9523bb223916b8ec0405261c8a625e1": {
+      "wins": 65,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 2403943163916000
+    },
+    "0x5820e320fd59b275f783ee7bded23fd05620a214": {
+      "wins": 2,
+      "reverts": 10,
+      "revert_gas_wei": 20907804476000,
+      "win_gas_wei": 58050394354000
+    },
+    "0x5589d381e74e49eb15af6caf1920c0804c5e3653": {
+      "wins": 6,
+      "reverts": 2,
+      "revert_gas_wei": 23524695048000,
+      "win_gas_wei": 114180178030000
+    },
+    "0xd1cdc4027a3befc9f577768d121a265171338b42": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 14992868160000
+    },
+    "0x53a340f48e3a0b67adb76c892750586cd3a7ca50": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 16429187756000
+    },
+    "0xffc4eacab4c39145daca6961ceb72d91f28ecbac": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 30335878408000
+    },
+    "0xc6c8c1772e43890e79e5428bd76e566db181dbdd": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 16927318214000
+    },
+    "0x06efc8b1857b6d8223c1d2c1a9d844f54508647f": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 17372032370000
+    },
+    "0xad389f432f7ce2d3f2c57f0083915cf1f364af95": {
+      "wins": 5,
+      "reverts": 94,
+      "revert_gas_wei": 167889225412000,
+      "win_gas_wei": 98290501658000
+    },
+    "0x1ae62c3fe084bdc511c1ef55ffe382adbbeeee7a": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 19095406876000
+    },
+    "0x5d7e2a54f87cf601bd93bf885d7f54ea9a0fd862": {
+      "wins": 5,
+      "reverts": 51,
+      "revert_gas_wei": 52350226256000,
+      "win_gas_wei": 70114417662000
+    },
+    "0x888e274bba996be58f17f2018b8a17ddbb9f234e": {
+      "wins": 2,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 84859611056000
+    },
+    "0x7961e142750f3b44bf8b844d433c387b8cbb316f": {
+      "wins": 11,
+      "reverts": 5,
+      "revert_gas_wei": 5829787340000,
+      "win_gas_wei": 214038495542000
+    },
+    "0x45c868ec48e2e9d3a20ce5a0a2c95f5364b41d5e": {
+      "wins": 2,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 55611634360000
+    },
+    "0x4f008b834978c5a06240ab880c9d389c95e07cf0": {
+      "wins": 3,
+      "reverts": 1,
+      "revert_gas_wei": 5478350436000,
+      "win_gas_wei": 80503369506000
+    },
+    "0x30e9a553829cfd22e67ff4b6a1c2e770e8a77420": {
+      "wins": 2,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 27183728008000
+    },
+    "0x030dbe61af8249f18e121fe2ae93865c047a3401": {
+      "wins": 1,
+      "reverts": 5,
+      "revert_gas_wei": 4182775800000,
+      "win_gas_wei": 10206001470000
+    },
+    "0x0277160f5fa0a9084b8f4334428f8e999f96eb4d": {
+      "wins": 2,
+      "reverts": 10,
+      "revert_gas_wei": 15726511360000,
+      "win_gas_wei": 126641569440000
+    },
+    "0x4e56ec535346d0ae682fbe549d9300c28359d154": {
+      "wins": 2,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 82174012456000
+    },
+    "0x77faaa63aac8fffa3445d5fdb225fb8806f1ea73": {
+      "wins": 2,
+      "reverts": 10,
+      "revert_gas_wei": 218547078020000,
+      "win_gas_wei": 157938252480000
+    },
+    "0x726e9649b3bd764f266c244024c2130625121015": {
+      "wins": 2,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 56715032052000
+    },
+    "0x68a2192fba539a2fa9d9ebadfabcd3c83ded2ef4": {
+      "wins": 3,
+      "reverts": 143,
+      "revert_gas_wei": 312399331468000,
+      "win_gas_wei": 99691690736000
+    },
+    "0xdb3d19fe6c854d232df67da48ba5fe53c535dccc": {
+      "wins": 1,
+      "reverts": 3,
+      "revert_gas_wei": 3783907262000,
+      "win_gas_wei": 24759284082000
+    },
+    "0xa394fb052ba92f148817aa623fb2f24f91496717": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 10720535196000
+    },
+    "0xa274fd28a30122ba4d852986eeb3e7091f0874fd": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 15881212928000
+    },
+    "0x377e2f47a4a3f7042bde2c52ae0e691e78eb9a39": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 13427241384000
+    },
+    "0x69266c6698e50ac7cd5d042c9d1bf79d44310dcb": {
+      "wins": 1,
+      "reverts": 5,
+      "revert_gas_wei": 46892082734000,
+      "win_gas_wei": 50482834570000
+    },
+    "0x45481e906192b419ba0d633e1665b5d526d21a1c": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 15575310800000
+    },
+    "0x07bee2a87d91e7e8adc29d49f776d508b778ffcd": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 15489253416000
+    },
+    "0xf4c0cab8e1c6726062f82845ea001e5b740ade22": {
+      "wins": 3,
+      "reverts": 6,
+      "revert_gas_wei": 220770180360000,
+      "win_gas_wei": 217815395760000
+    },
+    "0xc2d3eb02a86a3184bc282d10a8d57807c6ecdf67": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 17764000884000
+    },
+    "0xdd39e0a8c66d40e0366055f7271a55c0563728bc": {
+      "wins": 2,
+      "reverts": 2,
+      "revert_gas_wei": 9592588044000,
+      "win_gas_wei": 110603037160000
+    },
+    "0xddbd600276392d60f7e6a69ca44fca9dfa5d781d": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 33228939184000
+    },
+    "0x5c1b6a1f8d818f10a9901fcbf73b34984151c160": {
+      "wins": 1,
+      "reverts": 51,
+      "revert_gas_wei": 106820266704000,
+      "win_gas_wei": 29227848604000
+    },
+    "0x085b876d872263fcb890fab7246eae50797448c0": {
+      "wins": 14,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 152577134598000
+    },
+    "0x905a6d66bac96a2335e517163c0335785aec337a": {
+      "wins": 1,
+      "reverts": 30,
+      "revert_gas_wei": 48608812260000,
+      "win_gas_wei": 26780497188000
+    },
+    "0x5ac9bc14376bf2727c6211960cf3cec1e2f295bd": {
+      "wins": 3,
+      "reverts": 3,
+      "revert_gas_wei": 1806218280000,
+      "win_gas_wei": 23580669076000
+    },
+    "0xae5d52c62a4a19370bae4cea2bdee5695a584645": {
+      "wins": 1,
+      "reverts": 1,
+      "revert_gas_wei": 1421723556000,
+      "win_gas_wei": 12971211840000
+    },
+    "0x4295adbc90b43048d9c581c92a0b17ff8c65d136": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 14707237806000
+    },
+    "0x844124693a429cb9ed04472a23d6aebfd1395dfe": {
+      "wins": 5,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 45036380782000
+    },
+    "0xc853089329d12c727032dba26a2df1b14e0692aa": {
+      "wins": 2,
+      "reverts": 32,
+      "revert_gas_wei": 26124643648000,
+      "win_gas_wei": 17564817528000
+    },
+    "0x7c61d6e94c3ce4c7de8422c264c5e5851979480c": {
+      "wins": 1,
+      "reverts": 4,
+      "revert_gas_wei": 47183027474000,
+      "win_gas_wei": 43373532510000
+    },
+    "0x8b51d891ceb3547da701740a527aeaa3d054b95a": {
+      "wins": 2,
+      "reverts": 3,
+      "revert_gas_wei": 13093895508000,
+      "win_gas_wei": 29299354560000
+    },
+    "0x15b4fded7277720ac4ad6ea4f1f64a584ab60e0f": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 15086066346000
+    },
+    "0x61e1b29777650c6d1f0813ecf0e690f740955de5": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 16406375520000
+    },
+    "0x4a13bdfb8b7995f1fc537222b13558218390b3cf": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 24102754320000
+    },
+    "0x179e59e88169882c89818cdaf3d2fbef69880922": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 38888533928000
+    },
+    "0xd226cf471174ed27ad548ce428ff6c9af20dda2a": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 5258838366000
+    },
+    "0xb95590b7f3f867b454eba6a134a0315f14d94872": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 20740359080000
+    },
+    "0x6bdfd79f18cfb35f05f8e2c13eba7bdb3006997f": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 6270190770000
+    },
+    "0xefded5c95c234433b3857b247c6a99a851268dfc": {
+      "wins": 1,
+      "reverts": 0,
+      "revert_gas_wei": 0,
+      "win_gas_wei": 12417573404000
+    }
+  },
+  "ms_summary": {
+    "median_est": 0.0,
+    "mean_est": -1319.35,
+    "min_est": -42534.0,
+    "max_est": 2511.75,
+    "median_lower": 0.0,
+    "median_upper": 102.0
+  }
+}
