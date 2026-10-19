@@ -1,0 +1,15 @@
+已完成项目内 RH 与 Base 研究线的覆盖盘点及原语目录逐类对照工作，所有交付物已写入磁盘并通过完整性校验。
+
+### 交付物清单
+1. **盘点覆盖表**：[COVERAGE_RH_BASE_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/COVERAGE/COVERAGE_RH_BASE_CN.md)
+   - 覆盖 RH 链 14 条研究线与 Base 链 11 条研究线（合计 25 条）。
+   - 每条研究线均详列机制类别、当前运行状态与 SPEC 12 节分类、关闭/冻结理由及证据文件:行号、重开触发条件、资本占用类型及最近数据日期。
+   - 逐类对照复盘附录 B 原语目录（4 大组、35 个原语），严格仅列出未被任何文档覆盖的原语类别名称与“无文档覆盖”，不展开任何设计。
+2. **机器可读数据**：[coverage.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/COVERAGE/coverage.json)
+   - 包含完整的结构化字段、研究线元数据与未覆盖原语列表。
+3. **校验脚本与执行日志**：
+   - 校验脚本：[verify_coverage.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/COVERAGE/verify_coverage.py)
+   - 校验日志：[verify.log](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/COVERAGE/verify.log)（验证状态：`VERIFIED_PASS`）
+
+TASK_STATUS: DONE
+agy_rc=0

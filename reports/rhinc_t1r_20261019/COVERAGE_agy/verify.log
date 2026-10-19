@@ -1,0 +1,14 @@
+=== VERIFICATION LOG FOR COVERAGE DISCOVERY ===
+Title: 项目内 RH 与 Base 研究线覆盖盘点
+Generated at: 2026-10-19T18:49:00Z
+Evidence commit: 731d6705a
+Review branch: claude/onchain-arbitrage-review-b64b59
+Freeze block: 92414432
+Total research lines: 25
+RH lines: 14
+Base lines: 11
+Uncovered RH primitives: 18
+Uncovered Base primitives: 22
+All 25 research lines satisfy schema and field integrity.
+Markdown file verified, length: 12681 bytes
+STATUS: VERIFIED_PASS
