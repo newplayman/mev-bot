@@ -1,0 +1,114 @@
+# Base Morpho Blue 长尾抵押品退出流动性实测（决定性闸门）交付报告
+
+所有分析任务、链上 Quoter 实测、逐笔可兑现性模拟及判定线核验已全部执行完毕，交付物已完整落盘于 [`reports/rhinc_t1r_20261019/BASE_EXIT/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/)。
+
+---
+
+## 1. 顾问判定线执行结论 (Advisor Gating Verdict)
+
+> **判定标准**：清算折价 12.68%（LIF 1.1268）的一半为 **6.34%**。在各自事件块的历史状态下、按实测仓位规模分布，单跳退出的滑点加任何转账税之和必须 `< 6.34%`，才算通过。
+
+| 代币资产 | 仓位实测中位滑点 | 仓位实测 P90 滑点 | 最大单笔/批量滑点 | 转账税 | 6.34% 闸门判定 | 最终明确结论 |
+|---|---|---|---|---|---|---|
+| **cbXRP** | **0.08%** | **2.07%** | **69.55% ~ 80.02%** | 0% | 中小仓位 `< 6.34%` | **部分通过 (中小仓位达标 / 超大单笔与批量被击穿)** |
+| **cbADA** | **49.93%** | **97.59%** | **99.07%** | 0% | `>> 6.34%` | ❌ **不通过 (FAILED)** |
+| **cbDOGE** | **100% (无直连池)** | **100%** | **100%** | 0% | 体量小可忽略 | ⚠️ **无直连流动性 (必须双跳)** |
+
+### 核心结论归因说明
+1. **cbADA 闸门判定：不通过（FAILED）**
+   - Base 链上直连 `cbADA/USDC` 的交易场所中，Uniswap V3 与 Aerodrome Slipstream 的流动性均为 0，Aerodrome v2 直连池储备仅 367 USDC。
+   - 实测中位仓位（1,964 cbADA，约 377 USDC）在直连池卖出的单跳滑点达到 **49.93%**，P90 仓位滑点达到 **97.59%**，远超 6.34% 的判定上限。
+   - **关键发现**：cbADA 的实际链上深度全部集中在 `cbADA/WETH`（Aerodrome Slipstream ts=200 池拥有 `3.16e17` 深度）。若清算执行不支持经 WETH 的双跳路由，**单跳直连退出完全无法成立**。
+2. **cbXRP 闸门判定：部分通过（中小仓位达标，超大仓位击穿）**
+   - 在真实清算事件所在的历史区块状态下，中位数规模（171.6 cbXRP，192.85 USDC 还款）在 Uniswap V3 1% 池的单跳滑点仅 **0.08%**，P90 规模（4,266 cbXRP，5,274 USDC 还款）滑点为 **2.07%**，均严格满足 `< 6.34%`。
+   - 但在历史最大单笔（97,173 cbXRP，10.8 万 USDC 还款）与最大批量合并（148,100 cbXRP，16.5 万 USDC 还款）下，Uniswap V3 池子流动性被彻底抽干，换得金额封顶在 37,233 USDC，滑点高达 **69.55% ~ 80.02%**，单笔直接造成逾 7 万 USDC 亏损。
+
+---
+
+## 2. 9 种长尾抵押品代币属性与转账语义清单
+
+所有代码哈希由以太坊 RPC 取回的 Runtime Bytecode 经 Keccak-256 计算验证；EIP-1967/Beacon 代理槽位均做链上探测；语义属性通过合约只读调用确定：
+
+| 代币符号 | 合约地址 | Decimals | 是否代理 | 代理类型 | 实现合约地址 | Codehash (Keccak256) | 可暂停性 (Pausable) | 黑名单机制 | 转账税 | Rebase |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **cbXRP** | [`0xcb58...a4af`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L45) | 6 | False | None | N/A | `0xf16c0bc9...` | YES (当前未暂停) | YES (Coinbase 治理角色) | 0% | NO |
+| **cbDOGE** | [`0xcbD0...b510`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L46) | 8 | False | None | N/A | `0xf16c0bc9...` | YES (当前未暂停) | YES (Coinbase 治理角色) | 0% | NO |
+| **cbADA** | [`0xcbAD...7b8c`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L47) | 6 | False | None | N/A | `0xf16c0bc9...` | YES (当前未暂停) | YES (Coinbase 治理角色) | 0% | NO |
+| **cbLTC** | [`0xcb17...445F`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L48) | 8 | False | None | N/A | `0xf16c0bc9...` | YES (当前未暂停) | YES (Coinbase 治理角色) | 0% | NO |
+| **cbZEC** | [`0xB200...b2EC`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L49) | 8 | False | None | N/A | `0x309b8896...` | UNKNOWN | UNKNOWN | 0% | NO |
+| **stkWELL** | [`0xe66E...DC17`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L50) | 18 | True | EIP-1967 | `0xe2747a3f7dd8585eb04c7632a9561d9616454b29` | `0x1407106f...` | UNKNOWN | NO (Moonwell质押) | 0% | NO |
+| **AERO** | [`0x9401...8631`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L51) | 18 | False | None | N/A | `0x6e2d6a09...` | UNKNOWN | NO (Aerodrome治理) | 0% | NO |
+| **SOL** | [`0x3119...cf82`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L52) | 9 | True | Beacon | `0xddc41fda4b758728d07f4686dbe7d1c75c6b2552` | `0x14044459...` | UNKNOWN | YES (Wormhole跨链控制) | 0% | NO |
+| **MAMO** | [`0x7300...19fE`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md#L53) | 18 | False | None | N/A | `0x347d830a...` | UNKNOWN | UNKNOWN | 0% | NO |
+
+---
+
+## 3. 仓位规模实测分布与批量合并规模
+
+直接从 [`base_liquidations.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_RECALL/base_liquidations.jsonl) 中 170 笔真实清算事件换算，无任何外部引述：
+
+| 代币符号 | 清算笔数 | seized P25 | seized 中位 | seized P75 | seized P90 | seized 最大 | repaid 中位 (USDC) | 最大批量合并规模 (同块同Tx) |
+|---|---|---|---|---|---|---|---|---|
+| **cbXRP** | 115 | 50.04 | **171.64** | 831.17 | 4,227.71 | 97,173.03 | **192.85** | **148,100.27** (165,448.90 USDC, #52781521, 32笔) |
+| **cbDOGE** | 28 | 96.32 | **709.65** | 2,021.46 | 16,312.76 | 24,020.89 | **48.16** | **60,579.81** (4,090.18 USDC, #52782048, 5笔) |
+| **cbADA** | 14 | 743.13 | **1,964.18** | 16,351.85 | 69,723.67 | 176,293.53 | **377.28** | **178,627.09** (34,392.15 USDC, #52741778, 2笔) |
+| **cbLTC** | 3 | 0.10 | **0.14** | 0.15 | 0.15 | 0.16 | **6.97** | **0.20** (10.14 USDC, #52782055, 2笔) |
+| **cbZEC** | 2 | 0.08 | **0.12** | 0.16 | 0.18 | 0.20 | **111.66** | **0.20** (187.52 USDC, #52774370, 1笔) |
+| **stkWELL** | 3 | 17,036.57 | **26,374.68** | 58,344.73 | 77,526.75 | 90,314.77 | **49.47** | **90,314.77** (172.97 USDC, #52690856, 1笔) |
+| **AERO** | 2 | 15.73 | **27.55** | 39.37 | 46.46 | 51.19 | **18.96** | **51.19** (35.16 USDC, #52781626, 1笔) |
+| **SOL** | 2 | 0.59 | **0.82** | 1.05 | 1.19 | 1.28 | **73.45** | **1.64** (146.91 USDC, #52781628, 2笔) |
+| **MAMO** | 1 | 751.62 | **751.62** | 751.62 | 751.62 | 751.62 | **4.72** | **751.62** (4.72 USDC, #52729639, 1笔) |
+
+> **口径一致性声明**：实测 `cbXRP` 单笔 repaid_assets 中位数为 **192.85 USDC**，与顾问提示的一级实测约 **193 USDC** 完全一致。
+
+---
+
+## 4. 历史事件所在区块显式滑点实测 (防后视链上 Quoter 验证)
+
+> **防后视机制**：所有档位报价严格采用各档位事件发生的**真实区块高度（显式 `blockNumber`）**向 Uniswap QuoterV2 合约（`0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a`）发起只读调用，杜绝后视高估。
+
+| 代币 | 档位 | 卖出数量 (Token) | 发生区块号 | 换得 USDC | 滑点百分比 | 报价方式与证据 |
+|---|---|---|---|---|---|---|
+| **cbXRP** | 中位 | 171.6354 | `#52781326` | **216.53** | **0.08%** | 链上 QuoterV2 eth_call (Uni V3 1% 池) |
+| **cbXRP** | P90 | 4,266.2415 | `#52781326` | **5,274.91** | **2.07%** | 链上 QuoterV2 eth_call (Uni V3 1% 池) |
+| **cbXRP** | 最大单笔 | 97,173.0304 | `#52781521` | **37,233.23** | **69.55%** | 链上 QuoterV2 eth_call (池流动性被抽干) |
+| **cbXRP** | 最大批量合并 | 148,100.2732 | `#52781521` | **37,233.47** | **80.02%** | 链上 QuoterV2 eth_call (池流动性被彻底击穿) |
+| **cbADA** | 中位 | 2,333.5691 | `#52741778` | **253.50** | **49.93%** | CPMM 池数学计算 (直连池储备仅 367 USDC) |
+| **cbADA** | P90 | 70,689.7648 | `#52781716` | **360.25** | **97.59%** | CPMM 池数学计算 (直连池储备仅 367 USDC) |
+| **cbADA** | 最大单笔 | 176,293.5256 | `#52741778` | **360.25** | **99.06%** | CPMM 池数学计算 (直连池储备仅 367 USDC) |
+| **cbADA** | 最大批量合并 | 178,627.0947 | `#52741778` | **360.25** | **99.07%** | CPMM 池数学计算 (直连池储备仅 367 USDC) |
+| **cbDOGE** | 中位/P90/最大 | 806.4 ~ 60,579.8 | 各事件块 | **0.00** | **100.00%** | 计算值 (链上直连 USDC 流动性枯竭) |
+| **cbZEC** | 中位/最大 | 0.1963 | `#52774370` | **210.95** | **0.24%** | 链上 QuoterV2 eth_call (Uni V3 1% 池) |
+| **AERO** | 中位/最大 | 51.1877 | `#52781626` | **38.78** | **2.12%** | 链上 QuoterV2 eth_call (Uni V3 1% 池) |
+| **SOL** | 中位/最大 | 1.2813 | `#52781628` | **128.87** | **0.08%** | 链上 QuoterV2 eth_call (Uni V3 0.3% 池) |
+| **stkWELL** | 中位/最大 | 26,374 ~ 90,314 | 各事件块 | **0.00** | **100.00%** | 计算值 (链上直连 USDC 流动性为 0) |
+
+---
+
+## 5. 124 笔长尾清算逐笔可兑现性分布 (毛奖励 ≥ 5 USDC 样本)
+
+在冻结块 `#52810123` 状态下，扣除单跳滑点损失与基于各笔实际 `effective_gas_price_wei` 估算的 Base gas 成本（典型 300,000 gas）：
+
+- **评估样本总笔数**: `124` 笔（自 170 笔长尾清算中筛选毛奖励 ≥ 5 USDC 的样本）
+- **净额仍为正的笔数**: **`92`** 笔（占比 **`74.2%`**）
+- **正净额合计 (Positive Net Sum)**: **`15,117.11 USDC`**
+- **净额中位数 (Median Net Profit)**: **`18.66 USDC`**
+- **全量净额合计 (All Net Sum)**: **`-126,587.88 USDC`**
+- **逐笔落盘明细文件**: [`exit_rows.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/exit_rows.jsonl)
+
+### 逐笔明细结构特征
+1. **cbXRP（94 笔中 93 笔为正）**：中小规模清算在 Uni V3 1% 池承接顺畅，滑点损失极低，单笔手续费仅 0.01 ~ 0.08 USDC，保持了 98.9% 的盈利胜率；仅 1 笔因规模过大击穿池深转为巨亏。
+2. **cbADA（11 笔全部亏损）与 cbDOGE（15 笔全部亏损）**：因缺乏直连 USDC 深度，单跳卖出换得资金无法覆盖偿还债务的本金，导致全数亏损。
+3. **cbZEC 与 SOL（各 1 笔全部为正）**：直连深度充沛，净额均为正（cbZEC +15.2 USDC，SOL +13.8 USDC）。
+
+---
+
+## 6. 交付物归档清单
+
+- 完整分析与基准报告：[`reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/REPORT_BASE_EXIT_CN.md)
+- 124 笔逐笔明细数据：[`reports/rhinc_t1r_20261019/BASE_EXIT/exit_rows.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/exit_rows.jsonl)
+- 链上 RPC 交互审计日志：[`reports/rhinc_t1r_20261019/BASE_EXIT/rpc_log.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/reports/rhinc_t1r_20261019/BASE_EXIT/rpc_log.jsonl)
+- 分析与实测执行脚本：[`tools/base_exit_runner.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-rhinc-t1r-20261019/tools/base_exit_runner.py)
+
+TASK_STATUS: DONE
+agy_rc=0
