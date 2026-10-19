@@ -5,3 +5,4 @@
 - 更正 2：T1R-D 一行的重开条件引用的是已被 Fable 作废的 Q4-4。D v2 真实状态闭合为负，10/15 脉冲不是正样本，重开条件以 `ADVISOR_REPLY_T1R_CN.md` 末节为准。
 - 更正 3（Fable 顾问指出，一级核对同意）：第 33 行"S-? 触发源不在 Swap 日志的赢家"的链应为 **RH**，不是 Base。数据来自 T1N 的 RH K1 七日赢家统计（203 笔中约 9.4% 找不到 Swap 触发），与 `C_agy/REPORT_C_CN_v2.md` 引用的 `STANDBY_REGISTER_20261014_CN.md:52-70` 一致。
 - 顾问排序：`ADVISOR_TOP3_CN.md`（Fable 5.1，会话 local_555c2d3e）。该会话有写保护，文件先写在它自己的笔记目录，经用户同意后由一级拷入，sha256 前缀 ead3b87a，与源文件一致。
+- 修订 1（`ADVISOR_TOP3_REV1_CN.md`，Fable）：Base 由第 2 降为第 3 并附前置条件；RH 非 Swap 触发赢家升为第 2；第 1 名顺序改为 ②→①。一级核对其引用 `ops/c2/gen/INBOX.md:327`（10/13 C-OBS-STALL）原文一致：当时已记录"health_tick / fresh_watch 只看心跳时间，漏报"，本次 Base observer 静默停摆是同一失败模式复发。该文件同样由顾问写在自身笔记目录、经用户同意后由一级拷入。
