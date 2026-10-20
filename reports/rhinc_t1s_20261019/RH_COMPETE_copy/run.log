@@ -1,0 +1,118 @@
+[2026-10-19 15:33:09] ============================================================
+[2026-10-19 15:33:09] SPEC RH_COMPETE Census Starting...
+[2026-10-19 15:33:09] Loaded 220 events total. Valid events for trace: 197 (Cat 2: 171, Cat 1: 26)
+[2026-10-19 15:33:09] Total unique blocks across all valid windows: 8138
+[2026-10-19 15:33:09] --- Starting Fetch Phase ---
+[2026-10-19 15:33:09] Total required blocks: 8138, already cached: 0, remaining to fetch: 8138
+[2026-10-19 15:33:09] Limiting fetch batch to 50 blocks
+[2026-10-19 15:33:12] Fetch progress: 50/50 (100.0%) | Speed: 15.4 blk/s | Failed: 0
+[2026-10-19 15:33:12] Fetch phase completed in 3.3s. Total fetched: 50, Failed: 0
+[2026-10-19 15:33:12] Fetch phase finished. Exiting.
+[2026-10-19 15:33:35] ============================================================
+[2026-10-19 15:33:35] SPEC RH_COMPETE Census Starting...
+[2026-10-19 15:33:35] Loaded 220 events total. Valid events for trace: 197 (Cat 2: 171, Cat 1: 26)
+[2026-10-19 15:33:35] Total unique blocks across all valid windows: 8138
+[2026-10-19 15:33:35] --- Starting Fetch Phase ---
+[2026-10-19 15:33:35] Total required blocks: 8138, already cached: 50, remaining to fetch: 8088
+[2026-10-19 15:33:35] Limiting fetch batch to 2000 blocks
+[2026-10-19 15:33:44] Fetch progress: 200/2000 (10.0%) | Speed: 21.2 blk/s | Failed: 0
+[2026-10-19 15:33:59] Fetch progress: 400/2000 (20.0%) | Speed: 16.9 blk/s | Failed: 0
+[2026-10-19 15:34:18] Fetch progress: 600/2000 (30.0%) | Speed: 14.1 blk/s | Failed: 0
+[2026-10-19 15:34:33] Fetch progress: 800/2000 (40.0%) | Speed: 13.9 blk/s | Failed: 0
+[2026-10-19 15:34:45] Fetch progress: 1000/2000 (50.0%) | Speed: 14.3 blk/s | Failed: 0
+[2026-10-19 15:35:00] Fetch progress: 1200/2000 (60.0%) | Speed: 14.1 blk/s | Failed: 0
+[2026-10-19 15:35:15] Fetch progress: 1400/2000 (70.0%) | Speed: 14.0 blk/s | Failed: 0
+[2026-10-19 15:35:29] Fetch progress: 1600/2000 (80.0%) | Speed: 14.0 blk/s | Failed: 0
+[2026-10-19 15:35:44] Fetch progress: 1800/2000 (90.0%) | Speed: 14.0 blk/s | Failed: 0
+[2026-10-19 15:36:01] Fetch progress: 2000/2000 (100.0%) | Speed: 13.7 blk/s | Failed: 0
+[2026-10-19 15:36:01] Fetch phase completed in 146.3s. Total fetched: 2000, Failed: 0
+[2026-10-19 15:36:01] Fetch phase finished. Exiting.
+[2026-10-19 15:36:12] ============================================================
+[2026-10-19 15:36:12] SPEC RH_COMPETE Census Starting...
+[2026-10-19 15:36:12] Loaded 220 events total. Valid events for trace: 197 (Cat 2: 171, Cat 1: 26)
+[2026-10-19 15:36:12] Total unique blocks across all valid windows: 8138
+[2026-10-19 15:36:12] --- Starting Fetch Phase ---
+[2026-10-19 15:36:12] Total required blocks: 8138, already cached: 2050, remaining to fetch: 6088
+[2026-10-19 15:36:12] Limiting fetch batch to 2000 blocks
+[2026-10-19 15:36:29] Fetch progress: 200/2000 (10.0%) | Speed: 12.2 blk/s | Failed: 0
+[2026-10-19 15:36:42] Fetch progress: 400/2000 (20.0%) | Speed: 13.6 blk/s | Failed: 0
+[2026-10-19 15:36:57] Fetch progress: 600/2000 (30.0%) | Speed: 13.5 blk/s | Failed: 0
+[2026-10-19 15:37:07] Fetch progress: 800/2000 (40.0%) | Speed: 14.6 blk/s | Failed: 0
+[2026-10-19 15:37:20] Fetch progress: 1000/2000 (50.0%) | Speed: 14.7 blk/s | Failed: 0
+[2026-10-19 15:37:35] Fetch progress: 1200/2000 (60.0%) | Speed: 14.5 blk/s | Failed: 0
+[2026-10-19 15:37:43] Fetch progress: 1400/2000 (70.0%) | Speed: 15.3 blk/s | Failed: 0
+[2026-10-19 15:37:49] Fetch progress: 1600/2000 (80.0%) | Speed: 16.5 blk/s | Failed: 0
+[2026-10-19 15:37:59] Fetch progress: 1800/2000 (90.0%) | Speed: 16.8 blk/s | Failed: 0
+[2026-10-19 15:38:09] Fetch progress: 2000/2000 (100.0%) | Speed: 17.1 blk/s | Failed: 0
+[2026-10-19 15:38:09] Fetch phase completed in 116.8s. Total fetched: 2000, Failed: 0
+[2026-10-19 15:38:09] Fetch phase finished. Exiting.
+[2026-10-19 15:38:17] ============================================================
+[2026-10-19 15:38:17] SPEC RH_COMPETE Census Starting...
+[2026-10-19 15:38:17] Loaded 220 events total. Valid events for trace: 197 (Cat 2: 171, Cat 1: 26)
+[2026-10-19 15:38:17] Total unique blocks across all valid windows: 8138
+[2026-10-19 15:38:17] --- Starting Fetch Phase ---
+[2026-10-19 15:38:17] Total required blocks: 8138, already cached: 4050, remaining to fetch: 4088
+[2026-10-19 15:38:17] Limiting fetch batch to 2000 blocks
+[2026-10-19 15:38:28] Fetch progress: 200/2000 (10.0%) | Speed: 18.2 blk/s | Failed: 0
+[2026-10-19 15:38:42] Fetch progress: 400/2000 (20.0%) | Speed: 15.6 blk/s | Failed: 0
+[2026-10-19 15:38:54] Fetch progress: 600/2000 (30.0%) | Speed: 15.9 blk/s | Failed: 0
+[2026-10-19 15:39:03] Fetch progress: 800/2000 (40.0%) | Speed: 17.3 blk/s | Failed: 0
+[2026-10-19 15:39:10] Fetch progress: 1000/2000 (50.0%) | Speed: 18.9 blk/s | Failed: 0
+[2026-10-19 15:39:17] Fetch progress: 1200/2000 (60.0%) | Speed: 19.9 blk/s | Failed: 0
+[2026-10-19 15:39:22] Fetch progress: 1400/2000 (70.0%) | Speed: 21.3 blk/s | Failed: 0
+[2026-10-19 15:39:29] Fetch progress: 1600/2000 (80.0%) | Speed: 22.1 blk/s | Failed: 0
+[2026-10-19 15:39:33] Fetch progress: 1800/2000 (90.0%) | Speed: 23.5 blk/s | Failed: 0
+[2026-10-19 15:39:38] Fetch progress: 2000/2000 (100.0%) | Speed: 24.5 blk/s | Failed: 0
+[2026-10-19 15:39:38] Fetch phase completed in 81.7s. Total fetched: 2000, Failed: 0
+[2026-10-19 15:39:38] Fetch phase finished. Exiting.
+[2026-10-19 15:43:59] ============================================================
+[2026-10-19 15:43:59] SPEC RH_COMPETE Census Starting...
+[2026-10-19 15:43:59] Loaded 220 events total. Valid events for trace: 197 (Cat 2: 171, Cat 1: 26)
+[2026-10-19 15:43:59] Total unique blocks across all valid windows: 8138
+[2026-10-19 15:43:59] --- Starting Fetch Phase ---
+[2026-10-19 15:43:59] Total required blocks: 8138, already cached: 6050, remaining to fetch: 2088
+[2026-10-19 15:44:05] Fetch progress: 200/2088 (9.6%) | Speed: 30.6 blk/s | Failed: 0
+[2026-10-19 15:44:14] Fetch progress: 400/2088 (19.2%) | Speed: 26.7 blk/s | Failed: 0
+[2026-10-19 15:44:20] Fetch progress: 600/2088 (28.7%) | Speed: 27.8 blk/s | Failed: 0
+[2026-10-19 15:44:30] Fetch progress: 800/2088 (38.3%) | Speed: 25.3 blk/s | Failed: 0
+[2026-10-19 15:44:39] Fetch progress: 1000/2088 (47.9%) | Speed: 25.0 blk/s | Failed: 0
+[2026-10-19 15:44:45] Fetch progress: 1200/2088 (57.5%) | Speed: 26.0 blk/s | Failed: 0
+[2026-10-19 15:44:51] Fetch progress: 1400/2088 (67.0%) | Speed: 26.6 blk/s | Failed: 0
+[2026-10-19 15:44:57] Fetch progress: 1600/2088 (76.6%) | Speed: 27.7 blk/s | Failed: 0
+[2026-10-19 15:45:02] Fetch progress: 1800/2088 (86.2%) | Speed: 28.3 blk/s | Failed: 0
+[2026-10-19 15:45:09] Fetch progress: 2000/2088 (95.8%) | Speed: 28.4 blk/s | Failed: 0
+[2026-10-19 15:45:11] Fetch progress: 2088/2088 (100.0%) | Speed: 28.7 blk/s | Failed: 0
+[2026-10-19 15:45:11] Fetch phase completed in 72.6s. Total fetched: 2088, Failed: 0
+[2026-10-19 15:45:11] Fetch phase finished. Exiting.
+[2026-10-19 15:45:30] ============================================================
+[2026-10-19 15:45:30] SPEC RH_COMPETE Census Starting...
+[2026-10-19 15:45:30] Loaded 220 events total. Valid events for trace: 197 (Cat 2: 171, Cat 1: 26)
+[2026-10-19 15:45:30] Total unique blocks across all valid windows: 8138
+[2026-10-19 15:45:30] --- Starting Trace Analysis Phase ---
+[2026-10-19 15:45:31] Analyzed 500/8138 blocks (6.1%) | Found 9353 attempts so far
+[2026-10-19 15:45:33] Analyzed 1000/8138 blocks (12.3%) | Found 17722 attempts so far
+[2026-10-19 15:45:35] Analyzed 1500/8138 blocks (18.4%) | Found 32126 attempts so far
+[2026-10-19 15:45:38] Analyzed 2000/8138 blocks (24.6%) | Found 46378 attempts so far
+[2026-10-19 15:45:40] Analyzed 2500/8138 blocks (30.7%) | Found 53244 attempts so far
+[2026-10-19 15:45:42] Analyzed 3000/8138 blocks (36.9%) | Found 54671 attempts so far
+[2026-10-19 15:45:43] Analyzed 3500/8138 blocks (43.0%) | Found 55563 attempts so far
+[2026-10-19 15:45:44] Analyzed 4000/8138 blocks (49.2%) | Found 56024 attempts so far
+[2026-10-19 15:45:46] Analyzed 4500/8138 blocks (55.3%) | Found 57066 attempts so far
+[2026-10-19 15:45:47] Analyzed 5000/8138 blocks (61.4%) | Found 58223 attempts so far
+[2026-10-19 15:45:48] Analyzed 5500/8138 blocks (67.6%) | Found 59141 attempts so far
+[2026-10-19 15:45:48] Analyzed 6000/8138 blocks (73.7%) | Found 59668 attempts so far
+[2026-10-19 15:45:49] Analyzed 6500/8138 blocks (79.9%) | Found 60662 attempts so far
+[2026-10-19 15:45:50] Analyzed 7000/8138 blocks (86.0%) | Found 61929 attempts so far
+[2026-10-19 15:45:51] Analyzed 7500/8138 blocks (92.2%) | Found 62157 attempts so far
+[2026-10-19 15:45:51] Analyzed 8000/8138 blocks (98.3%) | Found 62841 attempts so far
+[2026-10-19 15:45:51] Analyzed 8138/8138 blocks (100.0%) | Found 63128 attempts so far
+[2026-10-19 15:45:51] Trace analysis completed in 21.6s. Total attempts found: 63128
+[2026-10-19 15:45:52] Saved 63128 attempts to /data2/rh_compete_20261019/attempts.jsonl
+[2026-10-19 15:45:52] --- Starting Entity Clustering & Metric Aggregation ---
+[2026-10-19 15:45:53] Saved 220 rows to /data2/rh_compete_20261019/events_compete.jsonl
+[2026-10-19 15:45:53] Saved 579 entities to /data2/rh_compete_20261019/entities.json
+[2026-10-19 15:45:53] --- Computing Summary and Answering Q1 - Q5 ---
+[2026-10-19 15:45:53] Category 2 valid events count: 171
+[2026-10-19 15:45:53] Saved summary.json to /data2/rh_compete_20261019/summary.json
+[2026-10-19 15:45:53] ============================================================
+[2026-10-19 15:45:53] CENSUS EXECUTION FINISHED SUCCESSFULLY

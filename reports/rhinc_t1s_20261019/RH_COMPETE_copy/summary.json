@@ -1,0 +1,145 @@
+{
+  "meta": {
+    "generated_at": "2026-10-19 15:45:53",
+    "chain_id": 4663,
+    "eth_price_usd": 2490.0
+  },
+  "sample_coverage": {
+    "total_322_events_count": 322,
+    "sampled_220_events_count": 220,
+    "clean_321_total_gross_usd": 52449.399827,
+    "sampled_219_clean_gross_usd": 52191.995657,
+    "sample_gross_usd_coverage_ratio": 0.9950923333565488,
+    "outlier_excluded_tx": "0x16a54ec77a0cabba45edb28f64e711edc34bfc59fe8cde0b8e2ef39e22a6d483"
+  },
+  "q1_top3_entities": [
+    {
+      "rank": 1,
+      "entity_id": "0x1977174e0f1fd81e67514019107dde0790028fa4",
+      "n_contracts": 1,
+      "n_eoas": 1026,
+      "cat2_wins": 64,
+      "cat2_events_attempted": 103,
+      "cat2_events_lost": 39,
+      "has_pre_bstar_attempts": true,
+      "pre_bstar_attempts_total": 1301,
+      "pre_bstar_status1_noop": 0,
+      "pre_bstar_status0_revert": 1289,
+      "style": "PROBER"
+    },
+    {
+      "rank": 2,
+      "entity_id": "0x72512e63c0c70797b96902228fa8acc1211b7cee",
+      "n_contracts": 1,
+      "n_eoas": 465,
+      "cat2_wins": 15,
+      "cat2_events_attempted": 74,
+      "cat2_events_lost": 59,
+      "has_pre_bstar_attempts": true,
+      "pre_bstar_attempts_total": 973,
+      "pre_bstar_status1_noop": 0,
+      "pre_bstar_status0_revert": 972,
+      "style": "PROBER"
+    },
+    {
+      "rank": 3,
+      "entity_id": "0x085b876d872263fcb890fab7246eae50797448c0",
+      "n_contracts": 3,
+      "n_eoas": 252,
+      "cat2_wins": 14,
+      "cat2_events_attempted": 31,
+      "cat2_events_lost": 17,
+      "has_pre_bstar_attempts": true,
+      "pre_bstar_attempts_total": 306,
+      "pre_bstar_status1_noop": 306,
+      "pre_bstar_status0_revert": 0,
+      "style": "PROBER"
+    }
+  ],
+  "q2_prober_hit_rate": {
+    "total_prober_entities": 390,
+    "overall": {
+      "won": 141,
+      "attempted": 2163,
+      "hit_rate": 0.0651872399445215
+    },
+    "when_single_entity_attempting": {
+      "won": 129,
+      "attempted": 2096,
+      "hit_rate": 0.061545801526717556
+    },
+    "when_no_single_entity_attempting": {
+      "won": 12,
+      "attempted": 67,
+      "hit_rate": 0.1791044776119403
+    }
+  },
+  "q3_no_top3_slice": {
+    "no_top3_events_count": 39,
+    "pct_of_cat2": 0.22807017543859648,
+    "gross_incentive_usd_total": 10451.271899,
+    "unknown_price_events_count": 0,
+    "market_breakdown": {
+      "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589": {
+        "count": 34,
+        "gross_incentive_usd": 9222.796646,
+        "unknown_count": 0
+      },
+      "0xaba3ac501ce4c6b80c08ed0dba19e1ac0de495f17af3ed692a38e92d176a6c9e": {
+        "count": 3,
+        "gross_incentive_usd": 1223.039263,
+        "unknown_count": 0
+      },
+      "0x6e6762ae397a2b3f2500ea2f48f8adce0eadfbf54cbc37f6108602e907e844ad": {
+        "count": 2,
+        "gross_incentive_usd": 5.43599,
+        "unknown_count": 0
+      }
+    }
+  },
+  "q4_competition_depth": {
+    "distribution": {
+      "1_entity": 2,
+      "2_entities": 1,
+      "3_entities": 1,
+      "ge_4_entities": 167,
+      "0_entities": 0
+    },
+    "percentages": {
+      "1_entity": 0.011695906432748537,
+      "2_entities": 0.005847953216374269,
+      "3_entities": 0.005847953216374269,
+      "ge_4_entities": 0.9766081871345029,
+      "0_entities": 0.0
+    }
+  },
+  "q5_new_entrant_estimate": {
+    "disclaimer": "Rough estimate based on simulated lottery among probers; competitor on-chain profit is not our profit.",
+    "primary_model_event_winner_type": {
+      "expected_wins_30d": 17.174210130024907,
+      "expected_wins_per_day": 0.5724736710008302,
+      "expected_gross_usd_30d": 2975.1282273579513,
+      "expected_gross_usd_per_day": 99.17094091193171,
+      "half_p_sensitivity": {
+        "expected_wins_30d": 8.587105065012453,
+        "expected_wins_per_day": 0.2862368355004151,
+        "expected_gross_usd_30d": 1487.5641136789757,
+        "expected_gross_usd_per_day": 49.585470455965854
+      }
+    },
+    "variant_by_winner_entity_style": {
+      "expected_wins_30d": 16.457120842566194,
+      "expected_wins_per_day": 0.5485706947522064,
+      "expected_gross_usd_30d": 3244.6259506770393,
+      "expected_gross_usd_per_day": 108.15419835590131
+    },
+    "unknown_price_events_count": 0
+  },
+  "totals": {
+    "events_total": 220,
+    "events_valid_traced": 197,
+    "unique_blocks_traced": 8138,
+    "total_attempts_recorded": 63128,
+    "unique_entities_identified": 579
+  }
+}
