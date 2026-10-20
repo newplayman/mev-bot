@@ -50,10 +50,10 @@
 ## 六、现场状态
 - 常驻进程：无（2026-10-20 06:3xZ 核验：本机无执行器进程，U26D 无研究 python 进程）。未建 cron。
 - U26D 新建目录（只新建、未删除）：`/home/u00/mev-research/base/` 下 `t1b_b1_attrib_20261019/`、`t1b_b2_svr_20261019/`、`t1b_next_l1_20261019/`、`t1b_next_d2_20261019/`（含 `launch_redo/raw` 1.05 GB 未拷回）、`t1b_moonwell_m1_20261020/`，合计约 2.8 GB。U26D 磁盘 90% 已用、剩约 21 GB。
-- 分支：`base/t1b-20261019`（10/20 用户同意后本地提交 `d8ddb4131`，含 L1/D2/M1/M2 全部产物；原始 RPC 缓存不入库，哈希见 `UNTRACKED_FILES_SHA256.txt`）、`base/t1b-watchdog-20261019`（`56e568e9f`）。均未推送。
+- 分支：`base/t1b-20261019`（10/20 用户同意后本地提交 `d8ddb4131`，含 L1/D2/M1/M2 全部产物；原始 RPC 缓存不入库，哈希见 `UNTRACKED_FILES_SHA256.txt`）、`base/t1b-watchdog-20261019`（`56e568e9f`）。10/20 用户指示后两个分支均已推送到 `origin`（私有仓库 newplayman/mev-bot），未开 PR、未合入 main；推送范围含 T1R 此前未推送的 38 个提交，推送前已对全部新增行做密钥扫描（0 命中）。
 - 未碰：实盘机 18.188.1.151、Ohio 节点、官方 feed、任何密钥、任何签名/发送/部署。全部 RPC 为免费公共端点。
 
 ## 七、需要用户本人决定
-1. 是否推送 / 合入 main（两个分支目前只在本地）。
+1. 是否开 PR / 合入 main（两个分支已推送到 origin）。
 2. Moonwell 本金型机会是否值得投入本金（看第三节事实后决定；研究线不推进）。
 3. Base 已部署清算合约 `0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF`（LIVE=false）：建议保持关闭。
