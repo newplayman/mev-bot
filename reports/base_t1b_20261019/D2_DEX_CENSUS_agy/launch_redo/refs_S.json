@@ -1,0 +1,3231 @@
+{
+ "0x0faae4ff5f4180b90a4234cc7877c01dbabb5d70eae518cc7b67118a96c89026": {
+  "pool": "0x0faae4ff5f4180b90a4234cc7877c01dbabb5d70eae518cc7b67118a96c89026",
+  "kind": "uniswap_v4",
+  "base": "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52579963,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0x7a31bedc1c2b4205e511fad54de407462ceed7d8"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x36ce78cb4ec1e6d885c1b3b892096cfabf557019"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x67a11022b7b6ed66f81233f6c8ed6e48f7826530"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf85fa96193f411ae7baa892dd4abb7dacedf9191"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xb6c791300fa639e6a6790863cf561532b2b8d7f2"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0x9cc94bf9723360aafd024aa89ab1fceb7eb3f4ab"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0xf447ee7a3ecedf4358935893424f013f5c1c78a9"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x67a11022b7b6ed66f81233f6c8ed6e48f7826530",
+    "quote_balance_raw": 116176200607,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000001b0ca4239f"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf85fa96193f411ae7baa892dd4abb7dacedf9191",
+    "quote_balance_raw": 1583776767,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000005e6683ff"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xb6c791300fa639e6a6790863cf561532b2b8d7f2",
+    "quote_balance_raw": 17665625,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000010d8e59"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0xf447ee7a3ecedf4358935893424f013f5c1c78a9",
+    "quote_balance_raw": 4415516,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000043601c"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x36ce78cb4ec1e6d885c1b3b892096cfabf557019",
+    "quote_balance_raw": 1346157,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000148a6d"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0x9cc94bf9723360aafd024aa89ab1fceb7eb3f4ab",
+    "quote_balance_raw": 178147,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000002b7e3"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0x7a31bedc1c2b4205e511fad54de407462ceed7d8",
+    "quote_balance_raw": 1,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000001"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 3000,
+   "pool": "0x67a11022b7b6ed66f81233f6c8ed6e48f7826530",
+   "quote_balance_raw": 116176200607,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000001b0ca4239f"
+  }
+ },
+ "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1": {
+  "pool": "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696608,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 130869542,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000007cce926"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 130869542,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000007cce926"
+  }
+ },
+ "0xc31e7f86c51f09642d42dc43ca9be10f4d96b15d2c47b2723b151cf130a7d16f": {
+  "pool": "0xc31e7f86c51f09642d42dc43ca9be10f4d96b15d2c47b2723b151cf130a7d16f",
+  "kind": "uniswap_v4",
+  "base": "0x940181a94a35a4569e4529a3cdfb74e38fd98631",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52668841,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xdee40d2c0855557d174cdd8b0862fd24a65423ee"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0xe5b5f522e98b5a2baae212d4da66b865b781db97"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x2426dc0a657bd481ab48f86c1616431905901238"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x611374654470457af78aa4056f34e64b9acbec8b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xea34ea0d44b035ce1b7d87d47a77e3b251013b06"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x29a857629e58c531f351bb7fbd86aa46ef6af0b7"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xdfbeaf8f80955b9a2bd1e3d7e1d68fafd3af130f"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x0b33d266d56bf96e180976ae56bf3016676e4f56"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 50,
+    "pool": "0x9ed0f0f21b83d1595147dc6b32b5607647bdcd56"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0xa4fdd479eda160671636e2ecf8f993cbf86258a8"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0xccd9cc53b63662088c738b8bc06e9078fb8d9ad4"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 2000,
+    "pool": "0xbe00ff35af70e8415d0eb605a286d8a45466a4c1"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x9ded8b880fa4128ba9c564823e403c1ea5e04b8d"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": true,
+    "pool": "0x861ee8b9f7e42edcf4f1b5614c6595f71a879f3f"
+   }
+  ],
+  "stable_skipped": 1,
+  "candidates": [
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d",
+    "quote_balance_raw": 23698483971085,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000158dbbb8040d"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 2000,
+    "pool": "0xbe00ff35af70e8415d0eb605a286d8a45466a4c1",
+    "quote_balance_raw": 2982063483594,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000002b650d5aaca"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0xa4fdd479eda160671636e2ecf8f993cbf86258a8",
+    "quote_balance_raw": 424802139477,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000062e82e3d55"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0xccd9cc53b63662088c738b8bc06e9078fb8d9ad4",
+    "quote_balance_raw": 173645913177,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000286e1a5c59"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0xe5b5f522e98b5a2baae212d4da66b865b781db97",
+    "quote_balance_raw": 131146846082,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000001e88f60f82"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x29a857629e58c531f351bb7fbd86aa46ef6af0b7",
+    "quote_balance_raw": 4264707089,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000fe324411"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x2426dc0a657bd481ab48f86c1616431905901238",
+    "quote_balance_raw": 3536651044,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000d2cd0324"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x611374654470457af78aa4056f34e64b9acbec8b",
+    "quote_balance_raw": 2202375599,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000834595af"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xdfbeaf8f80955b9a2bd1e3d7e1d68fafd3af130f",
+    "quote_balance_raw": 10057255,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000997627"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xea34ea0d44b035ce1b7d87d47a77e3b251013b06",
+    "quote_balance_raw": 8075743,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000007b39df"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x0b33d266d56bf96e180976ae56bf3016676e4f56",
+    "quote_balance_raw": 420686,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000066b4e"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 50,
+    "pool": "0x9ed0f0f21b83d1595147dc6b32b5607647bdcd56",
+    "quote_balance_raw": 280506,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000447ba"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xdee40d2c0855557d174cdd8b0862fd24a65423ee",
+    "quote_balance_raw": 273906,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000042df2"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x9ded8b880fa4128ba9c564823e403c1ea5e04b8d",
+    "quote_balance_raw": 175997,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000002af7d"
+   }
+  ],
+  "chosen": {
+   "kind": "aerodrome_v1",
+   "stable": false,
+   "pool": "0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d",
+   "quote_balance_raw": 23698483971085,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000158dbbb8040d"
+  }
+ },
+ "0xa0eb27dab0d620221aafb2e50a759ddc2b29df35ad7fd72f130214e0515c538a": {
+  "pool": "0xa0eb27dab0d620221aafb2e50a759ddc2b29df35ad7fd72f130214e0515c538a",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696737,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 135178858,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000080eaa6a"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 135178858,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000000080eaa6a"
+  }
+ },
+ "0xc3382f7b8eeea78e01cc6f62d4d4ec37002843318885e64434e18441d9875a6e": {
+  "pool": "0xc3382f7b8eeea78e01cc6f62d4d4ec37002843318885e64434e18441d9875a6e",
+  "kind": "uniswap_v4",
+  "base": "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52575699,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xf96489e3130feb647d62c8b56a11b83cd595852b"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0xf289a1fd08d0e3417d16434c48dbe17638e95d9f"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x62c62d8a0f4d5162b919e7fa9a066684f5122a8c"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x8eaf39189c73819d3949cab2b1a7afce8e3ba0d9"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x1d2bdb7117a5a7d7fe4c1d95681a92e4df13bb69"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xb9449eb4d1c117c4a6c35eb5485ccd09be0e0afe"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xc723dc4e9373082c50e687d684366d1952b76cbf"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xed39c843ca9bc596f5db20b8ebb8199345e7d643"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0x7ec6c9d993d9832aa654593f2dbc21303650bc6c"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x46d398a5b33709877f50c8918a7ee96f1be1d7dd"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x4ee982fa645d9f06df1f91c126628592c72bc899"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce",
+    "quote_balance_raw": 3145470338280922655172,
+    "raw_return": "0x0000000000000000000000000000000000000000000000aa842b7f401a2da9c4"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0x7ec6c9d993d9832aa654593f2dbc21303650bc6c",
+    "quote_balance_raw": 422412673003845630769,
+    "raw_return": "0x000000000000000000000000000000000000000000000016e627480f0974bb31"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x46d398a5b33709877f50c8918a7ee96f1be1d7dd",
+    "quote_balance_raw": 50965828423828084684,
+    "raw_return": "0x000000000000000000000000000000000000000000000002c34afeec45c797cc"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x1d2bdb7117a5a7d7fe4c1d95681a92e4df13bb69",
+    "quote_balance_raw": 49034437798692425492,
+    "raw_return": "0x000000000000000000000000000000000000000000000002a87d5161e00c8f14"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x8eaf39189c73819d3949cab2b1a7afce8e3ba0d9",
+    "quote_balance_raw": 108844431909523305,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000182b16f23bf0f69"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x62c62d8a0f4d5162b919e7fa9a066684f5122a8c",
+    "quote_balance_raw": 21261151805568150,
+    "raw_return": "0x000000000000000000000000000000000000000000000000004b88e7a8e2f496"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xc723dc4e9373082c50e687d684366d1952b76cbf",
+    "quote_balance_raw": 10105341803755350,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000023e6c13c8bf756"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xed39c843ca9bc596f5db20b8ebb8199345e7d643",
+    "quote_balance_raw": 2925450548578857,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000a64ae88c18a29"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xb9449eb4d1c117c4a6c35eb5485ccd09be0e0afe",
+    "quote_balance_raw": 1272037859536057,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000484e964c22cb9"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x4ee982fa645d9f06df1f91c126628592c72bc899",
+    "quote_balance_raw": 1935906038653,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000001c2bcfde37d"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0xf289a1fd08d0e3417d16434c48dbe17638e95d9f",
+    "quote_balance_raw": 160,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000000a0"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xf96489e3130feb647d62c8b56a11b83cd595852b",
+    "quote_balance_raw": 1,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000001"
+   }
+  ],
+  "chosen": {
+   "kind": "aerodrome_v1",
+   "stable": false,
+   "pool": "0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce",
+   "quote_balance_raw": 3145470338280922655172,
+   "raw_return": "0x0000000000000000000000000000000000000000000000aa842b7f401a2da9c4"
+  }
+ },
+ "0x9c1dfbfc7ee701b2e582180e66024a98973a083b4f90db472be1d78994bd2ba5": {
+  "pool": "0x9c1dfbfc7ee701b2e582180e66024a98973a083b4f90db472be1d78994bd2ba5",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696648,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 138914666,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000847ab6a"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 138914666,
+   "raw_return": "0x000000000000000000000000000000000000000000000000000000000847ab6a"
+  }
+ },
+ "0x1bf703c10e73be387c261d149d5f0e2edbfd9dc06d1eb2d15e6804b9bc475c6d": {
+  "pool": "0x1bf703c10e73be387c261d149d5f0e2edbfd9dc06d1eb2d15e6804b9bc475c6d",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696435,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 82634402,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000004ece6a2"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 82634402,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000004ece6a2"
+  }
+ },
+ "0x5ce3100f32d75d71145b2a24bb9d79a7c7cc4ff49078654a91160925df34ada1": {
+  "pool": "0x5ce3100f32d75d71145b2a24bb9d79a7c7cc4ff49078654a91160925df34ada1",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52697129,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 109803272,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000068b7708"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 109803272,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000000068b7708"
+  }
+ },
+ "0x0acbba3a33a584a04050f82a16f8219343f997c8b55777bad1dfabc0053caeda": {
+  "pool": "0x0acbba3a33a584a04050f82a16f8219343f997c8b55777bad1dfabc0053caeda",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696498,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 103833000,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000006305da8"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 103833000,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000006305da8"
+  }
+ },
+ "0xe86aa65071b704c83720384427d8c19c64193e7685c331002e8edfa70f317d50": {
+  "pool": "0xe86aa65071b704c83720384427d8c19c64193e7685c331002e8edfa70f317d50",
+  "kind": "uniswap_v4",
+  "base": "0xe0cd4cacddcbf4f36e845407ce53e87717b6601d",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52712392,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xb3838041b8ee20956fad045b192e8d5749dfbb37"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x9331f571f79d1e186a095c93756b5680a43932ac"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x113bf4a700a69db8945b5f385a78d1ab272352de"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x71cc7c5a9ab2a3e1bd1cffead730215b1dec0ac0"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xa5eadc9b1d7ad86b3baf4daa7aac80e059e636c4"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x175aa9ab06d458ad2c928c7664f0bcbd8109d54d"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xaf69f96fedda8f310e645ac247e867fb95c26cb0"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0x705b73427bf045e595014661ccc7f1227a175ecd"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x78cc0d0e817fc2b8eb3e48f5bc4c78882f7ed44a"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x9331f571f79d1e186a095c93756b5680a43932ac",
+    "quote_balance_raw": 29599461011,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000006e443ee93"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x175aa9ab06d458ad2c928c7664f0bcbd8109d54d",
+    "quote_balance_raw": 22699217227,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000548fa914b"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0x705b73427bf045e595014661ccc7f1227a175ecd",
+    "quote_balance_raw": 7056779,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000006bad8b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xaf69f96fedda8f310e645ac247e867fb95c26cb0",
+    "quote_balance_raw": 165697,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000028741"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x78cc0d0e817fc2b8eb3e48f5bc4c78882f7ed44a",
+    "quote_balance_raw": 155494,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000025f66"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xa5eadc9b1d7ad86b3baf4daa7aac80e059e636c4",
+    "quote_balance_raw": 7205,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000001c25"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x113bf4a700a69db8945b5f385a78d1ab272352de",
+    "quote_balance_raw": 6206,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000000183e"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xb3838041b8ee20956fad045b192e8d5749dfbb37",
+    "quote_balance_raw": 6013,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000000177d"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x71cc7c5a9ab2a3e1bd1cffead730215b1dec0ac0",
+    "quote_balance_raw": 447,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000001bf"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 500,
+   "pool": "0x9331f571f79d1e186a095c93756b5680a43932ac",
+   "quote_balance_raw": 29599461011,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000006e443ee93"
+  }
+ },
+ "0x75f20f6a787bcc6a1dcdfc795bf1e45a6eb166a8badd5787f763a9277e749593": {
+  "pool": "0x75f20f6a787bcc6a1dcdfc795bf1e45a6eb166a8badd5787f763a9277e749593",
+  "kind": "uniswap_v4",
+  "base": "0xb2000000000000000000004c27f6523082f41d01",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52766780,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x29bea6c65c143d00f7952d07071405bfd798ad02"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf4341b3e7582955b57728b3772d8d423474dc60b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x26ac27aa63a48307b1a6ba05a7ab890ab1f5c4bd"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x21f446fda14b3160ba33aadef8031876263e1081"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x48daeb28efb7fb378b9986dcb09180fe8869ed80"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446",
+    "quote_balance_raw": 43766670308,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000a30b263e4"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x48daeb28efb7fb378b9986dcb09180fe8869ed80",
+    "quote_balance_raw": 15154240,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000e73c40"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x26ac27aa63a48307b1a6ba05a7ab890ab1f5c4bd",
+    "quote_balance_raw": 134336,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000020cc0"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x21f446fda14b3160ba33aadef8031876263e1081",
+    "quote_balance_raw": 9861,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000002685"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf4341b3e7582955b57728b3772d8d423474dc60b",
+    "quote_balance_raw": 6208,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000001840"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x29bea6c65c143d00f7952d07071405bfd798ad02",
+    "quote_balance_raw": 85,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000055"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 3000,
+   "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446",
+   "quote_balance_raw": 43766670308,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000a30b263e4"
+  }
+ },
+ "0x4e7b293bbae1581bb699f25bf1e217bf193c39a77db78dba4abe07c6ab336683": {
+  "pool": "0x4e7b293bbae1581bb699f25bf1e217bf193c39a77db78dba4abe07c6ab336683",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52695551,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 10802050723574113357,
+    "raw_return": "0x00000000000000000000000000000000000000000000000095e897e6c062e44d"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 10802050723574113357,
+   "raw_return": "0x00000000000000000000000000000000000000000000000095e897e6c062e44d"
+  }
+ },
+ "0x98da468e59623e5876e03cc04d9896da7d57c5f0b3a73c0481817d604fd987d7": {
+  "pool": "0x98da468e59623e5876e03cc04d9896da7d57c5f0b3a73c0481817d604fd987d7",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52707450,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 74274441,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000046d5689"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 74274441,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000000046d5689"
+  }
+ },
+ "0xcd2db302fb090ecddca091ee8b7224700b28413dfb7147a8d9b8365ae9ad0666": {
+  "pool": "0xcd2db302fb090ecddca091ee8b7224700b28413dfb7147a8d9b8365ae9ad0666",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52697634,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 82176583,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000004e5ea47"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 82176583,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000004e5ea47"
+  }
+ },
+ "0x67a6b2dad9b3aeff93ff697061bf753692cc941fab5e46315ffbae9e3c243fbe": {
+  "pool": "0x67a6b2dad9b3aeff93ff697061bf753692cc941fab5e46315ffbae9e3c243fbe",
+  "kind": "uniswap_v4",
+  "base": "0xf4d97f2da56e8c3098f3a8d538db630a2606a024",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52604419,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xbad3c7b53fdd43469e957608832871c98ecaf453"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x7d75fc0d6bfbb479c9d559e7f3b01fc26a083ebc"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x4179e92288a158f2441695114711c86c4d696c37"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0x150d3a18fce9e18618f7db3029ae4efd12f9f453"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xbe2af9b9809a1c9eb6c03a33e95abad710e62583"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0xf9728576dfbf24780a708e8fc25c9b081c80898b"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0xbc3231036ee1eca03e5f67fecedc640d21610823"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 2000,
+    "pool": "0x063555796734ff6d04b8f27cd216bb05b6d95394"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0xb1367773cb48ae6d910ae711012dbc5e7ceae615"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0xbc3231036ee1eca03e5f67fecedc640d21610823",
+    "quote_balance_raw": 61729380967,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000e5f5b9a67"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0xf9728576dfbf24780a708e8fc25c9b081c80898b",
+    "quote_balance_raw": 74351398,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000046e8326"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 2000,
+    "pool": "0x063555796734ff6d04b8f27cd216bb05b6d95394",
+    "quote_balance_raw": 2928271,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000002cae8f"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0x150d3a18fce9e18618f7db3029ae4efd12f9f453",
+    "quote_balance_raw": 102135,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000018ef7"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xbe2af9b9809a1c9eb6c03a33e95abad710e62583",
+    "quote_balance_raw": 16880,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000041f0"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0xb1367773cb48ae6d910ae711012dbc5e7ceae615",
+    "quote_balance_raw": 44,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000000002c"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x4179e92288a158f2441695114711c86c4d696c37",
+    "quote_balance_raw": 29,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000000001d"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xbad3c7b53fdd43469e957608832871c98ecaf453",
+    "quote_balance_raw": 5,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000005"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x7d75fc0d6bfbb479c9d559e7f3b01fc26a083ebc",
+    "quote_balance_raw": 5,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000005"
+   }
+  ],
+  "chosen": {
+   "kind": "slipstream",
+   "tick_spacing": 100,
+   "pool": "0xbc3231036ee1eca03e5f67fecedc640d21610823",
+   "quote_balance_raw": 61729380967,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000e5f5b9a67"
+  }
+ },
+ "0xae1aa94cf4f26c851baa6b3190a27c4859cd8a7c58714c5283dd60ee6bcf24d3": {
+  "pool": "0xae1aa94cf4f26c851baa6b3190a27c4859cd8a7c58714c5283dd60ee6bcf24d3",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696606,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 129870631,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000007bdab27"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 129870631,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000007bdab27"
+  }
+ },
+ "0x55ba15747158dbb0dda2efbaa8bec364670ffb68e872f9321c86fe61f6b6908e": {
+  "pool": "0x55ba15747158dbb0dda2efbaa8bec364670ffb68e872f9321c86fe61f6b6908e",
+  "kind": "uniswap_v4",
+  "base": "0x940181a94a35a4569e4529a3cdfb74e38fd98631",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52736633,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xdee40d2c0855557d174cdd8b0862fd24a65423ee"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0xe5b5f522e98b5a2baae212d4da66b865b781db97"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x2426dc0a657bd481ab48f86c1616431905901238"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x611374654470457af78aa4056f34e64b9acbec8b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xea34ea0d44b035ce1b7d87d47a77e3b251013b06"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x29a857629e58c531f351bb7fbd86aa46ef6af0b7"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xdfbeaf8f80955b9a2bd1e3d7e1d68fafd3af130f"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x0b33d266d56bf96e180976ae56bf3016676e4f56"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 50,
+    "pool": "0x9ed0f0f21b83d1595147dc6b32b5607647bdcd56"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0xa4fdd479eda160671636e2ecf8f993cbf86258a8"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0xccd9cc53b63662088c738b8bc06e9078fb8d9ad4"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 2000,
+    "pool": "0xbe00ff35af70e8415d0eb605a286d8a45466a4c1"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x9ded8b880fa4128ba9c564823e403c1ea5e04b8d"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": true,
+    "pool": "0x861ee8b9f7e42edcf4f1b5614c6595f71a879f3f"
+   }
+  ],
+  "stable_skipped": 1,
+  "candidates": [
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d",
+    "quote_balance_raw": 21098848500379,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000001330755eba9b"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 2000,
+    "pool": "0xbe00ff35af70e8415d0eb605a286d8a45466a4c1",
+    "quote_balance_raw": 719933869149,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000a79f670c5d"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0xa4fdd479eda160671636e2ecf8f993cbf86258a8",
+    "quote_balance_raw": 371852049976,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000056941bfe38"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0xccd9cc53b63662088c738b8bc06e9078fb8d9ad4",
+    "quote_balance_raw": 128024657354,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000001dcedd3dca"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0xe5b5f522e98b5a2baae212d4da66b865b781db97",
+    "quote_balance_raw": 105670171813,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000189a6edca5"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x29a857629e58c531f351bb7fbd86aa46ef6af0b7",
+    "quote_balance_raw": 2971905018,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000b123abfa"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x2426dc0a657bd481ab48f86c1616431905901238",
+    "quote_balance_raw": 2655547161,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000009e486f19"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x611374654470457af78aa4056f34e64b9acbec8b",
+    "quote_balance_raw": 2094653850,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000007cd9e19a"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xdfbeaf8f80955b9a2bd1e3d7e1d68fafd3af130f",
+    "quote_balance_raw": 9106099,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000008af2b3"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xea34ea0d44b035ce1b7d87d47a77e3b251013b06",
+    "quote_balance_raw": 8054041,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000007ae519"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x0b33d266d56bf96e180976ae56bf3016676e4f56",
+    "quote_balance_raw": 420686,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000066b4e"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 50,
+    "pool": "0x9ed0f0f21b83d1595147dc6b32b5607647bdcd56",
+    "quote_balance_raw": 280506,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000447ba"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xdee40d2c0855557d174cdd8b0862fd24a65423ee",
+    "quote_balance_raw": 264008,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000040748"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x9ded8b880fa4128ba9c564823e403c1ea5e04b8d",
+    "quote_balance_raw": 171995,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000029fdb"
+   }
+  ],
+  "chosen": {
+   "kind": "aerodrome_v1",
+   "stable": false,
+   "pool": "0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d",
+   "quote_balance_raw": 21098848500379,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000001330755eba9b"
+  }
+ },
+ "0xc401f9680041c92c3c99e0a53637d704aa236bd423c1061999663933a838d133": {
+  "pool": "0xc401f9680041c92c3c99e0a53637d704aa236bd423c1061999663933a838d133",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696700,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 132381993,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000007e3fd29"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 132381993,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000007e3fd29"
+  }
+ },
+ "0x775f43bd181e8abeeaf1ba3146cc7bf52ed4401cdfc93ae5e17279d478bc627b": {
+  "pool": "0x775f43bd181e8abeeaf1ba3146cc7bf52ed4401cdfc93ae5e17279d478bc627b",
+  "kind": "uniswap_v4",
+  "base": "0x940181a94a35a4569e4529a3cdfb74e38fd98631",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52678432,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0x18ec0afa38e54850f51f03a673352ddd0fffd8ba"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x9e88239ac8c225e4fe63c72a4c7fc9d1c9ef7e24"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x3d5d143381916280ff91407febeb52f2b60f33cf"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x0d5959a52e7004b601f0be70618d01ac3cdce976"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xf4dfb8647c3ef75c5a71b7b0ee9240bdccce8697"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x20cb8f872ae894f7c9e32e621c186e5afce82fd0"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0x00efd5fcf7eb40d6af892bdec9e62ba3ba50e6d9"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0xcfd5dc3811d82c1097821d95214ad5ea44b964df"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x82321f3beb69f503380d6b233857d5c43562e2d0"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x081ec5d6b68a28c9e3a73ec97e351161dbb5e8ef"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x7f670f78b17dec44d5ef68a48740b6f8849cc2e6"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": true,
+    "pool": "0x80abe24a3ef1fc593ac5da960f232ca23b2069d0"
+   }
+  ],
+  "stable_skipped": 1,
+  "candidates": [
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x7f670f78b17dec44d5ef68a48740b6f8849cc2e6",
+    "quote_balance_raw": 730988086795700838838,
+    "raw_return": "0x000000000000000000000000000000000000000000000027a07f5ffff428a1b6"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x3d5d143381916280ff91407febeb52f2b60f33cf",
+    "quote_balance_raw": 445698028915057779199,
+    "raw_return": "0x000000000000000000000000000000000000000000000018294d7be38dcc61ff"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x82321f3beb69f503380d6b233857d5c43562e2d0",
+    "quote_balance_raw": 436340519240271433851,
+    "raw_return": "0x000000000000000000000000000000000000000000000017a770ee6af9e0907b"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x0d5959a52e7004b601f0be70618d01ac3cdce976",
+    "quote_balance_raw": 93025829435101581065,
+    "raw_return": "0x0000000000000000000000000000000000000000000000050afe22ffcf4e8f09"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x20cb8f872ae894f7c9e32e621c186e5afce82fd0",
+    "quote_balance_raw": 42402587294482386578,
+    "raw_return": "0x0000000000000000000000000000000000000000000000024c74407c5d1d4e92"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x081ec5d6b68a28c9e3a73ec97e351161dbb5e8ef",
+    "quote_balance_raw": 316061358883379653,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000462e0219f7899c5"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xf4dfb8647c3ef75c5a71b7b0ee9240bdccce8697",
+    "quote_balance_raw": 128410374798003472,
+    "raw_return": "0x00000000000000000000000000000000000000000000000001c8348e374f4d10"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0x00efd5fcf7eb40d6af892bdec9e62ba3ba50e6d9",
+    "quote_balance_raw": 36149075494354739,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000806d6483ccbf33"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0x18ec0afa38e54850f51f03a673352ddd0fffd8ba",
+    "quote_balance_raw": 2291815176004126,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000082464cd74e21e"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0xcfd5dc3811d82c1097821d95214ad5ea44b964df",
+    "quote_balance_raw": 2003620808902,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000001d2811b48c6"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x9e88239ac8c225e4fe63c72a4c7fc9d1c9ef7e24",
+    "quote_balance_raw": 28,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000000001c"
+   }
+  ],
+  "chosen": {
+   "kind": "aerodrome_v1",
+   "stable": false,
+   "pool": "0x7f670f78b17dec44d5ef68a48740b6f8849cc2e6",
+   "quote_balance_raw": 730988086795700838838,
+   "raw_return": "0x000000000000000000000000000000000000000000000027a07f5ffff428a1b6"
+  }
+ },
+ "0xd9ecba9b3b4973e1d89c232464f5f4d00943daf791f3a1aa7151725b93e5ce16": {
+  "pool": "0xd9ecba9b3b4973e1d89c232464f5f4d00943daf791f3a1aa7151725b93e5ce16",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52765554,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 8610122440151317156,
+    "raw_return": "0x000000000000000000000000000000000000000000000000777d4cbdadd6baa4"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 8610122440151317156,
+   "raw_return": "0x000000000000000000000000000000000000000000000000777d4cbdadd6baa4"
+  }
+ },
+ "0xe6d895006b753a23c703f4faa3b6c578e6c985fb7c993f87f662820c54e713fd": {
+  "pool": "0xe6d895006b753a23c703f4faa3b6c578e6c985fb7c993f87f662820c54e713fd",
+  "kind": "uniswap_v4",
+  "base": "0x6c417845facc97ebce84fbfee9a7460b0e5cfcf3",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52499617,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xc069bb46ba971c3bf5424fb505525db3006d8091"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xed99e3262486ad1c039c5fd4cdf57a026c5416aa"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xc069bb46ba971c3bf5424fb505525db3006d8091",
+    "quote_balance_raw": 27672666668,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000006716b622c"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xed99e3262486ad1c039c5fd4cdf57a026c5416aa",
+    "quote_balance_raw": 16,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000010"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 3000,
+   "pool": "0xc069bb46ba971c3bf5424fb505525db3006d8091",
+   "quote_balance_raw": 27672666668,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000006716b622c"
+  }
+ },
+ "0xf7e4d9dd0ae592d2e84b0286fad5b02bc7f8c28659b659d0f5864dcb880af968": {
+  "pool": "0xf7e4d9dd0ae592d2e84b0286fad5b02bc7f8c28659b659d0f5864dcb880af968",
+  "kind": "uniswap_v4",
+  "base": "0x3e12b9d6a4d12cd9b4a6d613872d0eb32f68b380",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52583320,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xf4145728a1c7bfc703aba7ae2de1196d25ee9545"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0x80eed6a3c985e4b7b974d1646cf0275393295d6a"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x20a6156f04df5f4695166b6bc8948a064ecf3505"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xafe30319a948f322585fafc1cab1671a47eb3786"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbfd9e98e02c8a2d1815c510edeec2b77154de860"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0xc333ad245a16649400b7e0c22fbd6cad45b3ae5d"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xafe30319a948f322585fafc1cab1671a47eb3786",
+    "quote_balance_raw": 112636263025,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000001a39a4fa71"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbfd9e98e02c8a2d1815c510edeec2b77154de860",
+    "quote_balance_raw": 52995872,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000328a720"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x20a6156f04df5f4695166b6bc8948a064ecf3505",
+    "quote_balance_raw": 7071072,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000006be560"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0x80eed6a3c985e4b7b974d1646cf0275393295d6a",
+    "quote_balance_raw": 2663021,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000028a26d"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xf4145728a1c7bfc703aba7ae2de1196d25ee9545",
+    "quote_balance_raw": 8716,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000000220c"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0xc333ad245a16649400b7e0c22fbd6cad45b3ae5d",
+    "quote_balance_raw": 2,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000002"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 3000,
+   "pool": "0xafe30319a948f322585fafc1cab1671a47eb3786",
+   "quote_balance_raw": 112636263025,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000001a39a4fa71"
+  }
+ },
+ "0xb1f4f5b1f144cbdc7bbb1cd27228041f7c0fc39b4e82f0546a8aee3b8ddad99d": {
+  "pool": "0xb1f4f5b1f144cbdc7bbb1cd27228041f7c0fc39b4e82f0546a8aee3b8ddad99d",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52588468,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 10753961584179186767,
+    "raw_return": "0x000000000000000000000000000000000000000000000000953dbf1579328c4f"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 10753961584179186767,
+   "raw_return": "0x000000000000000000000000000000000000000000000000953dbf1579328c4f"
+  }
+ },
+ "0xa995437791449533739acf8b85c00336deea3df0707191d3b84a929ec3a7c3c5": {
+  "pool": "0xa995437791449533739acf8b85c00336deea3df0707191d3b84a929ec3a7c3c5",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52765799,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 8501276860449247321,
+    "raw_return": "0x00000000000000000000000000000000000000000000000075fa9a434c535059"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 8501276860449247321,
+   "raw_return": "0x00000000000000000000000000000000000000000000000075fa9a434c535059"
+  }
+ },
+ "0xab231513f137202578d5f73c27d0985888d09bd66cb5984536e241c7ed5d72d8": {
+  "pool": "0xab231513f137202578d5f73c27d0985888d09bd66cb5984536e241c7ed5d72d8",
+  "kind": "uniswap_v4",
+  "base": "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52678820,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xf96489e3130feb647d62c8b56a11b83cd595852b"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0xf289a1fd08d0e3417d16434c48dbe17638e95d9f"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x62c62d8a0f4d5162b919e7fa9a066684f5122a8c"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x8eaf39189c73819d3949cab2b1a7afce8e3ba0d9"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x1d2bdb7117a5a7d7fe4c1d95681a92e4df13bb69"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xb9449eb4d1c117c4a6c35eb5485ccd09be0e0afe"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xc723dc4e9373082c50e687d684366d1952b76cbf"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xed39c843ca9bc596f5db20b8ebb8199345e7d643"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0x7ec6c9d993d9832aa654593f2dbc21303650bc6c"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x46d398a5b33709877f50c8918a7ee96f1be1d7dd"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x4ee982fa645d9f06df1f91c126628592c72bc899"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce",
+    "quote_balance_raw": 3372237243702032377253,
+    "raw_return": "0x0000000000000000000000000000000000000000000000b6cf316244b206a5a5"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 100,
+    "pool": "0x7ec6c9d993d9832aa654593f2dbc21303650bc6c",
+    "quote_balance_raw": 596032177821243586654,
+    "raw_return": "0x0000000000000000000000000000000000000000000000204f9babd089aeb85e"
+   },
+   {
+    "kind": "slipstream",
+    "tick_spacing": 200,
+    "pool": "0x46d398a5b33709877f50c8918a7ee96f1be1d7dd",
+    "quote_balance_raw": 185250524419204669881,
+    "raw_return": "0x00000000000000000000000000000000000000000000000a0ade1275bd8561b9"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x1d2bdb7117a5a7d7fe4c1d95681a92e4df13bb69",
+    "quote_balance_raw": 82553739318604530845,
+    "raw_return": "0x00000000000000000000000000000000000000000000000479a9cc85959f049d"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x8eaf39189c73819d3949cab2b1a7afce8e3ba0d9",
+    "quote_balance_raw": 119999869493736496,
+    "raw_return": "0x00000000000000000000000000000000000000000000000001aa533eda447430"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x62c62d8a0f4d5162b919e7fa9a066684f5122a8c",
+    "quote_balance_raw": 21279322496240171,
+    "raw_return": "0x000000000000000000000000000000000000000000000000004b996e5a730a2b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xc723dc4e9373082c50e687d684366d1952b76cbf",
+    "quote_balance_raw": 10120368782816166,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000023f46bfa4bb3a6"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xed39c843ca9bc596f5db20b8ebb8199345e7d643",
+    "quote_balance_raw": 3114025609048073,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000b1030963fb009"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xb9449eb4d1c117c4a6c35eb5485ccd09be0e0afe",
+    "quote_balance_raw": 1272037859536057,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000484e964c22cb9"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x4ee982fa645d9f06df1f91c126628592c72bc899",
+    "quote_balance_raw": 2519163919817,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000024a89deddc9"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0xf289a1fd08d0e3417d16434c48dbe17638e95d9f",
+    "quote_balance_raw": 160,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000000a0"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0xf96489e3130feb647d62c8b56a11b83cd595852b",
+    "quote_balance_raw": 1,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000001"
+   }
+  ],
+  "chosen": {
+   "kind": "aerodrome_v1",
+   "stable": false,
+   "pool": "0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce",
+   "quote_balance_raw": 3372237243702032377253,
+   "raw_return": "0x0000000000000000000000000000000000000000000000b6cf316244b206a5a5"
+  }
+ },
+ "0x4b9c8bd3aca114f1377986438fb8470e5f452ed8bb1d35157a6e1dafa17daedd": {
+  "pool": "0x4b9c8bd3aca114f1377986438fb8470e5f452ed8bb1d35157a6e1dafa17daedd",
+  "kind": "uniswap_v4",
+  "base": "0xb2000000000000000000004884b426556b92883d",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52596076,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x5ee9a870c6c416aead3c742d56fc31d7e51eafe4"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x5237817130dfc43f176a9146d3ae1be85cbacafb"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x5ee9a870c6c416aead3c742d56fc31d7e51eafe4",
+    "quote_balance_raw": 56,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000038"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x5237817130dfc43f176a9146d3ae1be85cbacafb",
+    "quote_balance_raw": 25,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000019"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 500,
+   "pool": "0x5ee9a870c6c416aead3c742d56fc31d7e51eafe4",
+   "quote_balance_raw": 56,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000038"
+  }
+ },
+ "0xa38a3884ec64d843b06102104fbae7e5d4516d0ce9fa7f071bf7b5d900d3c0c2": {
+  "pool": "0xa38a3884ec64d843b06102104fbae7e5d4516d0ce9fa7f071bf7b5d900d3c0c2",
+  "kind": "uniswap_v4",
+  "base": "0xb2000000000000000000004c27f6523082f41d01",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52648398,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x29bea6c65c143d00f7952d07071405bfd798ad02"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf4341b3e7582955b57728b3772d8d423474dc60b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x26ac27aa63a48307b1a6ba05a7ab890ab1f5c4bd"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x21f446fda14b3160ba33aadef8031876263e1081"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x48daeb28efb7fb378b9986dcb09180fe8869ed80"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446",
+    "quote_balance_raw": 38521837667,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000008f8149863"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x48daeb28efb7fb378b9986dcb09180fe8869ed80",
+    "quote_balance_raw": 15271826,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000e90792"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x26ac27aa63a48307b1a6ba05a7ab890ab1f5c4bd",
+    "quote_balance_raw": 134336,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000020cc0"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x21f446fda14b3160ba33aadef8031876263e1081",
+    "quote_balance_raw": 9861,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000002685"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf4341b3e7582955b57728b3772d8d423474dc60b",
+    "quote_balance_raw": 6208,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000001840"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x29bea6c65c143d00f7952d07071405bfd798ad02",
+    "quote_balance_raw": 85,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000055"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 3000,
+   "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446",
+   "quote_balance_raw": 38521837667,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000008f8149863"
+  }
+ },
+ "0x19e2c0b21a6967bc1563d7eba8b80b1284c0fc4f564a30e5a93dbd0101a7b503": {
+  "pool": "0x19e2c0b21a6967bc1563d7eba8b80b1284c0fc4f564a30e5a93dbd0101a7b503",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52603677,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 10097579744972578508,
+    "raw_return": "0x0000000000000000000000000000000000000000000000008c21cf475e451ecc"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 10097579744972578508,
+   "raw_return": "0x0000000000000000000000000000000000000000000000008c21cf475e451ecc"
+  }
+ },
+ "0x1fa6f92c2794fbcc83a3a824d74f4c130507a088f31f14d34d9462c2f741e39f": {
+  "pool": "0x1fa6f92c2794fbcc83a3a824d74f4c130507a088f31f14d34d9462c2f741e39f",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52736658,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 8205885672359474070,
+    "raw_return": "0x00000000000000000000000000000000000000000000000071e1298ad8743396"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 8205885672359474070,
+   "raw_return": "0x00000000000000000000000000000000000000000000000071e1298ad8743396"
+  }
+ },
+ "0x02f8377a765ad32862b8817fbab947314f06f88a02ef1a257723b1b1ce0b8883": {
+  "pool": "0x02f8377a765ad32862b8817fbab947314f06f88a02ef1a257723b1b1ce0b8883",
+  "kind": "uniswap_v4",
+  "base": "0xb2000000000000000000004c27f6523082f41d01",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52745333,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x29bea6c65c143d00f7952d07071405bfd798ad02"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf4341b3e7582955b57728b3772d8d423474dc60b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x26ac27aa63a48307b1a6ba05a7ab890ab1f5c4bd"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x21f446fda14b3160ba33aadef8031876263e1081"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x48daeb28efb7fb378b9986dcb09180fe8869ed80"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446",
+    "quote_balance_raw": 40127834020,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000957ce27a4"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x48daeb28efb7fb378b9986dcb09180fe8869ed80",
+    "quote_balance_raw": 14863297,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000e2cbc1"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x26ac27aa63a48307b1a6ba05a7ab890ab1f5c4bd",
+    "quote_balance_raw": 134336,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000020cc0"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x21f446fda14b3160ba33aadef8031876263e1081",
+    "quote_balance_raw": 9861,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000002685"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf4341b3e7582955b57728b3772d8d423474dc60b",
+    "quote_balance_raw": 6208,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000001840"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x29bea6c65c143d00f7952d07071405bfd798ad02",
+    "quote_balance_raw": 85,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000055"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 3000,
+   "pool": "0x22906596bd81f53f01d700ddbdb3935bac2e1446",
+   "quote_balance_raw": 40127834020,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000957ce27a4"
+  }
+ },
+ "0xd0dbcca321fd1c29da0e656b2a5251c084fd24614dae67b7ebbb705cecc6c7d4": {
+  "pool": "0xd0dbcca321fd1c29da0e656b2a5251c084fd24614dae67b7ebbb705cecc6c7d4",
+  "kind": "uniswap_v4",
+  "base": "0x0cbf291ba052174879d90bf781df1a5f2bc5bb07",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52769283,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x7b30c9a7f015a9242b44357937a64aefdd559be3"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x061689efca81416c3ea5c9d087264a6273225bdb"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x061689efca81416c3ea5c9d087264a6273225bdb",
+    "quote_balance_raw": 49730954,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000002f6d58a"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x7b30c9a7f015a9242b44357937a64aefdd559be3",
+    "quote_balance_raw": 293143,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000047917"
+   }
+  ],
+  "chosen": {
+   "kind": "aerodrome_v1",
+   "stable": false,
+   "pool": "0x061689efca81416c3ea5c9d087264a6273225bdb",
+   "quote_balance_raw": 49730954,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000002f6d58a"
+  }
+ },
+ "0x2e58afd082e1c96b189385239367d59942006851785d13ca61bfec99759d3a08": {
+  "pool": "0x2e58afd082e1c96b189385239367d59942006851785d13ca61bfec99759d3a08",
+  "kind": "uniswap_v4",
+  "base": "0x311935cd80b76769bf2ecc9d8ab7635b2139cf82",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52564631,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0x7761129554f24a6de4125d3236a9079793f8b59e"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0x0aa1ed6ebb9550f223bb22fb4f336f4dd5c0bda9"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x0ce3a16a286528ca90c17e09bb81f2053b1fd754"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x1cca8388e671e83010843a1a0535b04f2d7e946b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xbf9d262f0199fea8bef911175b1b313055af4b1b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x04d25d8f94a2018f8ddde1e7941c625fa1a2c7ce"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0xb98fb80d89d9cf33c3726843fcbf68e6a7d64c00"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0x04d25d8f94a2018f8ddde1e7941c625fa1a2c7ce",
+    "quote_balance_raw": 39672803366,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000093caef026"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x1cca8388e671e83010843a1a0535b04f2d7e946b",
+    "quote_balance_raw": 22835420591,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000055118ddaf"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0xbf9d262f0199fea8bef911175b1b313055af4b1b",
+    "quote_balance_raw": 6689167280,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000018eb497b0"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0xb98fb80d89d9cf33c3726843fcbf68e6a7d64c00",
+    "quote_balance_raw": 80466,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000013a52"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0x7761129554f24a6de4125d3236a9079793f8b59e",
+    "quote_balance_raw": 213,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000000d5"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0x0aa1ed6ebb9550f223bb22fb4f336f4dd5c0bda9",
+    "quote_balance_raw": 112,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000070"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x0ce3a16a286528ca90c17e09bb81f2053b1fd754",
+    "quote_balance_raw": 1,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000001"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 500,
+   "pool": "0x04d25d8f94a2018f8ddde1e7941c625fa1a2c7ce",
+   "quote_balance_raw": 39672803366,
+   "raw_return": "0x000000000000000000000000000000000000000000000000000000093caef026"
+  }
+ },
+ "0xa36ff507a9b162ff267f64ab35764710b6aab7ff689cd69f1305dffceaca2ce8": {
+  "pool": "0xa36ff507a9b162ff267f64ab35764710b6aab7ff689cd69f1305dffceaca2ce8",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52707821,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 76255261,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000048b901d"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 76255261,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000000048b901d"
+  }
+ },
+ "0xc9165922c3b1ac22fc14e810f28580140fdabe89159953c98f6aca73d25afdc3": {
+  "pool": "0xc9165922c3b1ac22fc14e810f28580140fdabe89159953c98f6aca73d25afdc3",
+  "kind": "uniswap_v4",
+  "base": "0x07b3d902783c3c12b077508c3b5c00113d1291d0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52619367,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0x2df380544b88adb3ad0a94100dcc45fd705aae2d"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0xa788e106175152d200bcd1819ce36eda5503031b"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x70928b899adf5977acaed7159b713e2983d9d9f5"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x8b230fac285b79e9d613bebc097d20db4b0be8ce"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xeecf017be563d73267fa503788db3dee2005f4b5"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0x3cd747ff3ffa82e09f83684f2bbcf0163392e382"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xaf07c47afd75a80fff1b5bcf504b97b792bca45e"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x062ec15dd16b189a29281ed58e58c9dd4a89ab89"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 100,
+    "pool": "0x2df380544b88adb3ad0a94100dcc45fd705aae2d",
+    "quote_balance_raw": 823348837643,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000bfb36a3d0b"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 100,
+    "pool": "0x3cd747ff3ffa82e09f83684f2bbcf0163392e382",
+    "quote_balance_raw": 28868715,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000001b8806b"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xeecf017be563d73267fa503788db3dee2005f4b5",
+    "quote_balance_raw": 20867301,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000013e68e5"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 500,
+    "pool": "0xaf07c47afd75a80fff1b5bcf504b97b792bca45e",
+    "quote_balance_raw": 29880,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000074b8"
+   },
+   {
+    "kind": "uniswap_v2",
+    "pool": "0x062ec15dd16b189a29281ed58e58c9dd4a89ab89",
+    "quote_balance_raw": 26758,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000006886"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 500,
+    "pool": "0x70928b899adf5977acaed7159b713e2983d9d9f5",
+    "quote_balance_raw": 4207,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000000106f"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 300,
+    "pool": "0xa788e106175152d200bcd1819ce36eda5503031b",
+    "quote_balance_raw": 1453,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000005ad"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x8b230fac285b79e9d613bebc097d20db4b0be8ce",
+    "quote_balance_raw": 422,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000001a6"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 100,
+   "pool": "0x2df380544b88adb3ad0a94100dcc45fd705aae2d",
+   "quote_balance_raw": 823348837643,
+   "raw_return": "0x000000000000000000000000000000000000000000000000000000bfb36a3d0b"
+  }
+ },
+ "0xeff705342b412da9a08471ce478c1d02c024fc8359c37dfff569bc49a7e6bb14": {
+  "pool": "0xeff705342b412da9a08471ce478c1d02c024fc8359c37dfff569bc49a7e6bb14",
+  "kind": "uniswap_v4",
+  "base": "0xb2000000000000000000004c27f6523082f41d01",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52649263,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xc93879dfe3212c3f237739606ecff008fc18b730"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf79478d5a6bae4546f7e489e80b2fc690b558944"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x20295d988d3cca03a593f00b9b1bd3c52741c271"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x7f46c37cbd5666dab3331e966e5e68b1db3e3726"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf79478d5a6bae4546f7e489e80b2fc690b558944",
+    "quote_balance_raw": 7778396706844578238,
+    "raw_return": "0x0000000000000000000000000000000000000000000000006bf26a97d98a11be"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x7f46c37cbd5666dab3331e966e5e68b1db3e3726",
+    "quote_balance_raw": 748001510424352,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000002a84dac51ff20"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x20295d988d3cca03a593f00b9b1bd3c52741c271",
+    "quote_balance_raw": 11375260554819,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000a58825d5643"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xc93879dfe3212c3f237739606ecff008fc18b730",
+    "quote_balance_raw": 7,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000007"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xf79478d5a6bae4546f7e489e80b2fc690b558944",
+   "quote_balance_raw": 7778396706844578238,
+   "raw_return": "0x0000000000000000000000000000000000000000000000006bf26a97d98a11be"
+  }
+ },
+ "0x5e2a0f9dbf140499e5b12c07af61765dc518a94ea7e9350fe776b58eb79d3836": {
+  "pool": "0x5e2a0f9dbf140499e5b12c07af61765dc518a94ea7e9350fe776b58eb79d3836",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696956,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 112240557,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000006b0a7ad"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 112240557,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000006b0a7ad"
+  }
+ },
+ "0xd92138af867706514a5c06df4d3473bc3242a798a9c06d040106d7c724bb73e3": {
+  "pool": "0xd92138af867706514a5c06df4d3473bc3242a798a9c06d040106d7c724bb73e3",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696514,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 136777142,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000008270db6"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 136777142,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000008270db6"
+  }
+ },
+ "0x168f3b4b4af00035245c4eace480ab238262416bc434f72d3cb5153b88b91955": {
+  "pool": "0x168f3b4b4af00035245c4eace480ab238262416bc434f72d3cb5153b88b91955",
+  "kind": "uniswap_v4",
+  "base": "0x752c5a95d202972e124390f30a50154409d3c858",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52510615,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xa63e9a96974364b8e70d361705d7dd95ecebc207"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xaa5996dfad26e15de32c57ddc0d3dd35d8333db8"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x66e1031db440890a824f0db80489be979bd16a86"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x66e1031db440890a824f0db80489be979bd16a86",
+    "quote_balance_raw": 10263470088,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000263c02008"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xaa5996dfad26e15de32c57ddc0d3dd35d8333db8",
+    "quote_balance_raw": 1992,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000000007c8"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xa63e9a96974364b8e70d361705d7dd95ecebc207",
+    "quote_balance_raw": 1,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000001"
+   }
+  ],
+  "chosen": {
+   "kind": "aerodrome_v1",
+   "stable": false,
+   "pool": "0x66e1031db440890a824f0db80489be979bd16a86",
+   "quote_balance_raw": 10263470088,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000263c02008"
+  }
+ },
+ "0xe6c59b54dc739fe7cc21cfe7b43fba8f9f044cdea8e15a64a68b4bb0a37308d2": {
+  "pool": "0xe6c59b54dc739fe7cc21cfe7b43fba8f9f044cdea8e15a64a68b4bb0a37308d2",
+  "kind": "uniswap_v4",
+  "base": "0x43feb74608334dda8c1a6500d185cfc3ea962b83",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52501153,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0x9f4f159aca5c6dc3d55c3bb6fb4cbf8a0e4f2ba8"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0x9f4f159aca5c6dc3d55c3bb6fb4cbf8a0e4f2ba8",
+    "quote_balance_raw": 2468541,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000025aabd"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0x9f4f159aca5c6dc3d55c3bb6fb4cbf8a0e4f2ba8",
+   "quote_balance_raw": 2468541,
+   "raw_return": "0x000000000000000000000000000000000000000000000000000000000025aabd"
+  }
+ },
+ "0x16ce98d4b94fbecc35597393124066689d25a5a98895cd4af0ae0107d0381b5d": {
+  "pool": "0x16ce98d4b94fbecc35597393124066689d25a5a98895cd4af0ae0107d0381b5d",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52719464,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 76338836,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000048cd694"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 76338836,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000000048cd694"
+  }
+ },
+ "0xae9cdf7ead2a4967b9fe99331b86b3ee55ed96cc31cc0abb4b450f96fb8ce4c7": {
+  "pool": "0xae9cdf7ead2a4967b9fe99331b86b3ee55ed96cc31cc0abb4b450f96fb8ce4c7",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52733088,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 7638583502091981957,
+    "raw_return": "0x0000000000000000000000000000000000000000000000006a01b339655a1485"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 7638583502091981957,
+   "raw_return": "0x0000000000000000000000000000000000000000000000006a01b339655a1485"
+  }
+ },
+ "0x80846832e711c4a39efe38e260d2dc8cb3e97543": {
+  "pool": "0x80846832e711c4a39efe38e260d2dc8cb3e97543",
+  "kind": "uniswap_v3",
+  "base": "0xa3f9f39af8aafc65a0ac893f00e1adf4682840b0",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52508809,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x4c0db0d5ce886eb879a2f89c3b1f56f4e8dfa5dc"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0x4c0db0d5ce886eb879a2f89c3b1f56f4e8dfa5dc",
+    "quote_balance_raw": 500000000000000,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000001c6bf52634000"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 3000,
+   "pool": "0x4c0db0d5ce886eb879a2f89c3b1f56f4e8dfa5dc",
+   "quote_balance_raw": 500000000000000,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000001c6bf52634000"
+  }
+ },
+ "0xc5f787a43fdb26ef8fbcbbe52ba076b2f17cfd31": {
+  "pool": "0xc5f787a43fdb26ef8fbcbbe52ba076b2f17cfd31",
+  "kind": "uniswap_v3",
+  "base": "0x144939d4187db1f70db80a686d8bd3022d10f66e",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52738475,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x77e5416ee05c7cee5294041bf40e99ef30692061"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0x77e5416ee05c7cee5294041bf40e99ef30692061",
+    "quote_balance_raw": 622403805604481,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000023612adbd6a81"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0x77e5416ee05c7cee5294041bf40e99ef30692061",
+   "quote_balance_raw": 622403805604481,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000023612adbd6a81"
+  }
+ },
+ "0xc777f0a5f9e6a0056d59b8c6f124b572be7f9bdd143362e393bd05d124891519": {
+  "pool": "0xc777f0a5f9e6a0056d59b8c6f124b572be7f9bdd143362e393bd05d124891519",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696458,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 72148461,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000000044ce5ed"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 72148461,
+   "raw_return": "0x00000000000000000000000000000000000000000000000000000000044ce5ed"
+  }
+ },
+ "0x072ce84779239ee49703022a1ea68852ee13edbe37703f55e2f0640cb136ce59": {
+  "pool": "0x072ce84779239ee49703022a1ea68852ee13edbe37703f55e2f0640cb136ce59",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696631,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 138778496,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000008459780"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 138778496,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000008459780"
+  }
+ },
+ "0x33a3669cec819e6b2b9aca03b4c6ac9dd38b548a7ad91d191c065ba0354e45e2": {
+  "pool": "0x33a3669cec819e6b2b9aca03b4c6ac9dd38b548a7ad91d191c065ba0354e45e2",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52696732,
+  "enum_endpoint": "base_drpc",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 130164533,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000007c22735"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 130164533,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000007c22735"
+  }
+ },
+ "0x2713be27261b7ec958a7f00936b6933c8dfad60e22399c70aa43f066c6da9779": {
+  "pool": "0x2713be27261b7ec958a7f00936b6933c8dfad60e22399c70aa43f066c6da9779",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52697688,
+  "enum_endpoint": "base_pocket",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 80992708,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000004d3d9c4"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 80992708,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000004d3d9c4"
+  }
+ },
+ "0xd004fe9401e1863a98e466c1443857fd25ae96059ed496e808e9e80a6792c080": {
+  "pool": "0xd004fe9401e1863a98e466c1443857fd25ae96059ed496e808e9e80a6792c080",
+  "kind": "uniswap_v4",
+  "base": "0x90eb0e291e9d78a96bfe423b8e616a02c4838cf0",
+  "quote": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  "ref_block": 52719470,
+  "enum_endpoint": "base_official",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "pancake_v3",
+    "fee": 2500,
+    "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+    "quote_balance_raw": 81427461,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000004da7c05"
+   }
+  ],
+  "chosen": {
+   "kind": "pancake_v3",
+   "fee": 2500,
+   "pool": "0xde6f49cd3852883747dbe7b54eaecb044f422984",
+   "quote_balance_raw": 81427461,
+   "raw_return": "0x0000000000000000000000000000000000000000000000000000000004da7c05"
+  }
+ },
+ "0xb7c6f05fc6c37e4c7abf658dbbf3daa919318907d74b553baaaa928dc8b75ca7": {
+  "pool": "0xb7c6f05fc6c37e4c7abf658dbbf3daa919318907d74b553baaaa928dc8b75ca7",
+  "kind": "uniswap_v4",
+  "base": "0xc52aedec3374422d7510e294cfaa90799595cba3",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52761900,
+  "enum_endpoint": "base_blast",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+    "quote_balance_raw": 7743346323897777160,
+    "raw_return": "0x0000000000000000000000000000000000000000000000006b75e474a0c0fc08"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x6d3103b53c72d0faa460ae93ede750a361758fd5",
+    "quote_balance_raw": 523777,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000000000007fe01"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30",
+   "quote_balance_raw": 7743346323897777160,
+   "raw_return": "0x0000000000000000000000000000000000000000000000006b75e474a0c0fc08"
+  }
+ },
+ "0xafbc1a492e64e5e51599e54cabcd5d4e329179474aaf2e26d1b16f5c5d825242": {
+  "pool": "0xafbc1a492e64e5e51599e54cabcd5d4e329179474aaf2e26d1b16f5c5d825242",
+  "kind": "uniswap_v4",
+  "base": "0xb2000000000000000000004c27f6523082f41d01",
+  "quote": "0x4200000000000000000000000000000000000006",
+  "ref_block": 52695434,
+  "enum_endpoint": "base_tenderly",
+  "enum_calls": 17,
+  "found": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xc93879dfe3212c3f237739606ecff008fc18b730"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf79478d5a6bae4546f7e489e80b2fc690b558944"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x20295d988d3cca03a593f00b9b1bd3c52741c271"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x7f46c37cbd5666dab3331e966e5e68b1db3e3726"
+   }
+  ],
+  "stable_skipped": 0,
+  "candidates": [
+   {
+    "kind": "uniswap_v3",
+    "fee": 10000,
+    "pool": "0xf79478d5a6bae4546f7e489e80b2fc690b558944",
+    "quote_balance_raw": 7384919649185949392,
+    "raw_return": "0x000000000000000000000000000000000000000000000000667c814b4087e6d0"
+   },
+   {
+    "kind": "aerodrome_v1",
+    "stable": false,
+    "pool": "0x7f46c37cbd5666dab3331e966e5e68b1db3e3726",
+    "quote_balance_raw": 687680316597278,
+    "raw_return": "0x000000000000000000000000000000000000000000000000000271710cfd641e"
+   },
+   {
+    "kind": "pancake_v3",
+    "fee": 10000,
+    "pool": "0x20295d988d3cca03a593f00b9b1bd3c52741c271",
+    "quote_balance_raw": 11375260554819,
+    "raw_return": "0x00000000000000000000000000000000000000000000000000000a58825d5643"
+   },
+   {
+    "kind": "uniswap_v3",
+    "fee": 3000,
+    "pool": "0xc93879dfe3212c3f237739606ecff008fc18b730",
+    "quote_balance_raw": 7,
+    "raw_return": "0x0000000000000000000000000000000000000000000000000000000000000007"
+   }
+  ],
+  "chosen": {
+   "kind": "uniswap_v3",
+   "fee": 10000,
+   "pool": "0xf79478d5a6bae4546f7e489e80b2fc690b558944",
+   "quote_balance_raw": 7384919649185949392,
+   "raw_return": "0x000000000000000000000000000000000000000000000000667c814b4087e6d0"
+  }
+ }
+}

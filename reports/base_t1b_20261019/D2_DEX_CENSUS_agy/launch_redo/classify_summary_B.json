@@ -1,0 +1,24 @@
+{
+ "analysed_tx": 737,
+ "failed_status_tx": 0,
+ "near_miss": {
+  "neg_token": 146,
+  "no_positive": 43,
+  "v4_unexplained": 377,
+  "venue_unbalanced": 146
+ },
+ "cyclic_before_native_in_filter": 25,
+ "native_in_excluded": 5,
+ "cyclic_rows": 20,
+ "priced": 20,
+ "suspect_excluded": 1,
+ "unpriced": 0,
+ "slots": {
+  "B": {
+   "txs_total": 737,
+   "txs_selected": 737,
+   "sampled": false
+  }
+ },
+ "cap": null
+}

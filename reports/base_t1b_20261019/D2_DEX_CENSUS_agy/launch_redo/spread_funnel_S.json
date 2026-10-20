@@ -1,0 +1,1467 @@
+{
+ "params": {
+  "coarse_blocks": 150,
+  "fine_blocks": 30,
+  "deviation_threshold": 0.01
+ },
+ "funnel": {
+  "top_pools": 50,
+  "pools_with_reference": 50,
+  "pools_without_reference": 0,
+  "coarse_points": 3600,
+  "runs_ge2_coarse_points": 135,
+  "coarse_points_dev_gt_1pct": 2107,
+  "runs_fine_not_confirmed": 4,
+  "runs_fine_confirmed": 131,
+  "runs_unverifiable_missing_receipts": 4,
+  "samples": 102,
+  "runs_excluded_arb_touched": 25,
+  "coarse_points_invalid": 1
+ },
+ "runs_not_sample": [
+  {
+   "pool": "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1",
+   "run": [
+    52696759,
+    52696909
+   ],
+   "result": "fine_not_confirmed"
+  },
+  {
+   "pool": "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1",
+   "run": [
+    52697659,
+    52697809
+   ],
+   "result": "missing_receipts",
+   "check": {
+    "interval_blocks": [
+     52697659,
+     52697839
+    ],
+    "swap_txs_in_interval": 4,
+    "swap_txs_without_analysed_receipt": 1,
+    "cyclic_rows_touching_new_pool": [
+     "0x7dd0e3c060cd1f09311b158593ecb4b8e6e38a82341d9e7e4560dfc200940c88"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  },
+  {
+   "pool": "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1",
+   "run": [
+    52699159,
+    52699309,
+    52699459,
+    52699609,
+    52699759,
+    52699909,
+    52700059
+   ],
+   "result": "missing_receipts",
+   "check": {
+    "interval_blocks": [
+     52699159,
+     52700089
+    ],
+    "swap_txs_in_interval": 9,
+    "swap_txs_without_analysed_receipt": 2,
+    "cyclic_rows_touching_new_pool": [],
+    "cyclic_non_suspect_touching": 0
+   }
+  },
+  {
+   "pool": "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1",
+   "run": [
+    52700659,
+    52700809
+   ],
+   "result": "fine_not_confirmed"
+  },
+  {
+   "pool": "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1",
+   "run": [
+    52700959,
+    52701109,
+    52701259,
+    52701409,
+    52701559,
+    52701709,
+    52701859,
+    52702009,
+    52702159,
+    52702309,
+    52702459,
+    52702609,
+    52702759,
+    52702909,
+    52703059,
+    52703209
+   ],
+   "result": "missing_receipts",
+   "check": {
+    "interval_blocks": [
+     52700959,
+     52703239
+    ],
+    "swap_txs_in_interval": 6,
+    "swap_txs_without_analysed_receipt": 2,
+    "cyclic_rows_touching_new_pool": [],
+    "cyclic_non_suspect_touching": 0
+   }
+  },
+  {
+   "pool": "0x72f317dac652927da5bf4d972ffa66ccbdee6b3b2d5624b4a7f5c57e37cbf7a1",
+   "run": [
+    52706659,
+    52706809,
+    52706959,
+    52707109,
+    52707259
+   ],
+   "result": "missing_receipts",
+   "check": {
+    "interval_blocks": [
+     52706659,
+     52707289
+    ],
+    "swap_txs_in_interval": 3,
+    "swap_txs_without_analysed_receipt": 1,
+    "cyclic_rows_touching_new_pool": [],
+    "cyclic_non_suspect_touching": 0
+   }
+  },
+  {
+   "pool": "0xa0eb27dab0d620221aafb2e50a759ddc2b29df35ad7fd72f130214e0515c538a",
+   "run": [
+    52697338,
+    52697488,
+    52697638,
+    52697788
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52697338,
+     52697818
+    ],
+    "swap_txs_in_interval": 35,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xe37cc4ea1adc137f6e2011b59204d1cb4052dfce1f00b288471f5e3acac67c38",
+     "0x9ff299bb196331f99e099f66731121f8c21d7d4e9f9c2a3a7ad40f7e7281de74"
+    ],
+    "cyclic_non_suspect_touching": 2
+   }
+  },
+  {
+   "pool": "0x1bf703c10e73be387c261d149d5f0e2edbfd9dc06d1eb2d15e6804b9bc475c6d",
+   "run": [
+    52696736,
+    52696886,
+    52697036
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52696736,
+     52697066
+    ],
+    "swap_txs_in_interval": 45,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x31dfd924cea4f651d80ac1853cd0656fd7f457f7772fa8500083b988c9016f36",
+     "0x66fa75707b99b48b93da8b4925737b59c6c833f2a4738db672e41dfec692465c"
+    ],
+    "cyclic_non_suspect_touching": 2
+   }
+  },
+  {
+   "pool": "0x5ce3100f32d75d71145b2a24bb9d79a7c7cc4ff49078654a91160925df34ada1",
+   "run": [
+    52697130,
+    52697280
+   ],
+   "result": "fine_not_confirmed"
+  },
+  {
+   "pool": "0x5ce3100f32d75d71145b2a24bb9d79a7c7cc4ff49078654a91160925df34ada1",
+   "run": [
+    52703280,
+    52703430,
+    52703580,
+    52703730,
+    52703880,
+    52704030,
+    52704180,
+    52704330,
+    52704480,
+    52704630,
+    52704780,
+    52704930,
+    52705080,
+    52705230,
+    52705380,
+    52705530,
+    52705680,
+    52705830,
+    52705980,
+    52706130,
+    52706280
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52703280,
+     52706310
+    ],
+    "swap_txs_in_interval": 4,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x553dada0c0d3a9a451a840839d3d1c8d08de2883a3809a8bd0b2d643c2c46642",
+     "0x4c5016ac9960a8f0fd52fcde91adafc7ed952b3118fa98420a4b1c215f1c85c6"
+    ],
+    "cyclic_non_suspect_touching": 2
+   }
+  },
+  {
+   "pool": "0x5ce3100f32d75d71145b2a24bb9d79a7c7cc4ff49078654a91160925df34ada1",
+   "run": [
+    52706730,
+    52706880,
+    52707030,
+    52707180,
+    52707330
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52706730,
+     52707360
+    ],
+    "swap_txs_in_interval": 4,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x7a559e7d4a66a40948bf90f9a5a31ffabf6cf09e0d614a475f18c88fd83c3c2f"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  },
+  {
+   "pool": "0x0acbba3a33a584a04050f82a16f8219343f997c8b55777bad1dfabc0053caeda",
+   "run": [
+    52696649,
+    52696799,
+    52696949
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52696649,
+     52696979
+    ],
+    "swap_txs_in_interval": 15,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x31dfd924cea4f651d80ac1853cd0656fd7f457f7772fa8500083b988c9016f36",
+     "0x2de01b44713c1750b6777cfc7a5ea16b9e9afcc4d44a64d12ec5214f5a28d008"
+    ],
+    "cyclic_non_suspect_touching": 2
+   }
+  },
+  {
+   "pool": "0x0acbba3a33a584a04050f82a16f8219343f997c8b55777bad1dfabc0053caeda",
+   "run": [
+    52697249,
+    52697399,
+    52697549,
+    52697699,
+    52697849
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52697249,
+     52697879
+    ],
+    "swap_txs_in_interval": 21,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x1c9c530719bb27c1ea37819e56e74fc1753a8e0a18f1ca19208b699265960477",
+     "0xd5f5e28c4cfd819fcac71fe9c8899e90bb43e813b7d98f8e0e5525f18aeb3cbe",
+     "0x78ca1d8b8849b1d50eb24ba0dc54dbf50a8aa419e18fe2c588ba79069d9081bc"
+    ],
+    "cyclic_non_suspect_touching": 3
+   }
+  },
+  {
+   "pool": "0xe86aa65071b704c83720384427d8c19c64193e7685c331002e8edfa70f317d50",
+   "run": [
+    52714343,
+    52714493,
+    52714643,
+    52714793,
+    52714943,
+    52715093
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52714343,
+     52715123
+    ],
+    "swap_txs_in_interval": 7,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x1a956eadd334225be2f893ff65e7dc8ac74693be62f73e0f86ce914a240015fe",
+     "0x9b26b5c1b65091efbe0fc0558848b5ba924c7b00e54b14c06587bd44e9f80480",
+     "0xbd1e712d23c39c8eeaf77e1d89155fee498a9bcf1cdcda475214f95e03637167",
+     "0x376dbeb2a39dce7967bfde5347c0a887229aea8e6ab03cfe4304f55cfc84ec28"
+    ],
+    "cyclic_non_suspect_touching": 4
+   }
+  },
+  {
+   "pool": "0xe86aa65071b704c83720384427d8c19c64193e7685c331002e8edfa70f317d50",
+   "run": [
+    52716593,
+    52716743,
+    52716893,
+    52717043
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52716593,
+     52717073
+    ],
+    "swap_txs_in_interval": 16,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xdc6cdedb60fb92db8bdec0302a7c01fb8411b5b57cedceb77b8f98f3bbf1bd67",
+     "0x15c5e1724cc153d2c73de0333db3d77a8ff74ea8ae1d570c637e983959dbff69",
+     "0xa269bbf4a53aee450f8855a1362883455b0e4daf869efd1d8de599da0a88b0ca",
+     "0xaef9f8ef83c57f3e7f377aab1f3e3fc47bcb9efbc75d2053ec2921f729e09a7b",
+     "0x00db42c7a92143699a35d2dcebac3c303cadb1ebf017ca82b8ba9f0034cbfc57",
+     "0x7a6b4bfe7c32ca7fc1557ea82d4f82c6224bc160a61bb55c3656b24557232857",
+     "0x3c66a620973ee767b8f693ddc4a3a97d9a8170e8dcfe31c43969ed44e1887b8a"
+    ],
+    "cyclic_non_suspect_touching": 7
+   }
+  },
+  {
+   "pool": "0xe86aa65071b704c83720384427d8c19c64193e7685c331002e8edfa70f317d50",
+   "run": [
+    52717343,
+    52717493,
+    52717643,
+    52717793,
+    52717943,
+    52718093,
+    52718243,
+    52718393,
+    52718543,
+    52718693,
+    52718843,
+    52718993,
+    52719143
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52717343,
+     52719173
+    ],
+    "swap_txs_in_interval": 8,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x5ecff539abff57b72db09fbb6571f1d09b5c204fee0c08d1a9c74bf413b0fda0",
+     "0xadbb88c053e52f7d704a4e42a5a56a1247367e3624d2d7cbae8264b5e288dace",
+     "0x7b7bbbfe734acc3166a02733f20211b973657668b06780d6a557fb8f3e944c23"
+    ],
+    "cyclic_non_suspect_touching": 3
+   }
+  },
+  {
+   "pool": "0xe86aa65071b704c83720384427d8c19c64193e7685c331002e8edfa70f317d50",
+   "run": [
+    52719593,
+    52719743,
+    52719893,
+    52720043,
+    52720193
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52719593,
+     52720223
+    ],
+    "swap_txs_in_interval": 7,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xc35f0709a4d048f58ee76ab3bfd623e38fad3ddb804de317dff2038794e496c3",
+     "0xc70fbd394ae69f884f632752433b17f637fb3accd0c09c4602df52a2d85e87fe",
+     "0x05ce133bd16afd2d0b8b86a14bd6336f79d43331c55ad25e712088d518a698f6",
+     "0x2a55c56df463e5d698236bd4cdaa74f0df006450eadf42715b50ed1a2b91e553",
+     "0x857eb0b52d56c303f14a1c7b97bf09f0d1236a7b18c0f2f7583b0ed1427bd3b7"
+    ],
+    "cyclic_non_suspect_touching": 5
+   }
+  },
+  {
+   "pool": "0xe86aa65071b704c83720384427d8c19c64193e7685c331002e8edfa70f317d50",
+   "run": [
+    52721693,
+    52721843,
+    52721993,
+    52722143,
+    52722293,
+    52722443,
+    52722593,
+    52722743,
+    52722893,
+    52723043
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52721693,
+     52723073
+    ],
+    "swap_txs_in_interval": 30,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xd4f6234f38d63f34a83b940fa3b30245b261383df88c6ed83526a941e9cbd693",
+     "0xc89c9be67d0dc39ad5d0f3f5d79484e8b5956207eaa54389768657650d947f26",
+     "0x2137930717dd952f5f51cec8cd0ae472451308aab2695cfa1228827a90610ea5",
+     "0x3e20c66bc1994e1d67f3c3203421a0c08bc45e4fc30a75e6ff5675940590f8ce",
+     "0x35a87918b47f2a3babbe5ba4206a1a53f5912d58f3c25f365e2c9f1fd65eec08",
+     "0x6b2b60a1fb6cd73a8d5c22e4bb6d53869935854f7c684198a04443b33fe13b5f",
+     "0xda50b6d026a4d4e9dc494b4b97b7159633439f44fbabfa1ac72b26fb71b926d7",
+     "0x9cd59587ec52ac84d803bbcf717f66ef77e9b99f51b4bf5395621b996b8fa46e",
+     "0xe565ca93af81be26df299a605c351733ebd931ca216f8f377c5001f6d61b869c",
+     "0x3bef0a2ff56f882733d833624b2aadab93886e063473b58f105e2be28e7276e4",
+     "0x53fb8934cadbbdcace8e8472433a954376303c9e2dab01758a8d0a7c14128a44",
+     "0xa90db5cf9e6c02f0b378446702ecf5a8afd6bc29d18f52c31c25b9e498e8c921",
+     "0xedbf82ad1acc265e280e5402c42f8e48c2f7056bb94a3a280d220d19ab16da53",
+     "0x1619ce1f8ecf1d0e13576d052dc057fc5109344e1c0f8c9db18a016e55db0a4d",
+     "0x220f04f913f8c2ab9c52c903fa8683ec9c894c3361f7cceab4226c12caae8fc0",
+     "0x05c56017fcc4100dccacaf972eb0dfca6694e374993f564e3a536b664b385b37",
+     "0xc628fa6d935261827a1300fe1112b3fbe5c515fd0928502efdf22569b80651df"
+    ],
+    "cyclic_non_suspect_touching": 17
+   }
+  },
+  {
+   "pool": "0x98da468e59623e5876e03cc04d9896da7d57c5f0b3a73c0481817d604fd987d7",
+   "run": [
+    52707451,
+    52707601,
+    52707751,
+    52707901,
+    52708051,
+    52708201,
+    52708351,
+    52708501,
+    52708651,
+    52708801,
+    52708951,
+    52709101,
+    52709251,
+    52709401,
+    52709551,
+    52709701,
+    52709851,
+    52710001,
+    52710151,
+    52710301,
+    52710451,
+    52710601,
+    52710751,
+    52710901,
+    52711051,
+    52711201,
+    52711351,
+    52711501,
+    52711651,
+    52711801,
+    52711951,
+    52712101,
+    52712251,
+    52712401,
+    52712551,
+    52712701,
+    52712851,
+    52713001,
+    52713151,
+    52713301,
+    52713451,
+    52713601,
+    52713751,
+    52713901,
+    52714051,
+    52714201,
+    52714351,
+    52714501,
+    52714651,
+    52714801,
+    52714951,
+    52715101,
+    52715251,
+    52715401,
+    52715551,
+    52715701,
+    52715851,
+    52716001,
+    52716151,
+    52716301,
+    52716451,
+    52716601,
+    52716751,
+    52716901,
+    52717051,
+    52717201,
+    52717351,
+    52717501,
+    52717651,
+    52717801,
+    52717951,
+    52718101
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52707451,
+     52718131
+    ],
+    "swap_txs_in_interval": 62,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xe50904bbbd94bb40cbf1c07a625e50f2ee9a69e6460c83e766741d83b62175d2",
+     "0x371b2c3a825476c5694c33e9674e0dedf41b8ec3bc63cce39aae19c28ffbda6a",
+     "0x9ac4df5cf9539c35d4cb13e82ebad15755b442c3344bf562a4c25f288f341892",
+     "0xa653e06ac1c24634e574457b157b82bbdbb5966b0fe5210c7ab28b43fb75a0b9"
+    ],
+    "cyclic_non_suspect_touching": 4
+   }
+  },
+  {
+   "pool": "0xcd2db302fb090ecddca091ee8b7224700b28413dfb7147a8d9b8365ae9ad0666",
+   "run": [
+    52698835,
+    52698985,
+    52699135
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52698835,
+     52699165
+    ],
+    "swap_txs_in_interval": 10,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x39af473d5bd6176d9400868202b7418d68e9e63dec25af420a885b0f1f8becba",
+     "0xc573c780882312d528179a5d02886da81040d9f01831b870c8d7763955eccb5a",
+     "0x3e67d0b0c692f1b21e4b885d5369cb0dd2cbb2a68b19d686ce4a29dc7c4383dc"
+    ],
+    "cyclic_non_suspect_touching": 3
+   }
+  },
+  {
+   "pool": "0xcd2db302fb090ecddca091ee8b7224700b28413dfb7147a8d9b8365ae9ad0666",
+   "run": [
+    52707685,
+    52707835,
+    52707985,
+    52708135,
+    52708285
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52707685,
+     52708315
+    ],
+    "swap_txs_in_interval": 1,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x5af0b34532f4c6d306e92ce3421dcff74430e435b14b163a05a2ae4ecedd00c5"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  },
+  {
+   "pool": "0xae1aa94cf4f26c851baa6b3190a27c4859cd8a7c58714c5283dd60ee6bcf24d3",
+   "run": [
+    52696607,
+    52696757,
+    52696907,
+    52697057,
+    52697207,
+    52697357,
+    52697507,
+    52697657,
+    52697807,
+    52697957,
+    52698107,
+    52698257,
+    52698407,
+    52698557,
+    52698707,
+    52698857,
+    52699007,
+    52699157,
+    52699307,
+    52699457,
+    52699607,
+    52699757,
+    52699907,
+    52700057,
+    52700207,
+    52700357,
+    52700507,
+    52700657,
+    52700807,
+    52700957,
+    52701107,
+    52701257,
+    52701407,
+    52701557,
+    52701707,
+    52701857,
+    52702007,
+    52702157,
+    52702307,
+    52702457,
+    52702607,
+    52702757,
+    52702907,
+    52703057,
+    52703207,
+    52703357,
+    52703507,
+    52703657,
+    52703807,
+    52703957,
+    52704107,
+    52704257,
+    52704407,
+    52704557,
+    52704707,
+    52704857,
+    52705007,
+    52705157,
+    52705307,
+    52705457,
+    52705607,
+    52705757,
+    52705907,
+    52706057,
+    52706207,
+    52706357,
+    52706507,
+    52706657,
+    52706807,
+    52706957,
+    52707107,
+    52707257
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52696607,
+     52707287
+    ],
+    "swap_txs_in_interval": 50,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xd13da52f397f7fe5618ead979c50efb2c5594d076608f67662a23b802bd01077",
+     "0x60f158a033f591e03bfea6bf87b7d56f3fce83700832a854cd30da5d7f3b9139",
+     "0x31dfd924cea4f651d80ac1853cd0656fd7f457f7772fa8500083b988c9016f36",
+     "0x05c8e8ed20095ad743529f606e1d2c84174fc01b080a09107590c7c1755dffc3",
+     "0xad3add015eda9e85fd68bcbb0c6824255d73fb5341de5d142e388a8d4e4c95da",
+     "0x6d427997ebc0d1c2b8252abd7b0ecc1841a9a23b7534dfc6d2b060d056064782",
+     "0x91a6baaf779d3129f41a3f753844485f50838a497f3f2453b169a29b31a12837",
+     "0x7451f4d346219fb216d3ed3410c2f014b473163ae0048000c230fe405c9a7a16"
+    ],
+    "cyclic_non_suspect_touching": 8
+   }
+  },
+  {
+   "pool": "0xe6d895006b753a23c703f4faa3b6c578e6c985fb7c993f87f662820c54e713fd",
+   "run": [
+    52499618,
+    52499768,
+    52499918,
+    52500068,
+    52500218,
+    52500368,
+    52500518,
+    52500668,
+    52500818,
+    52500968,
+    52501118,
+    52501268,
+    52501418,
+    52501568,
+    52501718,
+    52501868,
+    52502018,
+    52502168,
+    52502318,
+    52502468,
+    52502618,
+    52502768,
+    52502918,
+    52503068,
+    52503218,
+    52503368,
+    52503518,
+    52503668,
+    52503818,
+    52503968
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52499618,
+     52503998
+    ],
+    "swap_txs_in_interval": 32,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xbb657f52a0d3d9d4abcf509d86a81e9b3deccedf0dbebcdad5a901c316576d83",
+     "0xe41d3ff88a2dfbbc8fc617b6f6b3f63ef23c6d42a2135f285876f6599d1f3a3e",
+     "0x4bf58062df45e45b31d2021d06f27ed645628e44e42561d4f44016a5745519b6",
+     "0x1a637cae237b8ed333eb5efe28e3ce1c127e4ce5daa651a00c217442b1441a4b",
+     "0xbd4202f309c8c073d2a21371e9ff239d4173ffd66c6ade8e9cdf87f758685b87",
+     "0xd754df3a28d078ac538e9a98f75f9cff93c8c2480c5dfad99ecf68a2870a57e1",
+     "0xca4f0f7e0bfdce0d156f1cab673928fca6a37f557b124ffddea8ea337f49cf30",
+     "0x38ff851b2f14167fb777a02247d45510a9f5ba12523e051f36e37d80e0d83353",
+     "0xc65b7d92c325c4617909e0d202ef200a0d7dbc237b49cbd80dc0c7e1f7ba442a",
+     "0xcc139579055a536e00d95d8df06dcf225c872072b402ad9a7b9baeae788702b5",
+     "0x5f5ebd54c6f7d98ec86511bf7370d8948e2469447ea0ea76bf7cc8245fcc2a2c",
+     "0xbe81b2be74b045718756d5499c138ca2149a148367cc91b16c156a55e548d5a1"
+    ],
+    "cyclic_non_suspect_touching": 12
+   }
+  },
+  {
+   "pool": "0x4b9c8bd3aca114f1377986438fb8470e5f452ed8bb1d35157a6e1dafa17daedd",
+   "run": [
+    52596077,
+    52596227,
+    52596377,
+    52596527,
+    52596677,
+    52596827,
+    52596977,
+    52597127,
+    52597277,
+    52597427,
+    52597577,
+    52597727,
+    52597877,
+    52598027,
+    52598177,
+    52598327,
+    52598477,
+    52598627,
+    52598777,
+    52598927,
+    52599077,
+    52599227,
+    52599377,
+    52599527,
+    52599677,
+    52599827,
+    52599977,
+    52600127,
+    52600277,
+    52600427,
+    52600577,
+    52600727,
+    52600877,
+    52601027,
+    52601177,
+    52601327,
+    52601477,
+    52601627,
+    52601777,
+    52601927,
+    52602077,
+    52602227,
+    52602377,
+    52602527,
+    52602677,
+    52602827,
+    52602977,
+    52603127,
+    52603277,
+    52603427,
+    52603577,
+    52603727,
+    52603877,
+    52604027,
+    52604177,
+    52604327,
+    52604477,
+    52604627,
+    52604777,
+    52604927,
+    52605077,
+    52605227,
+    52605377,
+    52605527,
+    52605677,
+    52605827,
+    52605977,
+    52606127,
+    52606277,
+    52606427,
+    52606577,
+    52606727
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52596077,
+     52606757
+    ],
+    "swap_txs_in_interval": 29,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x58d9cfe1d9128255e37bb3740197228f9feee4453bdcd9a1258717c7b5f2c7d9",
+     "0x37a18b187ec87a28613090d5eb1ccb128e5af795ebf8793f0c94329e96214e9d",
+     "0x68a20ab20f0fff52dfcb2979545243331724c95e0473290751999aaaa3d7f96b",
+     "0x48d41502ec2eadc44ddd9ede0d985a06bcc58c476c0d222fc3f65effe0654022",
+     "0x8bf7f8ba17e45693bb37ca24f7ac4a54851f17358b032cd5f57cf6ac5f477f25",
+     "0xf825e86635791a538d4410d06e5a17c5aed065fb1ef30381329d2c8fbbf43ad2",
+     "0x2a996ff2fbcd690822f1a0741a1577f5aeca5027f8d6ca68ba640d20d19ee805",
+     "0xe5e49ddc9d5f3054ce472313d872e247a62069ac09ddec6401a4b614ed580673",
+     "0x491c3002a5af3ab45215177aed869e641b40b48f432fc029f0ab0800b2b92630",
+     "0x9a303e9ee0fdb32aebfce59e39a22bfa01e1f279e610602489e63520c60d76ab",
+     "0x6d7c5b2027bc99119a074d45596d4917b77b7fe631a81955928dab377f7e97b2",
+     "0x27544278497c85fa9fbd2487a10db0dfc5f92735e3c31a4713361dc1bc65fc38",
+     "0xc45c51c904260f7ac1d21c17b22cf093c0ca8eb3f3a8932e2ce3bb2540549f37",
+     "0x445a1c6434d91bf57d0bd0105198a93ed508a931fd8ddf6914081fc5329e0210",
+     "0x868a1a266085716d8537b4c950f6ef5574a25d1390de92039c7e6f9a369ffb8c",
+     "0x7883f3ecb6f8ff16998740b40cf26973f1c0fa237ee82212d7ac8bdc549e628a",
+     "0x499245278894cdfae68c89d4b3a696a892e6ac82040257ca5f8c0c8949d091d2",
+     "0x387e843d074e89b245714aee6f2a21403797cc724c15c91a3fc1aa9adce3c594"
+    ],
+    "cyclic_non_suspect_touching": 18
+   }
+  },
+  {
+   "pool": "0xd92138af867706514a5c06df4d3473bc3242a798a9c06d040106d7c724bb73e3",
+   "run": [
+    52697265,
+    52697415,
+    52697565,
+    52697715,
+    52697865,
+    52698015,
+    52698165,
+    52698315,
+    52698465,
+    52698615,
+    52698765,
+    52698915,
+    52699065,
+    52699215,
+    52699365,
+    52699515,
+    52699665,
+    52699815,
+    52699965,
+    52700115,
+    52700265,
+    52700415,
+    52700565,
+    52700715,
+    52700865,
+    52701015,
+    52701165,
+    52701315
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52697265,
+     52701345
+    ],
+    "swap_txs_in_interval": 4,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xf23969ba9ef3a0f322a8dbadca78b4b2b73661b04c43ef614606f8bb4e49d322"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  },
+  {
+   "pool": "0xe6c59b54dc739fe7cc21cfe7b43fba8f9f044cdea8e15a64a68b4bb0a37308d2",
+   "run": [
+    52501154,
+    52501304,
+    52501454,
+    52501604,
+    52501754,
+    52501904,
+    52502054,
+    52502204,
+    52502354,
+    52502504,
+    52502654,
+    52502804,
+    52502954,
+    52503104,
+    52503254,
+    52503404,
+    52503554,
+    52503704,
+    52503854,
+    52504004,
+    52504154,
+    52504304,
+    52504454,
+    52504604,
+    52504754,
+    52504904,
+    52505054,
+    52505204,
+    52505354,
+    52505504,
+    52505654,
+    52505804,
+    52505954,
+    52506104,
+    52506254,
+    52506404,
+    52506554,
+    52506704,
+    52506854,
+    52507004,
+    52507154,
+    52507304,
+    52507454,
+    52507604,
+    52507754,
+    52507904,
+    52508054,
+    52508204,
+    52508354,
+    52508504,
+    52508654,
+    52508804,
+    52508954,
+    52509104,
+    52509254,
+    52509404,
+    52509554,
+    52509704,
+    52509854,
+    52510004,
+    52510154,
+    52510304,
+    52510454
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52501154,
+     52510484
+    ],
+    "swap_txs_in_interval": 10,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xf7607c9bd0cefda84eb1b5d27efce53d29aa5e376ea3f43b2ee44c92af054511"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  },
+  {
+   "pool": "0x16ce98d4b94fbecc35597393124066689d25a5a98895cd4af0ae0107d0381b5d",
+   "run": [
+    52719465,
+    52719615,
+    52719765,
+    52719915,
+    52720065,
+    52720215,
+    52720365,
+    52720515,
+    52720665,
+    52720815,
+    52720965,
+    52721115,
+    52721265,
+    52721415,
+    52721565,
+    52721715,
+    52721865,
+    52722015,
+    52722165,
+    52722315,
+    52722465,
+    52722615,
+    52722765,
+    52722915,
+    52723065,
+    52723215,
+    52723365,
+    52723515,
+    52723665,
+    52723815,
+    52723965,
+    52724115,
+    52724265,
+    52724415,
+    52724565,
+    52724715,
+    52724865,
+    52725015,
+    52725165,
+    52725315,
+    52725465,
+    52725615,
+    52725765,
+    52725915,
+    52726065,
+    52726215,
+    52726365,
+    52726515,
+    52726665,
+    52726815,
+    52726965,
+    52727115,
+    52727265,
+    52727415,
+    52727565,
+    52727715,
+    52727865,
+    52728015,
+    52728165,
+    52728315,
+    52728465,
+    52728615,
+    52728765,
+    52728915,
+    52729065,
+    52729215,
+    52729365,
+    52729515,
+    52729665,
+    52729815,
+    52729965,
+    52730115
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52719465,
+     52730145
+    ],
+    "swap_txs_in_interval": 13,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x92ac70ec0a9cd9fe81c6c712083a906086f6bd62b50b682e964a151066ca4985"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  },
+  {
+   "pool": "0x80846832e711c4a39efe38e260d2dc8cb3e97543",
+   "run": [
+    52519160,
+    52519310
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52519160,
+     52519340
+    ],
+    "swap_txs_in_interval": 4,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x54c74a85c54928f6197dd224c73fea1b5c53b311d7638277fced98cba9741727",
+     "0x9b7ab4eca3d9b372fa251c0c72ec1bd57e1a940aba660b0fbbacfb55dc73cffe"
+    ],
+    "cyclic_non_suspect_touching": 2
+   }
+  },
+  {
+   "pool": "0xc5f787a43fdb26ef8fbcbbe52ba076b2f17cfd31",
+   "run": [
+    52738476,
+    52738626
+   ],
+   "result": "fine_not_confirmed"
+  },
+  {
+   "pool": "0xc777f0a5f9e6a0056d59b8c6f124b572be7f9bdd143362e393bd05d124891519",
+   "run": [
+    52697059,
+    52697209,
+    52697359,
+    52697509,
+    52697659,
+    52697809,
+    52697959,
+    52698109,
+    52698259,
+    52698409,
+    52698559,
+    52698709,
+    52698859,
+    52699009,
+    52699159,
+    52699309,
+    52699459,
+    52699609,
+    52699759,
+    52699909,
+    52700059,
+    52700209,
+    52700359,
+    52700509,
+    52700659,
+    52700809,
+    52700959,
+    52701109,
+    52701259,
+    52701409,
+    52701559,
+    52701709,
+    52701859,
+    52702009,
+    52702159,
+    52702309,
+    52702459,
+    52702609,
+    52702759,
+    52702909,
+    52703059,
+    52703209,
+    52703359,
+    52703509,
+    52703659,
+    52703809,
+    52703959,
+    52704109,
+    52704259,
+    52704409,
+    52704559,
+    52704709,
+    52704859,
+    52705009,
+    52705159,
+    52705309,
+    52705459,
+    52705609,
+    52705759,
+    52705909,
+    52706059,
+    52706209,
+    52706359,
+    52706509,
+    52706659,
+    52706809,
+    52706959,
+    52707109
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52697059,
+     52707139
+    ],
+    "swap_txs_in_interval": 1,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x05648855014f3b1300d292c9f4523b4f570729542ac190ea4d6fec8e00124327"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  },
+  {
+   "pool": "0x072ce84779239ee49703022a1ea68852ee13edbe37703f55e2f0640cb136ce59",
+   "run": [
+    52696632,
+    52696782,
+    52696932,
+    52697082,
+    52697232,
+    52697382,
+    52697532,
+    52697682,
+    52697832,
+    52697982,
+    52698132,
+    52698282,
+    52698432,
+    52698582,
+    52698732,
+    52698882,
+    52699032,
+    52699182,
+    52699332,
+    52699482,
+    52699632,
+    52699782,
+    52699932,
+    52700082,
+    52700232,
+    52700382,
+    52700532,
+    52700682,
+    52700832,
+    52700982,
+    52701132,
+    52701282,
+    52701432,
+    52701582,
+    52701732,
+    52701882,
+    52702032,
+    52702182,
+    52702332,
+    52702482,
+    52702632,
+    52702782,
+    52702932,
+    52703082,
+    52703232,
+    52703382,
+    52703532,
+    52703682,
+    52703832,
+    52703982,
+    52704132,
+    52704282,
+    52704432,
+    52704582,
+    52704732,
+    52704882,
+    52705032,
+    52705182,
+    52705332,
+    52705482,
+    52705632,
+    52705782,
+    52705932,
+    52706082,
+    52706232,
+    52706382,
+    52706532,
+    52706682,
+    52706832,
+    52706982,
+    52707132,
+    52707282
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52696632,
+     52707312
+    ],
+    "swap_txs_in_interval": 11,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x8630f1c95cae4a558e68b809c69475b6ea8c4fc3a58174f701524dc8b49660c5",
+     "0xf266d040ab3f138aeb2901d9a84fd20b9b58eba82fd144d4a3be933d70b66568",
+     "0xf42494df8ad64bf7a090460709eac08aed9cc19d7b08c8af9822af638ef97d33"
+    ],
+    "cyclic_non_suspect_touching": 3
+   }
+  },
+  {
+   "pool": "0x33a3669cec819e6b2b9aca03b4c6ac9dd38b548a7ad91d191c065ba0354e45e2",
+   "run": [
+    52696733,
+    52696883,
+    52697033,
+    52697183,
+    52697333,
+    52697483,
+    52697633,
+    52697783,
+    52697933,
+    52698083,
+    52698233,
+    52698383,
+    52698533,
+    52698683,
+    52698833,
+    52698983,
+    52699133,
+    52699283,
+    52699433,
+    52699583,
+    52699733,
+    52699883,
+    52700033,
+    52700183,
+    52700333,
+    52700483,
+    52700633,
+    52700783,
+    52700933,
+    52701083,
+    52701233,
+    52701383,
+    52701533,
+    52701683,
+    52701833,
+    52701983,
+    52702133,
+    52702283,
+    52702433,
+    52702583,
+    52702733,
+    52702883,
+    52703033,
+    52703183,
+    52703333,
+    52703483,
+    52703633,
+    52703783,
+    52703933,
+    52704083,
+    52704233,
+    52704383,
+    52704533,
+    52704683,
+    52704833,
+    52704983,
+    52705133,
+    52705283,
+    52705433,
+    52705583,
+    52705733,
+    52705883,
+    52706033,
+    52706183,
+    52706333,
+    52706483,
+    52706633,
+    52706783,
+    52706933,
+    52707083,
+    52707233,
+    52707383
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52696733,
+     52707413
+    ],
+    "swap_txs_in_interval": 11,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0xaad209a10f50b66496efd21188843ac10ec548a7fc73f15a73d7554511c237f8",
+     "0xf3cb2c8a49f633837850aa673b975fc7f67665b6351c2131847ce24effcbeab8",
+     "0x76b9f1f7dfbff6c641eff495ed5ebdf3b8bb875b1b393863698d3447b6e64827",
+     "0x6141b9c511f244a2cec35d2b834c25a4b10387a63a9d9f305fa182f944cfee8e",
+     "0xce651ded3272e5f477ae666cce8cd664d8c5f008df3ee468d5c6652e283ac8cd"
+    ],
+    "cyclic_non_suspect_touching": 5
+   }
+  },
+  {
+   "pool": "0xd004fe9401e1863a98e466c1443857fd25ae96059ed496e808e9e80a6792c080",
+   "run": [
+    52719471,
+    52719621,
+    52719771,
+    52719921,
+    52720071,
+    52720221,
+    52720371,
+    52720521,
+    52720671,
+    52720821,
+    52720971,
+    52721121,
+    52721271,
+    52721421,
+    52721571,
+    52721721,
+    52721871,
+    52722021,
+    52722171,
+    52722321,
+    52722471,
+    52722621,
+    52722771,
+    52722921,
+    52723071,
+    52723221,
+    52723371,
+    52723521,
+    52723671,
+    52723821,
+    52723971,
+    52724121,
+    52724271,
+    52724421,
+    52724571,
+    52724721,
+    52724871,
+    52725021,
+    52725171,
+    52725321,
+    52725471,
+    52725621,
+    52725771,
+    52725921,
+    52726071,
+    52726221,
+    52726371,
+    52726521,
+    52726671,
+    52726821,
+    52726971,
+    52727121,
+    52727271,
+    52727421,
+    52727571,
+    52727721,
+    52727871,
+    52728021,
+    52728171,
+    52728321,
+    52728471,
+    52728621,
+    52728771,
+    52728921,
+    52729071,
+    52729221,
+    52729371,
+    52729521,
+    52729671,
+    52729821,
+    52729971,
+    52730121
+   ],
+   "result": "arb_touched",
+   "check": {
+    "interval_blocks": [
+     52719471,
+     52730151
+    ],
+    "swap_txs_in_interval": 11,
+    "swap_txs_without_analysed_receipt": 0,
+    "cyclic_rows_touching_new_pool": [
+     "0x334532bed175d6ca50a59d81644b946c4864e7cff4f8623a26c48fc5f3b71c37"
+    ],
+    "cyclic_non_suspect_touching": 1
+   }
+  }
+ ]
+}

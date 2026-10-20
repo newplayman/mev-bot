@@ -1,0 +1,132 @@
+Title: Recovery Plan: cbETH Incident and Moonwell Apollo Onboarding
+URL: https://forum.moonwell.fi/t/recovery-plan-cbeth-incident-and-moonwell-apollo-onboarding/2084
+Date: 2026-02-18T22:08:14.354Z
+
+Recovery Plan: cbETH Incident and Moonwell Apollo Onboarding
+Summary
+Between February 14–18, 2026, a subset of Moonwell users supplying cbETH collateral on Base were unfairly liquidated. This wasn’t the result of normal market risk or poor decision-making on their part. It was caused by protocol behavior tied to MIP-X43. These users trusted Moonwell with their assets and were harmed through no fault of their own. That matters, and this proposal exists because of it. A full onchain review of all liquidation activity during that window has been completed. The findings: ~$2.68M in total net losses across ~181 borrowers.
+This proposal outlines a data-backed recovery plan that addresses those losses responsibly, combining treasury funds with future protocol revenue. It includes a revenue commitment to affected users, a partial immediate repayment from the Moonwell Apollo Treasury (MFAM), and stkWELL compensation for MFAM wind-down participants at a 1:1.5 ratio. For both the cbETH incident and MFAM wind-down compensation, rewards will be claimable through Sablier for 12 months. After that, unclaimed rewards expire.
+Background
+On January 29, 2026, Moonwell on Moonriver was fully deprecated, including the MOVR, xcKSM, and FRAX markets. This followed Chainlink’s decision to sunset oracle feeds on Moonriver, which necessitated a gradual reduction of collateral factors across all markets. With the passage of MIP-R38, all Moonriver markets reached a 0% collateral factor, completing the wind-down of the deployment.
+Moonwell on Moonriver operates under the Moonwell Apollo DAO, governed by MFAM, with a treasury that is separate from the Moonwell DAO on Base, governed by WELL. With Moonriver now fully deprecated, this proposal establishes a clear and final path to consolidate the Apollo deployment into the primary Moonwell DAO, simplifying governance, aligning incentives, and closing out legacy infrastructure.
+As part of this consolidation, MFAM holders would convert their MFAM holdings into stkWELL at a 1:1.5 ratio, based on a snapshot taken at proposal submission. This transition brings MFAM holders into the WELL ecosystem, providing direct exposure to Moonwell’s ongoing development on Base and future deployments, while eliminating fragmentation across governance tokens and treasuries.
+This consolidation also enables the resolution of outstanding protocol issues tied to the Moonriver deployment, including liquidation activity involving cbETH collateral during the defined incident window. During this period, certain liquidations occurred under conditions driven by oracle and protocol mechanics rather than typical market dynamics. Given the deprecation of Moonriver and the absence of a future operating mandate for the Apollo DAO, addressing these outcomes as part of the wind-down process is appropriate.
+To that end, approximately $310,000 will be allocated from the MFAM Apollo Treasury to fund immediate remediation for affected borrowers. All cbETH-related liquidation activity during the incident window has been reconstructed and analyzed at the borrower level to ensure a consistent and transparent remediation methodology.
+By resolving both the MFAM governance transition and the cbETH liquidation outcomes in a single proposal, Moonwell can close out the Moonriver chapter in a clean, accountable manner while consolidating focus and resources on the protocol’s active deployments.
+Methodology
+Losses were calculated on a per-borrower, net basis, ensuring no borrower is overcompensated and that only realized economic harm is remediated.
+For each affected borrower:
+
+
+cbETH collateral
+
+
+Users are entitled to the full amount of cbETH seized
+
+
+Minus the USD value of debt repaid at the time of seizure
+
+
+cbETH was repriced using an actual price of $2,200 per cbETH, correcting erroneous oracle values
+
+
+
+
+Net remediation amount
+
+Final repayment per borrower equals:
+Total collateral seized (USD) − Total debt repaid (USD)
+
+
+
+This methodology ensures repayments correspond strictly to realized loss, not gross collateral value.
+Impact
+Based on the finalized dataset:
+
+
+Total net remediation required: ~$2.68M
+
+
+Affected borrowers: ~181
+
+
+Scope: All cbETH liquidations from Feb 14–18, 2026, plus any concurrent liquidations affecting the same borrowers
+
+
+Proposed Recovery Plan
+1. Immediate Partial Repayment (Treasury)
+
+
+Allocate ~$310K from the Moonwell Apollo Treasury
+
+
+Funds distributed pro-rata to affected borrowers based on calculated net losses
+
+
+Serves as an immediate good-faith remediation without jeopardizing protocol stability
+
+
+2. Ongoing Repayment via Protocol Revenue
+
+
+Remaining balances repaid over time using future protocol revenue, including:
+
+
+Net protocol fees
+
+
+OEV revenue under the current fee split
+
+
+
+
+3. Addressing MFAM Holders from wind-down
+
+Following deprecation of the Moonwell Apollo Treasury, MFAM holders will receive stkWELL at a 1:1.5 ratio from their remaining balance of MFAM, offering them the opportunity to join the Moonwell ecosystem. Additionally, this stkWELL will be claimable for up to 12 months.
+
+
+
+MFAM Vote (Yes/No)
+
+
+MFAM holders receive their MFAM value in stkWELL at a ratio of 1:1.5
+
+
+Snapshot taken at the time of proposal submission
+
+
+Purpose: formally align MFAM holders with the Moonwell DAO
+
+
+
+
+Moonwell DAO Vote
+
+
+DAO votes to approve:
+
+
+Treasury allocation
+
+
+Long-term repayment commitment
+
+
+Execution authority
+
+
+
+
+
+
+Voting Options (MFAM)
+
+
+Yes: Approve the recovery framework and proceed to DAO ratification
+
+
+No: Reject the recovery framework
+
+
+Abstain: Conflict of Interest, not well-informed, etc.
+

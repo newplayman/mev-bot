@@ -1,0 +1,22 @@
+distinct borrowers 130 max events per borrower 72
+events/borrower distribution [(1, 74), (2, 16), (3, 10), (4, 13), (5, 6), (6, 2), (8, 2), (10, 1), (11, 1), (14, 1), (16, 1), (21, 1), (47, 1), (72, 1)]
+fresh n 217 calm n 168 calm net 4531.48 daily 167.83 n liquidators 39
+follow-up n 122 calm n 99 calm net 337.66 daily 12.51 n liquidators 23
+--- top subset calm rows with prev info
+0xe9a009c133 2026-10-13 w 1800 net 1558.3 prev_gap 3397 spans_prev False liq 0xddcd62 borrower 0x2d7a6b events_for_borrower 72
+0x4050cd66ea 2026-10-12 w 1800 net 897.9 prev_gap 19099 spans_prev False liq 0x0d9d75 borrower 0x2d7a6b events_for_borrower 72
+0xfa394a2fb9 2026-10-14 w 1800 net 766.5 prev_gap 5274 spans_prev False liq 0x0d9d75 borrower 0x2d7a6b events_for_borrower 72
+0x153a287d07 2026-09-22 w 1800 net 418.2 prev_gap 24658 spans_prev False liq 0xda5953 borrower 0x689584 events_for_borrower 11
+0xe3e8a711cb 2026-09-22 w 1800 net 143.2 prev_gap 18241 spans_prev False liq 0x14f528 borrower 0xc38676 events_for_borrower 8
+0xad7d13fb94 2026-09-22 w 1800 net 128.2 prev_gap None spans_prev False liq 0x14f528 borrower 0x6f84dd events_for_borrower 2
+0x25ccf40eed 2026-10-07 w 1800 net 123.5 prev_gap 166328 spans_prev False liq 0x4e9a9d borrower 0x689584 events_for_borrower 11
+0x1b385fdd95 2026-09-25 w 1800 net 112.0 prev_gap 51457 spans_prev False liq 0xda5953 borrower 0x689584 events_for_borrower 11
+0x7aa49e6271 2026-09-22 w 1800 net 88.0 prev_gap 41124 spans_prev False liq 0xda5953 borrower 0xc38676 events_for_borrower 8
+0x406374d44d 2026-09-22 w 1800 net 71.0 prev_gap 0 spans_prev True liq 0x14f528 borrower 0xc38676 events_for_borrower 8
+0x2b02a956ab 2026-09-22 w 1800 net 63.4 prev_gap 0 spans_prev True liq 0x14f528 borrower 0x6f84dd events_for_borrower 2
+0x8016f871ea 2026-09-29 w 1800 net 63.1 prev_gap 5693 spans_prev False liq 0xfa35cf borrower 0xbbe816 events_for_borrower 47
+0xd969f3f9c5 2026-09-22 w 1800 net 35.3 prev_gap 0 spans_prev True liq 0x14f528 borrower 0xc38676 events_for_borrower 8
+0xde3b1f80c6 2026-09-29 w 1800 net 32.5 prev_gap 0 spans_prev True liq 0x4e9a9d borrower 0xbbe816 events_for_borrower 47
+0x381fd80672 2026-09-24 w 1800 net 29.2 prev_gap 69345 spans_prev False liq 0x122905 borrower 0x689584 events_for_borrower 11
+follow-up prev_gap blocks: median 21.0 p25 1 p75 398
+window=1800 rows with prior event same borrower 250 of 310

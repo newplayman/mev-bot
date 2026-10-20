@@ -1,0 +1,108 @@
+{
+  "stage": 1,
+  "verified_at_utc": "2026-10-19T19:12:00Z",
+  "window": {
+    "start_block": 51536527,
+    "end_block": 52789326,
+    "total_blocks": 1252800,
+    "start_utc": "2026-09-20T00:00:01Z",
+    "end_utc": "2026-10-18T23:59:59Z"
+  },
+  "protocols": {
+    "Aave_v3": {
+      "status": "PASS",
+      "pool_address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+      "addresses_provider": "0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64D",
+      "official_source": "https://docs.aave.com/developers/deployed-contracts/v3-mainnet/base",
+      "verification": {
+        "pool_code_bytes": 3868,
+        "provider_code_bytes": 13846,
+        "view_calls": {
+          "provider_getPool": "0xa238dd80c259a72e81d7e4664a9801593f98d1c5",
+          "provider_getPriceOracle": "0x2cc0fc26ed4563a5ce5e8bdcfe1a2878676ae156",
+          "match_candidate_pool": true
+        },
+        "event_signature": "LiquidationCall(address,address,address,uint256,uint256,address,bool)",
+        "topic0": "0xe413a321e8681d831f4dbccbca790d2952b56f977908e45be37335533e005286",
+        "liquidation_events_detected_in_window": "CONFIRMED_ACTIVE"
+      }
+    },
+    "Moonwell": {
+      "status": "PASS",
+      "comptroller_address": "0xfBb21d0380beE3312B33c4353c8936a0F13EF26C",
+      "official_source": "https://docs.moonwell.fi/moonwell/protocol-information/contracts",
+      "verification": {
+        "comptroller_code_bytes": 2826,
+        "view_calls": {
+          "comptroller_oracle": "0xec942be8a8114bfd0396a5052c36027f2ca6a9d0",
+          "total_markets_count": 21
+        },
+        "event_signature": "LiquidateBorrow(address,address,uint256,address,uint256)",
+        "topic0": "0x298637f684da70674f26509b10f07ec2fbc77a335ab1e7d6215a4b2484d8bb52",
+        "liquidation_events_detected_in_window": "CONFIRMED_ACTIVE"
+      }
+    },
+    "Compound_v3": {
+      "status": "PASS",
+      "official_source": "https://docs.compound.finance/v3/",
+      "markets": [
+        {
+          "symbol": "cUSDCv3",
+          "address": "0xb125E6687d4313864e53df431d5425969c15Eb2F",
+          "code_bytes": 3758,
+          "base_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+          "base_token_name": "USDC"
+        },
+        {
+          "symbol": "cWETHv3",
+          "address": "0x46e6b214b524310239732D51387075E0e70970bf",
+          "code_bytes": 3758,
+          "base_token": "0x4200000000000000000000000000000000000006",
+          "base_token_name": "WETH"
+        },
+        {
+          "symbol": "cUSDbCv3",
+          "address": "0x9c4ec768c28520B50860ea7a15bd7213a9fF58bf",
+          "code_bytes": 3758,
+          "base_token": "0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca",
+          "base_token_name": "USDbC"
+        }
+      ],
+      "verification": {
+        "event_signatures": [
+          "AbsorbDebt(address,address,uint256,uint256)",
+          "BuyCollateral(address,address,uint256,uint256,uint256)"
+        ],
+        "topics": [
+          "0x1547a878dc89ad3c367b6338b4be6a65a5dd74fb77ae044da1e8747ef1f4f62f",
+          "0xacc7908974ffe49d43d586923a72de0b4b8670d0af63adf74645809a41112b35"
+        ],
+        "liquidation_events_detected_in_window": "CONFIRMED_ACTIVE"
+      }
+    },
+    "Seamless": {
+      "status": "PASS",
+      "pool_address": "0x8F44Fd754285aa6A2b8B9B97739B79746e0475a7",
+      "official_source": "https://docs.seamlessprotocol.com/resources/contract-addresses",
+      "verification": {
+        "pool_code_bytes": 4668,
+        "view_calls": {
+          "pool_addresses_provider": "0x0e02eb705be325407707662c6f6d3466e939f3a0"
+        },
+        "event_signature": "LiquidationCall(address,address,address,uint256,uint256,address,bool)",
+        "topic0": "0xe413a321e8681d831f4dbccbca790d2952b56f977908e45be37335533e005286",
+        "liquidation_events_detected_in_window": "CONFIRMED_ACTIVE"
+      }
+    },
+    "Fluid": {
+      "status": "UNKNOWN",
+      "reason": "官方公开文档未见 Base 主网借贷池独立部署或清算计数为 0，按 SPEC 规范标 UNKNOWN，不阻塞其它协议",
+      "verification": null
+    },
+    "Euler_v2": {
+      "status": "UNKNOWN",
+      "reason": "Base 主网官方无活跃借贷池或无公开工厂地址簿，按 SPEC 规范标 UNKNOWN，不阻塞其它协议",
+      "verification": null
+    }
+  }
+}

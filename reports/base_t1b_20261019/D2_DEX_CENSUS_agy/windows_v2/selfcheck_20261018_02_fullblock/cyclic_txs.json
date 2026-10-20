@@ -1,0 +1,822 @@
+[
+  {
+    "tx": "0x4f873bee3a4982b69df10bb8a249c0d9393c96d04e5053007af889f08a3666df",
+    "block": 52749728,
+    "from": "0x788bf8908573449d56c821bd2077948549ce86f3",
+    "to": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+    "transactionIndex": 75,
+    "path_len": 2,
+    "pools": [
+      "0x5e4efb192dfd5a267e5bedac155fd9b79df82496",
+      "0x83f3aca29bc79b048b99c56013475570acc97ccf"
+    ],
+    "types": [
+      "v3like",
+      "v3like_pancake"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "10190"
+    },
+    "gas_wei": 4052775740267,
+    "priority_fee_wei": 2699891728050,
+    "base_fee": 5000000,
+    "gas_used": 270475,
+    "eff_price": 14982038,
+    "l1_fee": 509012217,
+    "tx_index": 75,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 4.052775740267e-06,
+    "gas_usd": 0.009768233635882782,
+    "priority_fee_native": 2.69989172805e-06,
+    "priority_fee_usd": 0.00650743462786377,
+    "gross_usd": 0.010187892253976824,
+    "net_usd": 0.0004196586180940428,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.6387419954626635,
+    "total_fee_ratio": 0.9588081020458152,
+    "same_block": true,
+    "delta_index": 43
+  },
+  {
+    "tx": "0x54ba889f5ce4c4512a95a5aa903235960504471c591914a3a4ed5a1b9f29b330",
+    "block": 52749728,
+    "from": "0xcc5770483be4d8ab14779ba8b726424603c516ea",
+    "to": "0x74d74ff75a06b961c969f2e9abef908c03456fb9",
+    "transactionIndex": 263,
+    "path_len": 4,
+    "pools": [
+      "0x2df380544b88adb3ad0a94100dcc45fd705aae2d"
+    ],
+    "types": [
+      "v3like",
+      "v3like",
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0x07b3d902783c3c12b077508c3b5c00113d1291d0": "115984813633278476084090",
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "10480058336"
+    },
+    "gas_wei": 60974724594098,
+    "priority_fee_wei": 58070900580709,
+    "base_fee": 5000000,
+    "gas_used": 580709,
+    "eff_price": 105000001,
+    "l1_fee": 279013389,
+    "tx_index": 263,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 6.0974724594098e-05,
+    "gas_usd": 0.1469647949677861,
+    "priority_fee_native": 5.8070900580709e-05,
+    "priority_fee_usd": 0.13996583099392412,
+    "gross_usd": 12558.782754308395,
+    "net_usd": 12558.635789513428,
+    "lp_op": true,
+    "suspect": true,
+    "priority_fee_ratio": 1.1144856450829814e-05,
+    "total_fee_ratio": 1.1702152815516186e-05,
+    "same_block": true,
+    "delta_index": 9
+  },
+  {
+    "tx": "0xa431a28cf408117d34451955e34d11a2940a4c903f2beb70b2b2b096de3fb7af",
+    "block": 52749729,
+    "from": "0xeb0bce487b81d6d7319a79c95245ba35601b6767",
+    "to": "0x563203867b12cf2405f415042db11f6fa9fb937b",
+    "transactionIndex": 60,
+    "path_len": 2,
+    "pools": [
+      "0x1ef035205f94c7734827961c438474d089a334a0",
+      "0x2df380544b88adb3ad0a94100dcc45fd705aae2d"
+    ],
+    "types": [
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "4397"
+    },
+    "gas_wei": 1417402979079,
+    "priority_fee_wei": 0,
+    "base_fee": 5000000,
+    "gas_used": 283404,
+    "eff_price": 5000000,
+    "l1_fee": 382979079,
+    "tx_index": 60,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 1.417402979079e-06,
+    "gas_usd": 0.0034163063399426574,
+    "priority_fee_native": 0.0,
+    "priority_fee_usd": 0.0,
+    "gross_usd": 0.004396090504488331,
+    "net_usd": 0.000979784164545674,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.0,
+    "total_fee_ratio": 0.7771237503992852,
+    "same_block": false,
+    "delta_index": null
+  },
+  {
+    "tx": "0x76a1b2c6260dd4046b1d40f37864e8475707364ed6a4754de3e0c4f5a75cca54",
+    "block": 52749742,
+    "from": "0x39aed08f66f28050a29a169d792e11d888695c54",
+    "to": "0x41c235c5055bd89b08898b3d3b4f4975dc42a61c",
+    "transactionIndex": 75,
+    "path_len": 3,
+    "pools": [
+      "0x40529f54cff8bad0aa6d19ec8983d16e9e27b1b7",
+      "0xa3f80bfea263c22f921a2c5d7a28b74338957098",
+      "0xedc625b74537ee3a10874f53d170e9c17a906b9c"
+    ],
+    "types": [
+      "solidly",
+      "solidly",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "28579"
+    },
+    "gas_wei": 2830622031570,
+    "priority_fee_wei": 480677795505,
+    "base_fee": 5000000,
+    "gas_used": 469919,
+    "eff_price": 6022895,
+    "l1_fee": 349236065,
+    "tx_index": 75,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 2.83062203157e-06,
+    "gas_usd": 0.00682252833891848,
+    "priority_fee_native": 4.80677795505e-07,
+    "priority_fee_usd": 0.0011585573224351645,
+    "gross_usd": 0.028573088589440993,
+    "net_usd": 0.021750560250522515,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.040547150470226105,
+    "total_fee_ratio": 0.2387746189062565,
+    "same_block": false,
+    "delta_index": null
+  },
+  {
+    "tx": "0xcbd4221f051392e0f063b6ef92811221968a500b346edb1453b2e347a96bf0e9",
+    "block": 52749742,
+    "from": "0x788bf8908573449d56c821bd2077948549ce86f3",
+    "to": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+    "transactionIndex": 142,
+    "path_len": 2,
+    "pools": [
+      "0x5e4efb192dfd5a267e5bedac155fd9b79df82496",
+      "0x83f3aca29bc79b048b99c56013475570acc97ccf"
+    ],
+    "types": [
+      "v3like",
+      "v3like_pancake"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "12167"
+    },
+    "gas_wei": 4859805442265,
+    "priority_fee_wei": 3042396128185,
+    "base_fee": 5000000,
+    "gas_used": 363379,
+    "eff_price": 13372515,
+    "l1_fee": 514314080,
+    "tx_index": 142,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 4.859805442265e-06,
+    "gas_usd": 0.01171338312981801,
+    "priority_fee_native": 3.042396128185e-06,
+    "priority_fee_usd": 0.007332958470349104,
+    "gross_usd": 0.012164483322290092,
+    "net_usd": 0.00045110019247208283,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.6028170926842619,
+    "total_fee_ratio": 0.9629166171286954,
+    "same_block": true,
+    "delta_index": 12
+  },
+  {
+    "tx": "0x228bc5a773f0c9aafb208d58b5f9f5cc2725573dd8e2affcc67474a8783cabca",
+    "block": 52749758,
+    "from": "0xcc5770483be4d8ab14779ba8b726424603c516ea",
+    "to": "0x74d74ff75a06b961c969f2e9abef908c03456fb9",
+    "transactionIndex": 135,
+    "path_len": 4,
+    "pools": [
+      "0x2df380544b88adb3ad0a94100dcc45fd705aae2d"
+    ],
+    "types": [
+      "v3like",
+      "v3like",
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0x07b3d902783c3c12b077508c3b5c00113d1291d0": "302898100659939115191607",
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "2999410607"
+    },
+    "gas_wei": 51133614718175,
+    "priority_fee_wei": 48698400486984,
+    "base_fee": 5000000,
+    "gas_used": 486984,
+    "eff_price": 105000001,
+    "l1_fee": 294231191,
+    "tx_index": 135,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 5.1133614718175e-05,
+    "gas_usd": 0.12324518483755073,
+    "priority_fee_native": 4.8698400486984e-05,
+    "priority_fee_usd": 0.11737569116501578,
+    "gross_usd": 8433.107530397885,
+    "net_usd": 8432.984285213048,
+    "lp_op": true,
+    "suspect": true,
+    "priority_fee_ratio": 1.3918438812967187e-05,
+    "total_fee_ratio": 1.4614444840564704e-05,
+    "same_block": true,
+    "delta_index": 62
+  },
+  {
+    "tx": "0x8e85a5354247855c0b5f5c06f550e263cfb8bceb040ad1b408a62df542344eeb",
+    "block": 52749773,
+    "from": "0xcc5770483be4d8ab14779ba8b726424603c516ea",
+    "to": "0x74d74ff75a06b961c969f2e9abef908c03456fb9",
+    "transactionIndex": 159,
+    "path_len": 4,
+    "pools": [
+      "0x2df380544b88adb3ad0a94100dcc45fd705aae2d"
+    ],
+    "types": [
+      "v3like",
+      "v3like",
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0x07b3d902783c3c12b077508c3b5c00113d1291d0": "303617003632888304967508",
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "3188794775"
+    },
+    "gas_wei": 50945576557393,
+    "priority_fee_wei": 48519300485193,
+    "base_fee": 5000000,
+    "gas_used": 485193,
+    "eff_price": 105000001,
+    "l1_fee": 311072200,
+    "tx_index": 159,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 5.0945576557393e-05,
+    "gas_usd": 0.12279196442648026,
+    "priority_fee_native": 4.8519300485193e-05,
+    "priority_fee_usd": 0.11694401401981892,
+    "gross_usd": 8635.350416979923,
+    "net_usd": 8635.227625015497,
+    "lp_op": true,
+    "suspect": true,
+    "priority_fee_ratio": 1.3542474638883066e-05,
+    "total_fee_ratio": 1.4219685189037736e-05,
+    "same_block": true,
+    "delta_index": 80
+  },
+  {
+    "tx": "0x87a9111089285722745baaafbbb798023be0ebf1d2785a1a03ecc98636755104",
+    "block": 52749855,
+    "from": "0xe328204ae4c9ff399ed2257aeb469f99858faa16",
+    "to": "0xe4eac6027aabe094453b02401ef7c5b789439621",
+    "transactionIndex": 41,
+    "path_len": 3,
+    "pools": [
+      "0x498581ff718922c3f8e6a244956af099b2652b2b:0x0faae4ff5f4180b90a4234cc7877c01dbabb5d70eae518cc7b67118a96c89026",
+      "0x498581ff718922c3f8e6a244956af099b2652b2b:0xc3382f7b8eeea78e01cc6f62d4d4ec37002843318885e64434e18441d9875a6e",
+      "0xa3c2fb43c7445d8ff8bd93dac53d98bde7444020"
+    ],
+    "types": [
+      "uniswapv4",
+      "uniswapv4",
+      "v3like"
+    ],
+    "pos": {
+      "0x4200000000000000000000000000000000000006": "2316096354257"
+    },
+    "gas_wei": 1943240178111,
+    "priority_fee_wei": 778352822856,
+    "base_fee": 5000000,
+    "gas_used": 232884,
+    "eff_price": 8342234,
+    "l1_fee": 467355255,
+    "tx_index": 41,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 1.943240178111e-06,
+    "gas_usd": 0.00468370945913039,
+    "priority_fee_native": 7.78352822856e-07,
+    "priority_fee_usd": 0.0018760308272831774,
+    "gross_usd": 0.00558430331430966,
+    "net_usd": 0.0009005938551792702,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.3359471578980833,
+    "total_fee_ratio": 0.8387276255443509,
+    "same_block": true,
+    "delta_index": 3
+  },
+  {
+    "tx": "0xd587b751ad489d826728f69a77146541aae35c8f7af1b96b1acd89cc15b164ea",
+    "block": 52749939,
+    "from": "0x098443b6e0fa9499fb336439c9a7687e548a2a31",
+    "to": "0x563203867b12cf2405f415042db11f6fa9fb937b",
+    "transactionIndex": 43,
+    "path_len": 3,
+    "pools": [
+      "0x16f7e8199b46ff86d33be983ee6c642d9c14a5ae",
+      "0x437846bee5e09a17d4fd944e97fd29a54c30ed7f",
+      "0xa4fdd479eda160671636e2ecf8f993cbf86258a8"
+    ],
+    "types": [
+      "solidly",
+      "solidly",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "6302"
+    },
+    "gas_wei": 2286267240363,
+    "priority_fee_wei": 0,
+    "base_fee": 5000000,
+    "gas_used": 457141,
+    "eff_price": 5000000,
+    "l1_fee": 562240363,
+    "tx_index": 43,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 2.286267240363e-06,
+    "gas_usd": 0.005510493051969231,
+    "priority_fee_native": 0.0,
+    "priority_fee_usd": 0.0,
+    "gross_usd": 0.006300696465609613,
+    "net_usd": 0.0007902034136403821,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.0,
+    "total_fee_ratio": 0.8745847513916182,
+    "same_block": false,
+    "delta_index": null
+  },
+  {
+    "tx": "0x273170fb7d8bdf0a710fa0a4a955bfb47ec93a41790681ad78d4b2905684bc1e",
+    "block": 52750092,
+    "from": "0x788bf8908573449d56c821bd2077948549ce86f3",
+    "to": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+    "transactionIndex": 3,
+    "path_len": 2,
+    "pools": [
+      "0x44b5d0d8ce8c643c7e217e92492621c4c0ae3121",
+      "0x498581ff718922c3f8e6a244956af099b2652b2b:0x168f3b4b4af00035245c4eace480ab238262416bc434f72d3cb5153b88b91955"
+    ],
+    "types": [
+      "uniswapv4",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "37179"
+    },
+    "gas_wei": 3156855400358,
+    "priority_fee_wei": 1617701592650,
+    "base_fee": 5000000,
+    "gas_used": 307697,
+    "eff_price": 10257450,
+    "l1_fee": 668807708,
+    "tx_index": 3,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 3.156855400358e-06,
+    "gas_usd": 0.007608834804011056,
+    "priority_fee_native": 1.61770159265e-06,
+    "priority_fee_usd": 0.00389907760085038,
+    "gross_usd": 0.03717130972626147,
+    "net_usd": 0.029562474922250413,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.10489481348825565,
+    "total_fee_ratio": 0.20469644088530534,
+    "same_block": true,
+    "delta_index": 1
+  },
+  {
+    "tx": "0x7c177d9145609cf6b8a5b147ee743233792f40e08e9d93ba58160d1fbf30e526",
+    "block": 52750202,
+    "from": "0x788bf8908573449d56c821bd2077948549ce86f3",
+    "to": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+    "transactionIndex": 85,
+    "path_len": 2,
+    "pools": [
+      "0x1ef035205f94c7734827961c438474d089a334a0",
+      "0x2df380544b88adb3ad0a94100dcc45fd705aae2d"
+    ],
+    "types": [
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "13399"
+    },
+    "gas_wei": 5446997632900,
+    "priority_fee_wei": 3897847291230,
+    "base_fee": 5000000,
+    "gas_used": 309717,
+    "eff_price": 17585190,
+    "l1_fee": 565341670,
+    "tx_index": 85,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 5.4469976329e-06,
+    "gas_usd": 0.013128667585431786,
+    "priority_fee_native": 3.89784729123e-06,
+    "priority_fee_usd": 0.009394816160052088,
+    "gross_usd": 0.013396228489797397,
+    "net_usd": 0.0002675609043656102,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.7013030695323841,
+    "total_fee_ratio": 0.9800271468518632,
+    "same_block": true,
+    "delta_index": 16
+  },
+  {
+    "tx": "0x08f94570c9db19bf8b5eb5bf43b3537c2e85281aa95740425f933d54917a081b",
+    "block": 52750320,
+    "from": "0xc0b606aa7d84dc0720bab04f73ac03b1033156a6",
+    "to": "0xbe7f6ff2a978b89aeca44f0f466e9c71fb4c857d",
+    "transactionIndex": 99,
+    "path_len": 3,
+    "pools": [
+      "0x6b0f53cbd9272d8117e9535fe25371dedf39a1be",
+      "0x72ab388e2e2f6facef59e3c3fa2c4e29011c2d38",
+      "0xf579b16f9b1a4acc872d34a8141fbbd36c0ce10c"
+    ],
+    "types": [
+      "v3like_pancake",
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "128475"
+    },
+    "gas_wei": 17679728458727,
+    "priority_fee_wei": 15236274742698,
+    "base_fee": 5000000,
+    "gas_used": 488594,
+    "eff_price": 36183917,
+    "l1_fee": 483716029,
+    "tx_index": 99,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 1.7679728458727e-05,
+    "gas_usd": 0.04261270034952231,
+    "priority_fee_native": 1.5236274742698e-05,
+    "priority_fee_usd": 0.036723347395819325,
+    "gross_usd": 0.128448425645699,
+    "net_usd": 0.0858357252961767,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.28589955237842946,
+    "total_fee_ratio": 0.3317494950624112,
+    "same_block": true,
+    "delta_index": 1
+  },
+  {
+    "tx": "0xcadac6f38c53daf02c8fdfa3c963ed48bf12d99865d3b4f79d49f0f564010c89",
+    "block": 52750429,
+    "from": "0x098443b6e0fa9499fb336439c9a7687e548a2a31",
+    "to": "0x563203867b12cf2405f415042db11f6fa9fb937b",
+    "transactionIndex": 215,
+    "path_len": 2,
+    "pools": [
+      "0x498581ff718922c3f8e6a244956af099b2652b2b:0x752c6fd62850e34ec75b411b94051b47bf659d86ef7672b718aa3b533e026be1",
+      "0xb4cb800910b228ed3d0834cf79d697127bbb00e5"
+    ],
+    "types": [
+      "uniswapv4",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "2822"
+    },
+    "gas_wei": 985664337273,
+    "priority_fee_wei": 0,
+    "base_fee": 5000000,
+    "gas_used": 197038,
+    "eff_price": 5000000,
+    "l1_fee": 474337273,
+    "tx_index": 215,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 9.85664337273e-07,
+    "gas_usd": 0.0023757049859378394,
+    "priority_fee_native": 0.0,
+    "priority_fee_usd": 0.0,
+    "gross_usd": 0.0028214162846636505,
+    "net_usd": 0.0004457112987258111,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.0,
+    "total_fee_ratio": 0.8420256871881826,
+    "same_block": true,
+    "delta_index": 2
+  },
+  {
+    "tx": "0xa268bf8ec6973ef59122df2591786f2e7e0eba59028c159631755f5cd32a3f80",
+    "block": 52750655,
+    "from": "0xe714273505126e5ef71249cf14bd094afb727f22",
+    "to": "0xab1421625a836d5ef2e84dd40d7ccaf1e70a322c",
+    "transactionIndex": 103,
+    "path_len": 2,
+    "pools": [
+      "0x680581725840958141bb328666d8fc185ac4fa49",
+      "0xcdd442e2de893c07146b2f1072f8e077559f9aa4"
+    ],
+    "types": [
+      "algebra_fee",
+      "v3like"
+    ],
+    "pos": {
+      "0x4200000000000000000000000000000000000006": "102961148901474"
+    },
+    "gas_wei": 2968471664276,
+    "priority_fee_wei": 494694676707,
+    "base_fee": 5000000,
+    "gas_used": 494619,
+    "eff_price": 6000153,
+    "l1_fee": 681987569,
+    "tx_index": 103,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 2.968471664276e-06,
+    "gas_usd": 0.007154781467438274,
+    "priority_fee_native": 4.94694676707e-07,
+    "priority_fee_usd": 0.0011923416172499892,
+    "gross_usd": 0.24824799883598972,
+    "net_usd": 0.24109321736855144,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.004803026098259647,
+    "total_fee_ratio": 0.028821104302900066,
+    "same_block": true,
+    "delta_index": 3
+  },
+  {
+    "tx": "0xbbed2948e073366fd3e82fd80ba702a56437f4935fa5ece6797971be5ee912c7",
+    "block": 52750738,
+    "from": "0x9307e888e858005d55f057a37eb0443bc19d9017",
+    "to": "0x5a07e25d4fab8472bd257be91eaf13a7a16fb37b",
+    "transactionIndex": 118,
+    "path_len": 3,
+    "pools": [
+      "0x2df380544b88adb3ad0a94100dcc45fd705aae2d",
+      "0x498581ff718922c3f8e6a244956af099b2652b2b:0xf13203ddbf2c9816a79b656a1a952521702715d92fea465b84ae2ed6e94a7f22",
+      "0xf411dbf5978ce4089cf40ef7b83f813efd312fb0"
+    ],
+    "types": [
+      "v3like",
+      "uniswapv4",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "10550"
+    },
+    "gas_wei": 2142234440244,
+    "priority_fee_wei": 357004269908,
+    "base_fee": 5000000,
+    "gas_used": 356884,
+    "eff_price": 6000337,
+    "l1_fee": 810170336,
+    "tx_index": 118,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 2.142234440244e-06,
+    "gas_usd": 0.005163336897037228,
+    "priority_fee_native": 3.57004269908e-07,
+    "priority_fee_usd": 0.0008604722641868545,
+    "gross_usd": 0.010547817789936752,
+    "net_usd": 0.005384480892899525,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.08157822606755649,
+    "total_fee_ratio": 0.4895170735659995,
+    "same_block": true,
+    "delta_index": 3
+  },
+  {
+    "tx": "0xcec0f9d353f013293e8c11a204f518909d983e40c008442f40e4c19b9a77ba9c",
+    "block": 52750898,
+    "from": "0x098443b6e0fa9499fb336439c9a7687e548a2a31",
+    "to": "0x563203867b12cf2405f415042db11f6fa9fb937b",
+    "transactionIndex": 169,
+    "path_len": 3,
+    "pools": [
+      "0x8b27f626ab668197000bc722a1012022caed10e2",
+      "0x9898be1859e3f192a61061bbf18a2e71e951e180",
+      "0x9d14ff91ae2c6e3d1a760542248b6c7f206894b0"
+    ],
+    "types": [
+      "v3like",
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": "9"
+    },
+    "gas_wei": 2931105568243,
+    "priority_fee_wei": 0,
+    "base_fee": 5000000,
+    "gas_used": 586099,
+    "eff_price": 5000000,
+    "l1_fee": 610568243,
+    "tx_index": 169,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 2.931105568243e-06,
+    "gas_usd": 0.007064719549507643,
+    "priority_fee_native": 0.0,
+    "priority_fee_usd": 0.0,
+    "gross_usd": 0.007345441437487338,
+    "net_usd": 0.00028072188797969525,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.0,
+    "total_fee_ratio": 0.9617828430913579,
+    "same_block": true,
+    "delta_index": 58
+  },
+  {
+    "tx": "0xdc2c6ed2092d051f4c957b5dfcfbc0961f1c36922151dbcf58c1b1dae5857662",
+    "block": 52751066,
+    "from": "0x3f1df226270c9a83a7c9a1ca50d92a41bc7f7dc0",
+    "to": "0xf2cd54c619830fb6722b7eb4a8ba25a2be95f619",
+    "transactionIndex": 65,
+    "path_len": 3,
+    "pools": [
+      "0x8b27f626ab668197000bc722a1012022caed10e2",
+      "0xd3d9f0f7d0d477e0a19222965b59233ad7f6bc6b",
+      "0xe8aa998d7a0578abe80210eed39b599b5f14b522"
+    ],
+    "types": [
+      "v3like",
+      "v3like",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "47076"
+    },
+    "gas_wei": 16784934799244,
+    "priority_fee_wei": 14545072390422,
+    "base_fee": 5000000,
+    "gas_used": 447857,
+    "eff_price": 37477046,
+    "l1_fee": 577408822,
+    "tx_index": 65,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 1.6784934799244e-05,
+    "gas_usd": 0.04045601710773982,
+    "priority_fee_native": 1.4545072390422e-05,
+    "priority_fee_usd": 0.03505737165489197,
+    "gross_usd": 0.04706626258569314,
+    "net_usd": 0.0066102454779533165,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.7448514015971274,
+    "total_fee_ratio": 0.8595544852128826,
+    "same_block": true,
+    "delta_index": 63
+  },
+  {
+    "tx": "0xb5c2640a9998a3b2089b89583f3262fb0370a6607f57c4ebeffb9c5080ada92b",
+    "block": 52751171,
+    "from": "0x49b68da1eda0c2cf5688101bb116ec79e70ac6b7",
+    "to": "0xe27617bf2d2123737bb71822d9b4c559d11f74c2",
+    "transactionIndex": 67,
+    "path_len": 2,
+    "pools": [
+      "0x5e4efb192dfd5a267e5bedac155fd9b79df82496",
+      "0x83f3aca29bc79b048b99c56013475570acc97ccf"
+    ],
+    "types": [
+      "v3like_pancake",
+      "v3like"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "148786"
+    },
+    "gas_wei": 15294730042118,
+    "priority_fee_wei": 13175546100000,
+    "base_fee": 5000000,
+    "gas_used": 423651,
+    "eff_price": 36100000,
+    "l1_fee": 928942118,
+    "tx_index": 67,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 1.5294730042118e-05,
+    "gas_usd": 0.03686423972704722,
+    "priority_fee_native": 1.31755461e-05,
+    "priority_fee_usd": 0.031756460468909446,
+    "gross_usd": 0.14875522442592698,
+    "net_usd": 0.11189098469887976,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.2134813119435859,
+    "total_fee_ratio": 0.247818117779143,
+    "same_block": true,
+    "delta_index": 1
+  },
+  {
+    "tx": "0x556b659ac1efa931257972c386ed5716237c98d23a504e833e394621440a3153",
+    "block": 52751276,
+    "from": "0x248693b220794a1cd6b4d373c38aedcad1e083d2",
+    "to": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+    "transactionIndex": 73,
+    "path_len": 2,
+    "pools": [
+      "0x175aa9ab06d458ad2c928c7664f0bcbd8109d54d",
+      "0x9331f571f79d1e186a095c93756b5680a43932ac"
+    ],
+    "types": [
+      "v3like",
+      "v3like_pancake"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "5067"
+    },
+    "gas_wei": 1810765778925,
+    "priority_fee_wei": 865575037784,
+    "base_fee": 5000000,
+    "gas_used": 188879,
+    "eff_price": 9582696,
+    "l1_fee": 795741141,
+    "tx_index": 73,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 1.810765778925e-06,
+    "gas_usd": 0.004364412028195612,
+    "priority_fee_native": 8.65575037784e-07,
+    "priority_fee_usd": 0.0020862588360009153,
+    "gross_usd": 0.0050659519186359745,
+    "net_usd": 0.0007015398904403622,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.411819707235328,
+    "total_fee_ratio": 0.8615186441348511,
+    "same_block": true,
+    "delta_index": 14
+  },
+  {
+    "tx": "0xe60ec9e072fae1d7b0fae5ca77451a4427222f0490a81c497f6ac8df93ec4829",
+    "block": 52751396,
+    "from": "0x788bf8908573449d56c821bd2077948549ce86f3",
+    "to": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+    "transactionIndex": 50,
+    "path_len": 2,
+    "pools": [
+      "0xf1cacd7e005b9337c58aae77bc88d93c635cdf4d",
+      "0xf2c832b6999f0246ed504c69ac1bfb97de0b8d50"
+    ],
+    "types": [
+      "v3like",
+      "v3like_pancake"
+    ],
+    "pos": {
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "3584"
+    },
+    "gas_wei": 1346552653308,
+    "priority_fee_wei": 192696559788,
+    "base_fee": 5000000,
+    "gas_used": 230618,
+    "eff_price": 5835566,
+    "l1_fee": 766093520,
+    "tx_index": 50,
+    "priced": true,
+    "unpriced_tokens": [],
+    "gas_native": 1.346552653308e-06,
+    "gas_usd": 0.003245538801923408,
+    "priority_fee_native": 1.92696559788e-07,
+    "priority_fee_usd": 0.0004644483528012906,
+    "gross_usd": 0.003583258669112163,
+    "net_usd": 0.00033771986718875505,
+    "lp_op": false,
+    "suspect": false,
+    "priority_fee_ratio": 0.12961619455632786,
+    "total_fee_ratio": 0.9057506313736392,
+    "same_block": true,
+    "delta_index": 17
+  }
+]

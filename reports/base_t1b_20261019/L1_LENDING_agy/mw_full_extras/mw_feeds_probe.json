@@ -1,0 +1,156 @@
+{
+ "0x10ff57877b79e9bd949b3815220ec87b9fc5d2ee": {
+  "sym": "mLBTC",
+  "und_sym": "LBTC",
+  "feed": "0xb9059d6ace87b699e67ec750fe4399d29797d232",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted: Contract does not have fallback nor receive functions', ",
+  "agg": "0xt have fallback nor receive functions', ",
+  "desc": "REVERT {'code': 3, 'message': 'execution reverted: Contract does not have fallback nor receive functions', ",
+  "tv_agg": "ERR eth_call failed after 14 attempts: invalid params invalid character 't' at position 0 at line 1 colu"
+ },
+ "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5": {
+  "sym": "mcbETH",
+  "und_sym": "cbETH",
+  "feed": "0xb0ba0c5d7da4ec400c1c3e5ef2485134f89918c5",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "REVERT {'code': 3, 'message': 'execution reverted'}"
+ },
+ "0x627fe393bc6edda28e99ae648fd6ff362514304b": {
+  "sym": "mwstETH",
+  "und_sym": "wstETH",
+  "feed": "0xa5a5892bcfca4642c6bd789ca75f27774309dcb7",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "REVERT {'code': 3, 'message': 'execution reverted'}"
+ },
+ "0x628ff693426583d9a7fb391e54366292f509d457": {
+  "sym": "mWETH",
+  "und_sym": "WETH",
+  "feed": "0x57da741ad933869cc9ebfb9668288053a0738f3c",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "ETH / USD"
+ },
+ "0x6308204872bdb7432df97b04b42443c714904f3e": {
+  "sym": "mMORPHO",
+  "und_sym": "MORPHO",
+  "feed": "0x769e8d347c75502878c1844eafacea3547d9a225",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "MORPHO / USD"
+ },
+ "0x703843c3379b52f9ff486c9f5892218d2a065cc8": {
+  "sym": "mUSDC",
+  "und_sym": "USDbC",
+  "feed": "0xb7967d184907737a955f39a8067bc1a0cc313292",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "USDC / USD"
+ },
+ "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6": {
+  "sym": "mAERO",
+  "und_sym": "AERO",
+  "feed": "0x3623c921bfd9d7e9d88e5cbb436b68be2c2bc0b7",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "AERO / USD"
+ },
+ "0x73b06d8d18de422e269645eace15400de7462417": {
+  "sym": "mDAI",
+  "und_sym": "DAI",
+  "feed": "0x0eab3b9ae08b43077ad1aeb9820462faf99bcec8",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "DAI / USD"
+ },
+ "0x9a858ebff1beb0d3495bb0e2897c1528ed84a218": {
+  "sym": "mtBTC",
+  "und_sym": "tBTC",
+  "feed": "0xd46e01f8517319784c58dfe2004440999a75ea66",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "TBTC / USD"
+ },
+ "0xb4fb8fed5b3aaa8434f0b19b1b623d977e07e86d": {
+  "sym": "mcbXRP",
+  "und_sym": "cbXRP",
+  "feed": "0xe5c91119dff7e04cd6834a9c9d0a66380edb4af5",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "XRP / USD"
+ },
+ "0xb6419c6c2e60c4025d6d06ee4f913ce89425a357": {
+  "sym": "mUSDS",
+  "und_sym": "USDS",
+  "feed": "0xf655eedede0cd9f7a3de5e8018909c429dcfbf9b",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "USDS / USD"
+ },
+ "0xb682c840b5f4fc58b20769e691a6fa1305a501a2": {
+  "sym": "mEURC",
+  "und_sym": "EURC",
+  "feed": "0x945ab3891d7963214833b4d51f54f068c8e6b55e",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "EURC / USD"
+ },
+ "0xb8051464c8c92209c92f3a4cd9c73746c4c3cfb3": {
+  "sym": "mweETH",
+  "und_sym": "weETH",
+  "feed": "0xe44b816fe6bc5047c22b9fa5e4d4c5c9747476b3",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "REVERT {'code': 3, 'message': 'execution reverted'}"
+ },
+ "0xd64bcb70c613a6d1f4d7d57ba64bb4a0767a9682": {
+  "sym": "mVVV",
+  "und_sym": "VVV",
+  "feed": "0x0208810d9d0d639d6e212ad1b42cfb22ab3e51a2",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "VVV / USD"
+ },
+ "0xdc7810b47eaab250de623f0ee07764afa5f71ed1": {
+  "sym": "mWELL",
+  "und_sym": "WELL",
+  "feed": "0x605f14438a6b44a78975fa6bec37f041687a8bae",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "WELL / USD"
+ },
+ "0xde8df9d942d78ede3ca06e60712582f79cfffc64": {
+  "sym": "mVIRTUAL",
+  "und_sym": "VIRTUAL",
+  "feed": "0xc19b9ff59e445e267283ca6618ea647268f200b0",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "VIRTUAL / USD"
+ },
+ "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22": {
+  "sym": "mUSDC",
+  "und_sym": "USDC",
+  "feed": "0xb7967d184907737a955f39a8067bc1a0cc313292",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "USDC / USD"
+ },
+ "0xf877acafa28c19b96727966690b2f44d35ad5976": {
+  "sym": "mcbBTC",
+  "und_sym": "cbBTC",
+  "feed": "0xfea70a74d94a6b6f9764db9c4867bbe4678a5da6",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "agg": "REVERT {'code': 3, 'message': 'execution reverted'}",
+  "desc": "BTC / USD"
+ },
+ "0xfc41b49d064ac646015b459c522820db9472f4b5": {
+  "sym": "mwrsETH",
+  "und_sym": "wrsETH",
+  "feed": "0xccc994a46c0d81c934fd6c82d89f626aee336ade",
+  "tv_feed": "REVERT {'code': 3, 'message': 'execution reverted: Contract does not have fallback nor receive functions', ",
+  "agg": "0xt have fallback nor receive functions', ",
+  "desc": "REVERT {'code': 3, 'message': 'execution reverted: Contract does not have fallback nor receive functions', ",
+  "tv_agg": "ERR eth_call failed after 14 attempts: invalid params invalid character 't' at position 0 at line 1 colu"
+ }
+}

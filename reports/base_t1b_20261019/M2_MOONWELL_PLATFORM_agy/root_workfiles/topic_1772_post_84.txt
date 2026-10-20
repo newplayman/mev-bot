@@ -1,0 +1,1024 @@
+Topic 1772: [Anthias Labs] Weekly Market Updates
+Post: #84
+Date: 2026-09-24T20:31:18.416Z
+URL: https://forum.moonwell.fi/t/anthias-labs-weekly-market-updates/1772/84
+
+Weekly Update (9/18/26 - 9/24/26)
+Anthias Labs would like to provide an update on market performance over the past week for Core markets on Base, Ethereum and OP Mainnet. Data from 9/18/26 to 9/24/26. More information can be found on our monitoring dashboard.
+Base
+image12416×1222 380 KB
+
+
+
+
+Asset
+Current Borrow Cap
+Current Supply Cap
+Average Borrow Cap Usage (Past Week)
+Average Supply Cap Usage (Past Week)
+Average Utilization
+
+
+
+
+MAMO
+0.00
+0.00
+N/A
+N/A
+100.00%
+
+
+EURC
+0.00
+21.90M
+N/A
+1.55%
+100.00%
+
+
+USDC
+0.00
+200.00M
+N/A
+4.28%
+100.00%
+
+
+cbETH
+0.00
+4.00K
+N/A
+17.21%
+100.00%
+
+
+USDS
+0.00
+0.00
+N/A
+N/A
+100.00%
+
+
+MORPHO
+0.00
+400.00K
+N/A
+36.31%
+99.06%
+
+
+VIRTUAL
+0.00
+4.50M
+N/A
+32.51%
+85.71%
+
+
+WETH
+0.00
+96.00K
+N/A
+1.92%
+84.21%
+
+
+cbBTC
+0.00
+1.50K
+N/A
+5.03%
+77.13%
+
+
+wstETH
+0.00
+14.40K
+N/A
+4.54%
+71.14%
+
+
+DAI
+0.00
+0.00
+N/A
+N/A
+64.45%
+
+
+cbXRP
+0.00
+5.00M
+N/A
+32.85%
+47.31%
+
+
+AERO
+0.00
+20.00M
+N/A
+26.12%
+29.94%
+
+
+WELL
+0.00
+0.00
+N/A
+N/A
+13.42%
+
+
+tBTC
+0.00
+0.00
+N/A
+N/A
+12.54%
+
+
+USDbC
+0.00
+1.00
+N/A
+800.14K%
+11.17%
+
+
+rETH
+0.00
+0.00
+N/A
+N/A
+2.12%
+
+
+LBTC
+0.00
+95.00
+N/A
+45.62%
+0.51%
+
+
+VVV
+0.00
+170.00K
+N/A
+25.99%
+0.38%
+
+
+weETH
+0.00
+5.40K
+N/A
+1.06%
+0.30%
+
+
+wrsETH
+0.00
+0.00
+N/A
+N/A
+0.02%
+
+
+
+Bad Debt &amp; Reserves
+
+
+
+
+Market
+Gross exposure (USD)
+Gross exposure (tokens)
+Reserves (USD)
+Reserves (tokens)
+
+
+
+
+cbBTC
+$4,585,629.07
+54.21672915
+$6,277.57
+0.0747
+
+
+USDC
+$2,324,177.61
+2324455.743621
+$62,826.83
+62826.8316
+
+
+cbETH
+$2,074,649.79
+675.72247911
+$10,636.27
+3.4959
+
+
+WETH
+$2,012,437.15
+747.01021229
+$1,145.80
+0.4292
+
+
+wstETH
+$1,336,666.72
+398.16290235
+$4,343.03
+1.3055
+
+
+cbXRP
+$1,141,430.66
+746135.334938
+$1,089.40
+712.4912
+
+
+VIRTUAL
+$922,986.30
+1242435.51829513
+$642.83
+875.7925
+
+
+MORPHO
+$301,733.69
+107400.54056761
+$3,137.03
+1121.9719
+
+
+EURC
+$169,376.83
+148950.94717
+$10,029.50
+8821.0206
+
+
+AERO
+$108,722.57
+154796.77977992
+$3,719.28
+5320.8553
+
+
+MAMO
+$15,145.63
+2076734.38847567
+$13,342.79
+1906112.9651
+
+
+USDS
+$930.39
+930.43706142
+$238.02
+238.0223
+
+
+WELL
+$55.60
+25412.54582799
+$149.40
+74700.5743
+
+
+weETH
+$10.80
+0.0036299
+$0.00
+0
+
+
+rETH
+$7.57
+0.00239767
+$2.19
+0.0007
+
+
+wrsETH
+$3.93
+0.00135258
+$0.00
+0
+
+
+tBTC
+$3.38
+0.0000399
+$16.82
+0.0002
+
+
+LBTC
+$2.40
+0.00002822
+$8.44
+0.0001
+
+
+USDbC
+$0.03
+0.033638
+$0.27
+0.2725
+
+
+
+Week-over-Week Changes
+
+
+
+
+Asset
+Total Borrow
+Total Supply
+Utilization
+
+
+
+
+MAMO
++0% from 3.47M MAMO to 3.47M MAMO
++0% from 3.47M MAMO to 3.47M MAMO
+0% from 100.00% to 100.00%
+
+
+EURC
+-0% from 338.95K EURC to 337.99K EURC
+-0% from 338.95K EURC to 337.99K EURC
+0% from 100.00% to 100.00%
+
+
+USDC
+-3% from 8.62M USDC to 8.36M USDC
+-3% from 8.62M USDC to 8.36M USDC
+0% from 100.00% to 100.00%
+
+
+cbETH
++0% from 688.22 cbETH to 688.36 cbETH
++0% from 688.22 cbETH to 688.36 cbETH
+0% from 100.00% to 100.00%
+
+
+USDS
++0% from 10.02K USDS to 10.05K USDS
++0% from 10.02K USDS to 10.05K USDS
++0% from 100.00% to 100.00%
+
+
+MORPHO
+-8% from 148.34K MORPHO to 136.72K MORPHO
+-5% from 148.39K MORPHO to 140.46K MORPHO
+-3% from 99.96% to 97.33%
+
+
+VIRTUAL
++0% from 1.25M VIRTUAL to 1.25M VIRTUAL
+-2% from 1.48M VIRTUAL to 1.45M VIRTUAL
++3% from 84.50% to 86.64%
+
+
+WETH
+-3% from 1.56K WETH to 1.51K WETH
+-0% from 1.83K WETH to 1.83K WETH
+-3% from 85.15% to 82.60%
+
+
+cbBTC
+-1% from 58.42 cbBTC to 58.06 cbBTC
+-14% from 81.50 cbBTC to 70.16 cbBTC
++15% from 71.68% to 82.74%
+
+
+wstETH
+-0% from 465.21 wstETH to 465.05 wstETH
+-0% from 653.03 wstETH to 652.99 wstETH
+-0% from 71.24% to 71.22%
+
+
+DAI
++1% from 12.61K DAI to 12.68K DAI
++0% from 19.58K DAI to 19.65K DAI
++0% from 64.40% to 64.54%
+
+
+cbXRP
+-0% from 777.01K cbXRP to 776.74K cbXRP
+-3% from 1.67M cbXRP to 1.63M cbXRP
++3% from 46.56% to 47.77%
+
+
+AERO
+-8% from 1.61M AERO to 1.48M AERO
+-7% from 5.38M AERO to 5.01M AERO
+-1% from 29.89% to 29.47%
+
+
+WELL
+-7% from 18.27M WELL to 17.02M WELL
+-0% from 131.82M WELL to 131.73M WELL
+-7% from 13.86% to 12.92%
+
+
+tBTC
+-1% from 0.05 tBTC to 0.05 tBTC
+0% from 0.41 tBTC to 0.41 tBTC
+-1% from 12.55% to 12.47%
+
+
+USDbC
+-0% from 893.71 USDbC to 892.54 USDbC
++0% from 8.00K USDbC to 8.00K USDbC
+-0% from 11.17% to 11.15%
+
+
+rETH
+-0% from 10.78 rETH to 10.75 rETH
+-1% from 512.00 rETH to 505.67 rETH
++1% from 2.10% to 2.13%
+
+
+LBTC
+-2% from 0.22 LBTC to 0.21 LBTC
+-0% from 43.34 LBTC to 43.34 LBTC
+-2% from 0.51% to 0.50%
+
+
+VVV
+-0% from 52.12 VVV to 52.03 VVV
+-93% from 58.37K VVV to 4.29K VVV
++1260% from 0.09% to 1.21%
+
+
+weETH
+-0% from 0.17 weETH to 0.17 weETH
++0% from 57.16 weETH to 57.21 weETH
+-0% from 0.30% to 0.30%
+
+
+wrsETH
+0% from 0.00 wrsETH to 0.00 wrsETH
+0% from 27.67 wrsETH to 27.67 wrsETH
+0% from 0.02% to 0.02%
+
+
+
+Notable Trends
+
+VVV supply -93% (58.37K → 4.29K VVV)
+cbBTC supply -14% (81.50 → 70.16 cbBTC)
+USDC supply -3% (8.62M → 8.36M USDC)
+USDC borrows -3% (8.62M → 8.36M USDC)
+AERO supply -7% (5.38M → 5.01M AERO)
+WETH borrows -3% (1.56K → 1.51K WETH)
+
+Liquidations
+
+Total liquidations: 86
+Total Collateral Seized (USD): $80,834.03
+Total Debt Repaid (USD): $73,485.48
+Total Liquidation Bonus (USD): $7,348.55
+Total Liquidator Bonus (USD): $5,143.98
+Total Protocol Bonus (USD): $2,204.56
+
+
+
+
+
+Asset
+Total Seized (Tokens)
+Total Seized (USD)
+Debt Repaid (USD)
+Liquidation Bonus (USD)
+Liquidator Bonus (USD)
+Protocol Bonus (USD)
+Liquidation Count
+
+
+
+
+AERO
+86,051.700000
+$62,649.40
+$56,954.00
+$5,695.40
+$3,986.78
+$1,708.62
+1
+
+
+USDC
+17,015.635824
+$17,014.06
+$15,467.33
+$1,546.73
+$1,082.71
+$464.02
+68
+
+
+EURC
+662.448150
+$757.45
+$688.59
+$68.86
+$48.20
+$20.66
+4
+
+
+cbBTC
+0.004649
+$390.40
+$354.91
+$35.49
+$24.84
+$10.65
+1
+
+
+cbETH
+0.007137
+$21.59
+$19.62
+$1.96
+$1.37
+$0.59
+9
+
+
+VVV
+0.031245
+$0.81
+$0.74
+$0.07
+$0.05
+$0.02
+1
+
+
+tBTC
+0.000002
+$0.17
+$0.15
+$0.02
+$0.01
+$0.00
+1
+
+
+USDS
+0.165000
+$0.16
+$0.15
+$0.01
+$0.01
+$0.00
+1
+
+
+
+OP Mainnet
+image22416×1110 335 KB
+
+
+
+
+Asset
+Current Borrow Cap
+Current Supply Cap
+Average Borrow Cap Usage (Past Week)
+Average Supply Cap Usage (Past Week)
+Average Utilization
+
+
+
+
+cbETH
+0.00
+0.00
+N/A
+N/A
+99.98%
+
+
+DAI
+0.00
+0.00
+N/A
+N/A
+99.88%
+
+
+USDC
+34.00M
+36.40M
+0.45%
+0.50%
+83.81%
+
+
+USDT
+18.40M
+10.00M
+0.21%
+0.49%
+80.89%
+
+
+WETH
+30.00K
+32.00K
+0.31%
+0.44%
+67.43%
+
+
+USDT0
+8.00M
+10.00M
+0.13%
+0.26%
+38.54%
+
+
+OP
+0.00
+0.00
+N/A
+N/A
+26.46%
+
+
+rETH
+0.00
+0.00
+N/A
+N/A
+15.79%
+
+
+WBTC
+0.00
+0.00
+N/A
+N/A
+13.38%
+
+
+VELO
+0.00
+0.00
+N/A
+N/A
+4.16%
+
+
+weETH
+0.00
+0.00
+N/A
+N/A
+2.96%
+
+
+wstETH
+0.00
+5.00K
+N/A
+2.41%
+1.77%
+
+
+wrsETH
+0.00
+0.00
+N/A
+N/A
+0.36%
+
+
+
+Bad Debt &amp; Reserves
+
+
+
+
+Market
+Gross exposure (USD)
+Gross exposure (tokens)
+Reserves (USD)
+Reserves (tokens)
+
+
+
+
+rETH
+$6,442.00
+2.045686
+$4.38
+0.0014
+
+
+cbETH
+$589.00
+0.19228614
+$28.30
+0.0093
+
+
+WETH
+$98.00
+0.03627734
+$9.34
+0.0035
+
+
+VELO
+$45.00
+1467.39811305
+$27.40
+913.4131
+
+
+
+Week-over-Week Changes
+
+
+
+
+Asset
+Total Borrow
+Total Supply
+Utilization
+
+
+
+
+cbETH
+0% from 0.19 cbETH to 0.19 cbETH
+0% from 0.19 cbETH to 0.19 cbETH
+0% from 99.98% to 99.98%
+
+
+DAI
++3% from 17.77K DAI to 18.25K DAI
++3% from 17.77K DAI to 18.28K DAI
+-0% from 99.96% to 99.83%
+
+
+USDC
++4% from 148.20K USDC to 154.25K USDC
+-1% from 184.58K USDC to 182.16K USDC
++5% from 80.29% to 84.68%
+
+
+USDT
++0% from 39.27K USDT to 39.31K USDT
+-2% from 49.42K USDT to 48.58K USDT
++2% from 79.46% to 80.91%
+
+
+WETH
+-29% from 107.61 WETH to 76.73 WETH
+-3% from 140.91 WETH to 136.88 WETH
+-27% from 76.37% to 56.06%
+
+
+USDT0
++0% from 10.08K USDT0 to 10.08K USDT0
+-10% from 27.68K USDT0 to 25.01K USDT0
++11% from 36.42% to 40.32%
+
+
+OP
+-34% from 183.38K OP to 120.46K OP
+-5% from 607.96K OP to 580.05K OP
+-31% from 30.16% to 20.77%
+
+
+rETH
++0% from 2.05 rETH to 2.05 rETH
+-0% from 12.97 rETH to 12.96 rETH
++0% from 15.78% to 15.80%
+
+
+WBTC
+0% from 0.00 WBTC to 0.00 WBTC
+0% from 0.00 WBTC to 0.00 WBTC
+0% from 13.38% to 13.38%
+
+
+VELO
+-0% from 769.38K VELO to 769.32K VELO
+-0% from 18.49M VELO to 18.49M VELO
+-0% from 4.16% to 4.16%
+
+
+weETH
+-4% from 0.21 weETH to 0.21 weETH
+-1% from 7.16 weETH to 7.07 weETH
+-3% from 2.98% to 2.91%
+
+
+wstETH
++0% from 2.11 wstETH to 2.11 wstETH
+-23% from 133.39 wstETH to 102.30 wstETH
++30% from 1.58% to 2.06%
+
+
+wrsETH
+0% from 0.00 wrsETH to 0.00 wrsETH
+0% from 1.06 wrsETH to 1.06 wrsETH
++0% from 0.36% to 0.36%
+
+
+
+Notable Trends
+
+wstETH supply -23% (133.39 → 102.30 wstETH)
+WETH borrows -29% (107.61 → 76.73 WETH)
+WETH supply -3% (140.91 → 136.88 WETH)
+OP borrows -34% (183.38K → 120.46K OP)
+USDC borrows +4% (148.20K → 154.25K USDC)
+OP supply -5% (607.96K → 580.05K OP)
+
+Liquidations
+
+Total liquidations: 6
+Total Collateral Seized (USD): $1,291.87
+Total Debt Repaid (USD): $1,174.43
+Total Liquidation Bonus (USD): $117.44
+Total Liquidator Bonus (USD): $82.21
+Total Protocol Bonus (USD): $35.23
+
+
+
+
+
+Asset
+Total Seized (Tokens)
+Total Seized (USD)
+Debt Repaid (USD)
+Liquidation Bonus (USD)
+Liquidator Bonus (USD)
+Protocol Bonus (USD)
+Liquidation Count
+
+
+
+
+OP
+9,317.860000
+$1,217.30
+$1,106.64
+$110.66
+$77.46
+$33.20
+1
+
+
+USDC
+63.658854
+$63.65
+$57.87
+$5.79
+$4.05
+$1.74
+3
+
+
+DAI
+10.704100
+$10.70
+$9.73
+$0.97
+$0.68
+$0.29
+1
+
+
+USDT0
+0.210374
+$0.21
+$0.19
+$0.02
+$0.01
+$0.01
+1
+
+
+
+Ethereum
+image32408×944 192 KB
+
+
+
+
+Asset
+Current Borrow Cap
+Current Supply Cap
+Average Borrow Cap Usage (Past Week)
+Average Supply Cap Usage (Past Week)
+Average Utilization
+
+
+
+
+USDC
+180.00M
+200.00M
+0.07%
+0.08%
+83.19%
+
+
+USDT
+180.00M
+200.00M
+0.06%
+0.06%
+82.05%
+
+
+WETH
+20.00K
+30.00K
+1.93%
+1.84%
+69.96%
+
+
+cbBTC
+600.00
+1.00K
+0.38%
+0.42%
+55.41%
+
+
+
+Week-over-Week Changes
+
+
+
+
+Asset
+Total Borrow
+Total Supply
+Utilization
+
+
+
+
+USDC
+-6% from 132.39K USDC to 124.21K USDC
+-2% from 152.01K USDC to 149.07K USDC
+-4% from 87.09% to 83.32%
+
+
+USDT
+-18% from 121.40K USDT to 99.14K USDT
+-31% from 163.83K USDT to 113.64K USDT
++18% from 74.10% to 87.25%
+
+
+WETH
++0% from 385.07 WETH to 385.22 WETH
+-0% from 550.33 WETH to 549.68 WETH
++0% from 69.97% to 70.08%
+
+
+cbBTC
++0% from 2.31 cbBTC to 2.31 cbBTC
+-19% from 5.10 cbBTC to 4.16 cbBTC
++23% from 45.18% to 55.50%
+
+
+
+Notable Trends
+
+cbBTC supply -19% (5.10 → 4.16 cbBTC)
+USDT supply -31% (163.83K → 113.64K USDT)
+USDT borrows -18% (121.40K → 99.14K USDT)
+USDC borrows -6% (132.39K → 124.21K USDC)
+USDC supply -2% (152.01K → 149.07K USDC)
+WETH supply 0% (550.33 → 549.68 WETH)
+
+Liquidations
+No liquidation events this week.

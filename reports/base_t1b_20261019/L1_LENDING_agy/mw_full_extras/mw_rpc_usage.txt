@@ -1,0 +1,8 @@
+总请求(日志行数) 6815 首 2026-10-20T00:45:46.202688+00:00 末 2026-10-20T01:50:42.554242+00:00
+base-mainnet.public.blastapi.io {'total': 2794, 'ok': 2613, 'http200_rpc_error': 167, 'http400': 14} 成功率 93.5%
+base.gateway.tenderly.co {'total': 3920, 'ok': 3916, 'http200_rpc_error': 4} 成功率 99.9%
+base.api.onfinality.io {'total': 84, 'ok': 38, 'http429': 45, 'http400': 1} 成功率 45.2%
+base.llamarpc.com {'total': 3, 'http5xx': 3} 成功率 0.0%
+1rpc.io {'total': 14, 'ok': 4, 'http410': 2, 'http200_rpc_error': 8} 成功率 28.6%
+方法: {'eth_blockNumber': 5, 'eth_call': 4343, 'eth_getTransactionReceipt': 450, 'eth_getLogs': 2002, 'eth_getTransactionByHash': 15}
+200 但 RPC 层错误: {('base-mainnet.public.blastapi.io', 'RPCERR'): 167, ('1rpc.io', 'HIST'): 8, ('base.gateway.tenderly.co', 'RPCERR'): 4}

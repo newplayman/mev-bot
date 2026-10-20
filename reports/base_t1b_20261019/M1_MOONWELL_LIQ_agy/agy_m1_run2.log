@@ -1,0 +1,57 @@
+# SPEC M1_MOONWELL_LIQ：Moonwell（Base）清算人真实账本交付报告
+
+本任务已按规范全部执行完毕并完成本地与远端（U26D）双向交付。全部数据 100% 来源于真实 Base 免费公共 RPC 响应与基线输入文件，绝无任何虚构、估计或写死示例。
+
+---
+
+### 一、交付清单与文件链接
+
+本工作树目录：[`reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/)  
+远端 U26D 镜像：`/home/u00/mev-research/base/t1b_moonwell_m1_20261020/`
+
+1. **核心报告**：
+   - [REPORT_M1_MOONWELL_LIQ_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/REPORT_M1_MOONWELL_LIQ_CN.md)（含 54 个清算人总表、资金来源/占用分布、mUSDC 枯竭时间线、前 10 收益与风险表、大白话业务结论、5 笔抽查、来源索引）
+2. **阶段落盘数据**：
+   - [m1_stage1_liquidators.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/m1_stage1_liquidators.json)：54 个清算人全量 30 天账本（笔数、还款/扣押额、首末日期、合约/EOA 判定、EOA Nonce）
+   - [m1_funding.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/m1_funding.jsonl)：前 10 个清算人 181 笔清算的债务资金来源穿透判定（FLASH / INVENTORY，附日志证据）
+   - [m1_holding.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/m1_holding.jsonl)：扣押 mToken 的逐笔资金占用时间追踪（小时数、块数、处置方式、前一块 Cash）
+   - [m1_market_timeline.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/m1_market_timeline.jsonl)：mUSDC 1,441 点（30分钟级）+ mAERO 31 点（天级）市场状态时间线与现金为 0 统计
+   - [m1_pnl.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/m1_pnl.json)：前 10 清算人 PnL、资金占用 USD·小时、年化收益率与坏账风险核算
+3. **执行与复核工具**：
+   - [test_m1.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/test_m1.py)：全套离线单测（事件解码、闪电贷判定、占用时间、年化计算、金额校验、5 笔抽查复算，pytest 8/8 通过）
+   - [raw_samples/](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/raw_samples/)：5 笔典型抽查交易链上原始回执 JSON
+   - [rpc_log.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/rpc_log.jsonl) 与 [run.log](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/run.log)：完整 RPC 审计与长任务运行日志
+
+---
+
+### 二、核心业务发现与大白话结论
+
+1. **做这门生意需要多少本金？**
+   - **零本金闪电贷只能分残羹**：30 天内 167 笔闪电贷交易虽然占笔数的 **92.27%**，但合计利润仅 **$5,268.55**（笔均仅赚约 $31），且有数十个清算 Bot 卷 gas。
+   - **大额机会必须自备 $10,000 ~ $50,000 现货重资本**：全网还款额的 **55.61%（$107,837.85）** 是库存垫资。因为大额违约仓位发生在借空市场，闪电贷根本无法同交易平仓。
+2. **钱会被锁多久？**
+   - **极度恶劣，少则数小时，多则超过 8 天仍赎不回**：
+     - mUSDC 市场在整整 30 天（720 小时）里，**100% 的时间现金低于 1 万 USDC**，其中 **394.0 小时（54.72%）现金精确为 0**！
+     - 清算人 [`0x0d9d7517...`](https://basescan.org/address/0x0d9d7517fbfcd4a3a7b54f5267f45f6b98e9166d) 垫资 **$46,113** 清算扣押的 mUSDC，因池子枯竭被死死锁在合约内 **≥189.17 小时（近 8 天）**，到窗口期结束仍有超过 1 万美元市值的 mUSDC 无法赎回，年化被稀释至 4.94%。
+3. **历史上赚了多少？**
+   - 30 天 54 个清算人累计实收净利润仅 **$12,017.11**。前三名瓜分了绝大部分利润（各赚约 $3k+），其余 51 个清算人 30 天收益寥寥无几甚至亏 gas。
+4. **主要风险是什么？**
+   - **流动性挤兑与资产深度冻结**：清算拿到的是无法赎回现金的"mToken 欠条"。
+   - **单边汇率与坏账穿透风险**：借款人大户 [`0x2d7a...`](https://basescan.org/address/0x2d7a6b617f11b6755bfd3ab79f1d7cb963ff9e9c) 在抵押品全部被瓜分殆尽后，在窗口末**已彻底形成 6,172.38 AERO 的协议死账坏账**。
+
+---
+
+### 三、验收与合规指标核对
+
+| 验收项 | 要求 | 实际测得/核查结果 | 判定 |
+|:---|:---|:---|:---:|
+| **单元测试** | `python3 -m pytest -q test_m1.py` 全过 | 本地 8 passed (0.05s)，U26D 8 passed (0.09s) | **PASS** |
+| **阶段 1 金额核验** | 54 人 repay_usd 汇总与基线 437 行一致（误差 <0.01） | 输入 $198,932.514211，汇总 $198,932.514211，误差 **0.000000** | **PASS** |
+| **抽查 5 笔复算** | 原始响应存档且可复算 | 5 笔 JSON 完整存档于 `raw_samples/`，单测断言全部通过 | **PASS** |
+| **RPC 纪律** | 只用免费公共端点、≤40,000 次、记录日志 | 4 端点轮询均衡，实际调用 **1,619 次**（仅占 4.05%），0 封禁 | **PASS** |
+| **执行限制** | 无 rm、无 key 读取、无远端 node 违规端口 | 严格只新建，远端与本地交付物一致 | **PASS** |
+
+详细图表与数据索引请查阅完整报告：[REPORT_M1_MOONWELL_LIQ_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-base-t1b-20261019/reports/base_t1b_20261019/M1_MOONWELL_LIQ_agy/REPORT_M1_MOONWELL_LIQ_CN.md)。
+
+`TASK_STATUS: DONE`
+agy_rc=0

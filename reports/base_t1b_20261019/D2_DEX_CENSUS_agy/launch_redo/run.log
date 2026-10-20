@@ -1,0 +1,443 @@
+[00:50:52] stage probe requests so far 0
+[00:52:32] probed base_official {'blockNumber': (True, None), 'call_latest_usdc_totalSupply': (True, None), 'call_7d_old_usdc_totalSupply': (True, None), 'call_14d_old_usdc_totalSupply': (True, None), 'getLogs_2000_7d_old_univ3factory': (False, 'eth_getLogs: exhausted attempts; last=base_official http 429'), 'getLogs_10000_7d_old_univ3factory': (False, 'eth_getLogs: exhausted attempts; last=base_official http 429'), 'getBlockByNumber_old': (True, None), 'getTransactionReceipt': (True, None), 'getBlockReceipts': (True, None), 'getTransactionByHash': (True, None)}
+[00:54:11] probed base_drpc {'blockNumber': (True, None), 'call_latest_usdc_totalSupply': (True, None), 'call_7d_old_usdc_totalSupply': (True, None), 'call_14d_old_usdc_totalSupply': (True, None), 'getLogs_2000_7d_old_univ3factory': (False, 'eth_getLogs: exhausted attempts; last=base_drpc http 400'), 'getLogs_10000_7d_old_univ3factory': (False, 'eth_getLogs: exhausted attempts; last=base_drpc http 400'), 'getBlockByNumber_old': (True, None), 'getTransactionReceipt': (True, None), 'getBlockReceipts': (True, None), 'getTransactionByHash': (True, None)}
+[00:54:14] probed base_publicnode {'blockNumber': (True, None), 'call_latest_usdc_totalSupply': (True, None), 'call_7d_old_usdc_totalSupply': (False, 'no endpoint available for eth_call: base_publicnode http 403'), 'call_14d_old_usdc_totalSupply': (False, 'no endpoint available for eth_call: '), 'getLogs_2000_7d_old_univ3factory': (False, 'no endpoint available for eth_getLogs: '), 'getLogs_10000_7d_old_univ3factory': (False, 'no endpoint available for eth_getLogs: '), 'getBlockByNumber_old': (False, 'no endpoint available for eth_getBlockByNumber: '), 'getTransactionReceipt': (False, 'no endpoint available for eth_getTransactionReceipt: '), 'getBlockReceipts': (False, 'no endpoint available for eth_getBlockReceipts: '), 'getTransactionByHash': (False, 'no endpoint available for eth_getTransactionByHash: ')}
+Traceback (most recent call last):
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 368, in <module>
+    STAGES["verify"] = stage_verify
+    ^^^^^^
+NameError: name 'STAGES' is not defined
+[00:57:36] stage probe requests so far 31
+[00:59:16] probed base_official {'blockNumber': (True, None), 'call_latest_usdc_totalSupply': (True, None), 'call_7d_old_usdc_totalSupply': (True, None), 'call_14d_old_usdc_totalSupply': (True, None), 'getLogs_2000_7d_old_univ3factory': (False, 'eth_getLogs: exhausted attempts; last=base_official http 429'), 'getLogs_10000_7d_old_univ3factory': (False, 'eth_getLogs: exhausted attempts; last=base_official http 429'), 'getBlockByNumber_old': (True, None), 'getTransactionReceipt': (True, None), 'getBlockReceipts': (True, None), 'getTransactionByHash': (True, None)}
+[00:59:26] probed base_drpc {'blockNumber': (True, None), 'call_latest_usdc_totalSupply': (True, None), 'call_7d_old_usdc_totalSupply': (True, None), 'call_14d_old_usdc_totalSupply': (True, None), 'getLogs_2000_7d_old_univ3factory': (False, 'no endpoint available for eth_getLogs: base_drpc 35 ranges over 10000 blocks are not supported on free plan'), 'getLogs_10000_7d_old_univ3factory': (False, 'no endpoint available for eth_getLogs: '), 'getBlockByNumber_old': (True, None), 'getTransactionReceipt': (True, None), 'getBlockReceipts': (True, None), 'getTransactionByHash': (True, None)}
+[00:59:26] probed base_publicnode {'blockNumber': (False, 'no endpoint available for eth_blockNumber: '), 'call_latest_usdc_totalSupply': (False, 'no endpoint available for eth_call: '), 'call_7d_old_usdc_totalSupply': (False, 'no endpoint available for eth_call: '), 'call_14d_old_usdc_totalSupply': (False, 'no endpoint available for eth_call: '), 'getLogs_2000_7d_old_univ3factory': (False, 'no endpoint available for eth_getLogs: '), 'getLogs_10000_7d_old_univ3factory': (False, 'no endpoint available for eth_getLogs: '), 'getBlockByNumber_old': (False, 'no endpoint available for eth_getBlockByNumber: '), 'getTransactionReceipt': (False, 'no endpoint available for eth_getTransactionReceipt: '), 'getBlockReceipts': (False, 'no endpoint available for eth_getBlockReceipts: '), 'getTransactionByHash': (False, 'no endpoint available for eth_getTransactionByHash: ')}
+[00:59:35] probed base_blast {'blockNumber': (True, None), 'call_latest_usdc_totalSupply': (True, None), 'call_7d_old_usdc_totalSupply': (True, None), 'call_14d_old_usdc_totalSupply': (True, None), 'getLogs_2000_7d_old_univ3factory': (False, 'base_blast: You can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: ['), 'getLogs_10000_7d_old_univ3factory': (False, 'base_blast: You can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: ['), 'getBlockByNumber_old': (True, None), 'getTransactionReceipt': (True, None), 'getBlockReceipts': (False, 'no endpoint available for eth_getBlockReceipts: base_blast http 401'), 'getTransactionByHash': (False, 'no endpoint available for eth_getTransactionByHash: ')}
+[00:59:55] probed base_pocket {'blockNumber': (True, None), 'call_latest_usdc_totalSupply': (True, None), 'call_7d_old_usdc_totalSupply': (True, None), 'call_14d_old_usdc_totalSupply': (True, None), 'getLogs_2000_7d_old_univ3factory': (True, None), 'getLogs_10000_7d_old_univ3factory': (True, None), 'getBlockByNumber_old': (True, None), 'getTransactionReceipt': (True, None), 'getBlockReceipts': (True, None), 'getTransactionByHash': (True, None)}
+[00:59:55] done stage probe {"requests_total": 69, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 8, "http429": 2, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 8, "http429": 0, "errors": 1, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": true, "dead_reason": "http 401", "disabled": [], "noarch": false, "max_range": 2000, "ok": 6, "http429": 0, "errors": 1, "range_errors": 2}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 10, "http429": 0, "errors": 0, "range_errors": 0}}}
+[01:00:59] stage verify requests so far 72
+[01:01:08] verify uniswap_v3 PASS
+[01:01:12] verify uniswap_v2 PASS
+[01:01:21] verify aerodrome_v1 PASS
+[01:02:11] verify slipstream PASS
+[01:02:27] verify pancake_v3 PASS
+[01:02:34] verify uniswap_v4 PASS
+[01:02:34] done stage verify {"requests_total": 134, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 4, "http429": 2, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 7, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 7, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 41, "http429": 0, "errors": 0, "range_errors": 1}}}
+[01:02:34] stage factories requests so far 135
+[01:02:34] factory chunk tasks 146 (combined filter: 6 addresses, topics 5 )
+[01:03:39] stage factories requests so far 139
+[01:03:39] factory chunk tasks 146 (combined filter: 6 addresses, topics 5 )
+[01:04:26] stage factories requests so far 141
+[01:04:26] factory chunk tasks 146 (combined filter: 6 addresses, topics 5 )
+[01:06:21] factories 25/146 requests=204
+[01:08:41] factories 50/146 requests=309
+[01:10:51] factories 75/146 requests=406
+[01:13:09] factories 100/146 requests=510
+[01:15:13] factories 125/146 requests=608
+[01:19:43] stage factories requests so far 682
+[01:19:43] factory chunk tasks 146 (combined filter: 6 addresses, topics 5 )
+[01:19:57] pools by kind {'uniswap_v4': 28445, 'uniswap_v3': 566, 'uniswap_v2': 2113, 'aerodrome_v1': 81, 'pancake_v3': 76, 'slipstream': 4} routable {'uniswap_v3': 547, 'uniswap_v2': 1886, 'uniswap_v4': 13244, 'aerodrome_v1': 68, 'pancake_v3': 74, 'slipstream': 3} ignored {}
+[01:19:57] done stage factories {"requests_total": 691, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 1, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 500, "ok": 8, "http429": 0, "errors": 0, "range_errors": 0}}}
+[01:21:18] stage count requests so far 694
+[01:21:18] pools 31285 routable candidates 15822
+[01:21:19] count tasks 1658
+[01:22:16] count 50/1658 requests=749
+[01:23:13] count 100/1658 requests=800
+[01:24:06] count 150/1658 requests=850
+[01:24:59] count 200/1658 requests=900
+[01:25:57] count 250/1658 requests=951
+[01:26:52] count 300/1658 requests=1001
+[01:27:50] count 350/1658 requests=1051
+[01:29:00] count 400/1658 requests=1104
+[01:29:54] count 450/1658 requests=1154
+[01:30:47] count 500/1658 requests=1204
+[01:31:50] count 550/1658 requests=1254
+[01:32:53] count 600/1658 requests=1304
+[01:33:55] count 650/1658 requests=1354
+[01:35:02] count 700/1658 requests=1404
+[01:36:06] count 750/1658 requests=1454
+[01:37:05] count 800/1658 requests=1504
+[01:39:26] count 850/1658 requests=1632
+[01:44:00] count 900/1658 requests=1892
+[01:45:58] count 950/1658 requests=2006
+[01:46:45] stage count requests so far 2407
+[01:46:45] pools 31285 routable candidates 15822
+[01:46:45] count tasks 1926
+[01:47:12] stage count requests so far 2420
+[01:47:12] pools 31285 routable candidates 15822
+[01:47:12] count tasks 1926
+[01:48:09] count 50/1926 requests=2475
+[01:49:02] count 100/1926 requests=2526
+[01:49:55] count 150/1926 requests=2576
+[01:50:47] count 200/1926 requests=2625
+[01:53:00] stage count requests so far 2685
+[01:53:01] pools 31285 routable candidates 15822
+[01:53:01] count tasks 1926
+[01:54:49] count 50/1926 requests=2788
+[01:56:22] count 100/1926 requests=2876
+[01:57:43] count 150/1926 requests=2950
+[01:59:05] count 200/1926 requests=3026
+[02:00:36] count 250/1926 requests=3112
+[02:01:57] count 300/1926 requests=3189
+[02:03:57] count 350/1926 requests=3303
+[02:06:05] count 400/1926 requests=3425
+[02:10:17] stage count requests so far 3570
+[02:10:17] pools 31285 routable candidates 15822
+[02:10:17] count tasks 4264
+[02:10:48] count 50/4264 requests=3623
+[02:11:15] count 100/4264 requests=3674
+[02:11:41] count 150/4264 requests=3724
+[02:12:07] count 200/4264 requests=3777
+[02:12:33] count 250/4264 requests=3825
+[02:12:59] count 300/4264 requests=3875
+[02:13:26] count 350/4264 requests=3927
+[02:13:52] count 400/4264 requests=3975
+[02:14:18] count 450/4264 requests=4026
+[02:14:44] count 500/4264 requests=4076
+[02:15:11] count 550/4264 requests=4126
+[02:15:37] count 600/4264 requests=4176
+[02:16:03] count 650/4264 requests=4226
+[02:16:29] count 700/4264 requests=4276
+[02:16:56] count 750/4264 requests=4326
+[02:17:22] count 800/4264 requests=4376
+[02:17:48] count 850/4264 requests=4426
+[02:18:14] count 900/4264 requests=4477
+[02:18:41] count 950/4264 requests=4527
+[02:19:07] count 1000/4264 requests=4577
+[02:19:33] count 1050/4264 requests=4627
+[02:19:59] count 1100/4264 requests=4677
+[02:20:26] count 1150/4264 requests=4727
+[02:20:52] count 1200/4264 requests=4777
+[02:21:19] count 1250/4264 requests=4829
+[02:21:44] count 1300/4264 requests=4877
+[02:22:11] count 1350/4264 requests=4927
+[02:22:37] count 1400/4264 requests=4977
+[02:23:03] count 1450/4264 requests=5027
+[02:23:29] count 1500/4264 requests=5077
+[02:23:56] count 1550/4264 requests=5127
+[02:24:22] count 1600/4264 requests=5179
+[02:24:49] count 1650/4264 requests=5229
+[02:25:14] count 1700/4264 requests=5277
+[02:25:41] count 1750/4264 requests=5327
+[02:26:07] count 1800/4264 requests=5380
+[02:26:33] count 1850/4264 requests=5428
+[02:27:00] count 1900/4264 requests=5478
+[02:27:26] count 1950/4264 requests=5528
+[02:27:52] count 2000/4264 requests=5578
+[02:28:19] count 2050/4264 requests=5630
+[02:28:45] count 2100/4264 requests=5680
+[02:29:11] count 2150/4264 requests=5730
+[02:29:37] count 2200/4264 requests=5778
+[02:30:03] count 2250/4264 requests=5828
+[02:30:30] count 2300/4264 requests=5880
+[02:30:56] count 2350/4264 requests=5930
+[02:31:22] count 2400/4264 requests=5978
+[02:31:49] count 2450/4264 requests=6030
+[02:32:15] count 2500/4264 requests=6080
+[02:32:42] count 2550/4264 requests=6130
+[02:33:08] count 2600/4264 requests=6180
+[02:33:17] top50 swap counts [8422, 6290, 6072, 5241, 4940, 4648, 4041, 3637, 3495, 3213, 3024, 2916, 2581, 2460, 2170, 2142, 2139, 2138, 2138, 2133, 2127, 2124, 2121, 2115, 2110, 2108, 2104, 2098, 2097, 2065, 2060, 2056, 2046, 2037, 2037, 2036, 2035, 1797, 1615, 1559, 1470, 1456, 1452, 1444, 1438, 1436, 1436, 1436, 1435, 1433]
+[02:33:18] done stage count {"requests_total": 6188, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 6, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 500, "ok": 1306, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 1306, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[02:34:05] stage top requests so far 6188
+[02:34:05] top w2 tasks 300
+[02:43:44] w2 counts [9, 0, 0, 0, 0, 0, 5, 0, 597, 307, 3066, 0, 0, 1, 1, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1428, 0, 18, 0, 11, 0, 510, 0, 0, 0, 1449, 0, 0, 1432]
+[02:43:44] done stage top {"requests_total": 6743, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 5, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 550, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[02:44:05] stage receipts requests so far 6743
+[02:44:06] targets tx 11448 blocks 10965 todo blocks 10965
+Traceback (most recent call last):
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 1473, in <module>
+    main()
+    ~~~~^^
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 1467, in main
+    STAGES[a.stage](rpc, a)
+    ~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 839, in stage_receipts
+    list(ex.map(work, todo))
+    ~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 833, in work
+    store.fetch_tx(h)
+    ~~~~~~~~~~~~~~^^^
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 783, in fetch_tx
+    raise RpcError(f"null receipt {h}")
+rpclib.RpcError: null receipt 0x88e2b09a5263752a12b01d90fae19dc1a78b4eecf54c1929a2427198fadbff65
+[02:44:38] stage receipts requests so far 6769
+[02:44:39] targets tx 11448 blocks 10965 todo blocks 10941
+[02:45:21] receipts 200/10941 requests=6975
+[02:46:03] receipts 400/10941 requests=7175
+[02:46:45] receipts 600/10941 requests=7375
+[02:47:35] receipts 800/10941 requests=7615
+[02:48:23] receipts 1000/10941 requests=7845
+[02:49:05] receipts 1200/10941 requests=8045
+[02:49:49] receipts 1400/10941 requests=8250
+[02:50:33] stage receipts requests so far 8340
+[02:50:34] targets tx 5748 blocks 5599 todo blocks 4833
+[02:51:17] receipts 200/4833 requests=8545
+[02:52:00] receipts 400/4833 requests=8750
+[02:52:45] receipts 600/4833 requests=8965
+[02:53:29] receipts 800/4833 requests=9175
+[02:54:14] receipts 1000/4833 requests=9390
+[02:54:57] receipts 1200/4833 requests=9595
+[02:55:42] receipts 1400/4833 requests=9810
+[02:56:25] receipts 1600/4833 requests=10015
+[02:57:07] receipts 1800/4833 requests=10215
+[02:57:50] receipts 2000/4833 requests=10420
+[02:58:33] receipts 2200/4833 requests=10625
+[02:59:17] receipts 2400/4833 requests=10830
+[03:00:00] receipts 2600/4833 requests=11035
+[03:00:44] receipts 2800/4833 requests=11245
+[03:01:26] receipts 3000/4833 requests=11445
+[03:02:09] receipts 3200/4833 requests=11655
+[03:02:52] receipts 3400/4833 requests=11855
+[03:03:34] receipts 3600/4833 requests=12055
+[03:04:16] receipts 3800/4833 requests=12255
+[03:04:58] receipts 4000/4833 requests=12455
+[03:05:40] receipts 4200/4833 requests=12655
+[03:06:22] receipts 4400/4833 requests=12855
+[03:07:05] receipts 4600/4833 requests=13060
+[03:07:47] receipts 4800/4833 requests=13260
+[03:07:53] receipts total 6542
+[03:07:54] done stage receipts {"requests_total": 13290, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 990, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 990, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 990, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 990, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 50, "ok": 990, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:11:24] stage classify requests so far 13290
+[03:11:25] analysed 5748 cyclic pre-filter 0 failed 0 {'single_swap_or_less': 5618, 'venue_unbalanced': 98, 'v4_unexplained': 15, 'neg_token': 17}
+[03:11:25] native-in excluded 0 cyclic kept 0
+[03:11:25] block summaries needed 0 of 0
+[03:11:25] rows 0
+[03:11:25] done stage classify {"requests_total": 13290, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:11:25] stage bset requests so far 13290
+[03:11:25] targets tx 737 blocks 561 todo blocks 557
+[03:12:17] receipts 200/557 requests=13540
+[03:13:20] receipts 400/557 requests=13840
+[03:13:58] receipts total 7268
+[03:13:58] analysed 737 cyclic pre-filter 25 failed 0 {'neg_token': 146, 'no_positive': 43, 'v4_unexplained': 377, 'venue_unbalanced': 146}
+[03:14:09] native-in excluded 5 cyclic kept 20
+[03:14:09] block summaries needed 18 of 18
+[03:14:25] rows 20
+[03:14:25] done stage bset {"requests_total": 14083, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 158, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 158, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 153, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 13, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 157, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 153, "http429": 0, "errors": 1, "range_errors": 0}}}
+[03:14:25] stage select_s requests so far 14083
+[03:14:25] set S candidates (swaps >= 50 ): 4649
+[03:14:25] pairs 4633 multicalls 78
+[03:18:30] set S universe 16 top50 swaps [863, 417, 286, 236, 229, 178, 140, 106, 85, 82, 70, 68, 62, 59, 53, 51]
+[03:18:30] done stage select_s {"requests_total": 14161, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 16, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 16, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 16, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 15, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 15, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:19:08] stage refs requests so far 14161
+[03:19:11] ref 0xb60eabeec0 uniswap_v3 found 0 chosen None
+[03:19:13] ref 0xa8e394d6fa uniswap_v4 found 0 chosen None
+[03:19:14] ref 0xdb8494888d uniswap_v4 found 0 chosen None
+[03:19:14] ref 0x21a84f2f99 uniswap_v4 found 0 chosen None
+[03:19:15] ref 0xfc4691f150 uniswap_v4 found 0 chosen None
+[03:19:16] ref 0xf7a3e778c3 uniswap_v4 found 0 chosen None
+[03:19:18] ref 0xa6b6141656 uniswap_v4 found 0 chosen None
+[03:19:19] ref 0x68be9ec119 uniswap_v4 found 0 chosen None
+[03:19:20] ref 0x1e34101f7b uniswap_v4 found 0 chosen None
+[03:19:21] ref 0x53a0849cf5 uniswap_v4 found 0 chosen None
+[03:19:22] ref 0x0b406d279f uniswap_v2 found 0 chosen None
+[03:19:24] ref 0x08d84d8034 uniswap_v4 found 0 chosen None
+[03:19:25] ref 0xcf5aa30ffc uniswap_v4 found 0 chosen None
+[03:19:25] ref 0xa16b3d28fb uniswap_v4 found 0 chosen None
+[03:19:26] ref 0x5d9713e691 uniswap_v4 found 0 chosen None
+[03:19:27] ref 0x61a20181a2 uniswap_v4 found 0 chosen None
+[03:19:29] ref 0x8ef6697fb0 uniswap_v4 found 0 chosen None
+[03:19:30] ref 0x3e1486cbad uniswap_v4 found 0 chosen None
+[03:19:31] ref 0x6252451bd0 uniswap_v4 found 0 chosen None
+[03:19:32] ref 0x1a4190ab05 uniswap_v4 found 0 chosen None
+[03:19:32] ref 0x723e38f809 uniswap_v4 found 0 chosen None
+[03:19:35] ref 0xcf057b9d83 uniswap_v4 found 0 chosen None
+[03:19:35] ref 0x48b183c3db uniswap_v4 found 0 chosen None
+[03:19:36] ref 0x55175c280e uniswap_v4 found 0 chosen None
+[03:19:37] ref 0x0a90217b93 uniswap_v4 found 0 chosen None
+[03:19:38] ref 0x64211364a6 uniswap_v4 found 0 chosen None
+[03:19:40] ref 0x52a23d6a70 uniswap_v4 found 0 chosen None
+[03:19:41] ref 0xf5c1f0b057 uniswap_v4 found 0 chosen None
+[03:19:42] ref 0x860532cdd7 uniswap_v4 found 0 chosen None
+[03:19:43] ref 0x9b74ac8bd8 uniswap_v4 found 0 chosen None
+[03:19:44] ref 0x3c70a5a316 uniswap_v4 found 0 chosen None
+[03:19:46] ref 0x7303f6d222 uniswap_v4 found 0 chosen None
+[03:19:47] ref 0x1dda64e6be uniswap_v4 found 0 chosen None
+[03:19:48] ref 0x2a087eed83 uniswap_v4 found 0 chosen None
+[03:19:48] ref 0x0c35d18a81 uniswap_v4 found 0 chosen None
+[03:19:49] ref 0x7d5f7456a4 uniswap_v4 found 0 chosen None
+[03:19:51] ref 0x2b92b59214 uniswap_v4 found 0 chosen None
+[03:19:52] ref 0x441b887c78 uniswap_v4 found 0 chosen None
+[03:19:53] ref 0xfe84b1deae uniswap_v2 found 0 chosen None
+[03:19:54] ref 0xfc688f786d uniswap_v4 found 0 chosen None
+[03:19:54] ref 0x0d1959a640 uniswap_v2 found 0 chosen None
+[03:19:57] ref 0xcfc2bc8eea uniswap_v4 found 0 chosen None
+[03:19:58] ref 0x570edb7f6b uniswap_v4 found 0 chosen None
+[03:19:58] ref 0x53d6ab5249 uniswap_v4 found 0 chosen None
+[03:19:59] ref 0x18f1723ea0 uniswap_v4 found 0 chosen None
+[03:20:00] ref 0xae3e908361 uniswap_v4 found 0 chosen None
+[03:20:03] ref 0x7af1378d98 uniswap_v4 found 0 chosen None
+[03:20:03] ref 0x9d395f3f7f uniswap_v4 found 0 chosen None
+[03:20:04] ref 0xd67581ab85 uniswap_v4 found 0 chosen None
+[03:20:05] ref 0x541b6a619c uniswap_v4 found 0 chosen None
+[03:20:05] done stage refs {"requests_total": 14213, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 11, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 11, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 10, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 10, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 10, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:20:40] stage select_s requests so far 14213
+[03:20:40] set S candidates (swaps >= 10 ): 6834
+[03:20:41] pairs 6775 multicalls 113
+[03:26:33] set S universe 51 top50 swaps [863, 417, 286, 236, 229, 178, 140, 106, 85, 82, 70, 68, 62, 59, 53, 51, 48, 47, 35, 35, 34, 34, 33, 32, 31, 29, 26, 25, 22, 21, 21, 19, 19, 18, 18, 17, 15, 14, 13, 13, 13, 12, 12, 11, 11, 11, 11, 11, 11, 10]
+[03:26:34] done stage select_s {"requests_total": 14326, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 23, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 23, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 23, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 21, "http429": 0, "errors": 1, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 22, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:26:34] stage top requests so far 14326
+[03:26:34] top w2 tasks 300
+[03:36:11] w2 counts [1316, 11, 0, 13, 257, 0, 0, 7, 11, 121, 0, 0, 0, 6, 36, 0, 0, 0, 18, 0, 0, 39, 0, 0, 9, 76, 4, 14, 33, 13, 13, 0, 0, 0, 13, 0, 0, 41, 6, 3, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0]
+[03:36:11] done stage top {"requests_total": 14881, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 5, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 550, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:36:11] stage receipts requests so far 14881
+[03:36:12] targets tx 3509 blocks 2470 todo blocks 2438
+[03:37:12] receipts 200/2438 requests=15113
+[03:38:17] receipts 400/2438 requests=15361
+[03:39:12] receipts 600/2438 requests=15569
+[03:40:14] receipts 800/2438 requests=15805
+[03:41:19] receipts 1000/2438 requests=16053
+[03:42:16] receipts 1200/2438 requests=16269
+[03:43:42] receipts 1400/2438 requests=16597
+[03:45:29] receipts 1600/2438 requests=17005
+[03:47:08] receipts 1800/2438 requests=17381
+[03:48:38] receipts 2000/2438 requests=17725
+[03:49:44] receipts 2200/2438 requests=17977
+[03:50:41] receipts 2400/2438 requests=18193
+[03:50:51] receipts total 10617
+[03:50:51] done stage receipts {"requests_total": 18230, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 838, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 837, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 837, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 837, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:50:52] stage classify requests so far 18230
+[03:50:52] analysed 3509 cyclic pre-filter 448 failed 0 {'single_swap_or_less': 1000, 'venue_unbalanced': 264, 'neg_token': 620, 'no_positive': 482, 'v4_unexplained': 694, 'positive_not_funded_by_venues': 1}
+Traceback (most recent call last):
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 1625, in <module>
+    main()
+    ~~~~^^
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 1619, in main
+    STAGES[a.stage](rpc, a)
+    ~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 879, in stage_classify
+    classify_targets(rpc, a, tx, slots, created)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 926, in classify_targets
+    list(ex.map(get_val, [h for h, _, _, _ in cyc_pre]))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/u00/mev-research/base/t1b_next_d2_20261019/launch_redo/launch_redo.py", line 923, in get_val
+    tcache.put(h, {"value": r.get("value", "0x0"), "transactionIndex": r.get("transactionIndex", "0x0")})
+                            ^^^^^
+AttributeError: 'NoneType' object has no attribute 'get'
+[03:52:19] stage refs requests so far 18630
+[03:52:21] ref 0x0faae4ff5f uniswap_v4 found 7 chosen 0x67a11022b7b6ed66f81233f6c8ed6e48f7826530
+[03:52:25] ref 0x72f317dac6 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:26] ref 0xc31e7f86c5 uniswap_v4 found 15 chosen 0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d
+[03:52:29] ref 0xa0eb27dab0 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:30] ref 0xc3382f7b8e uniswap_v4 found 12 chosen 0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce
+[03:52:31] ref 0x9c1dfbfc7e uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:34] ref 0x1bf703c10e uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:36] ref 0x5ce3100f32 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:38] ref 0x0acbba3a33 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:40] ref 0xe86aa65071 uniswap_v4 found 9 chosen 0x9331f571f79d1e186a095c93756b5680a43932ac
+[03:52:41] ref 0x75f20f6a78 uniswap_v4 found 6 chosen 0x22906596bd81f53f01d700ddbdb3935bac2e1446
+[03:52:44] ref 0x4e7b293bba uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:52:46] ref 0x98da468e59 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:48] ref 0xcd2db302fb uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:50] ref 0x67a6b2dad9 uniswap_v4 found 9 chosen 0xbc3231036ee1eca03e5f67fecedc640d21610823
+[03:52:52] ref 0xae1aa94cf4 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:55] ref 0x55ba157471 uniswap_v4 found 15 chosen 0x6cdcb1c4a4d1c3c6d054b27ac5b77e89eafb971d
+[03:52:56] ref 0xc401f96800 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:52:59] ref 0x775f43bd18 uniswap_v4 found 12 chosen 0x7f670f78b17dec44d5ef68a48740b6f8849cc2e6
+[03:53:00] ref 0xd9ecba9b3b uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:53:02] ref 0xe6d895006b uniswap_v4 found 2 chosen 0xc069bb46ba971c3bf5424fb505525db3006d8091
+[03:53:05] ref 0xf7e4d9dd0a uniswap_v4 found 6 chosen 0xafe30319a948f322585fafc1cab1671a47eb3786
+[03:53:06] ref 0xb1f4f5b1f1 uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:53:09] ref 0xa995437791 uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:53:10] ref 0xab231513f1 uniswap_v4 found 12 chosen 0x01784ef301d79e4b2df3a21ad9a536d4cf09a5ce
+[03:53:12] ref 0x4b9c8bd3ac uniswap_v4 found 2 chosen 0x5ee9a870c6c416aead3c742d56fc31d7e51eafe4
+[03:53:15] ref 0xa38a3884ec uniswap_v4 found 6 chosen 0x22906596bd81f53f01d700ddbdb3935bac2e1446
+[03:53:17] ref 0x19e2c0b21a uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:53:19] ref 0x1fa6f92c27 uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:53:21] ref 0x02f8377a76 uniswap_v4 found 6 chosen 0x22906596bd81f53f01d700ddbdb3935bac2e1446
+[03:53:22] ref 0xd0dbcca321 uniswap_v4 found 2 chosen 0x061689efca81416c3ea5c9d087264a6273225bdb
+[03:53:25] ref 0x2e58afd082 uniswap_v4 found 7 chosen 0x04d25d8f94a2018f8ddde1e7941c625fa1a2c7ce
+[03:53:27] ref 0xa36ff507a9 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:29] ref 0xc9165922c3 uniswap_v4 found 8 chosen 0x2df380544b88adb3ad0a94100dcc45fd705aae2d
+[03:53:31] ref 0xeff705342b uniswap_v4 found 4 chosen 0xf79478d5a6bae4546f7e489e80b2fc690b558944
+[03:53:32] ref 0x5e2a0f9dbf uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:36] ref 0xd92138af86 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:37] ref 0x168f3b4b4a uniswap_v4 found 3 chosen 0x66e1031db440890a824f0db80489be979bd16a86
+[03:53:39] ref 0xe6c59b54dc uniswap_v4 found 1 chosen 0x9f4f159aca5c6dc3d55c3bb6fb4cbf8a0e4f2ba8
+[03:53:41] ref 0x16ce98d4b9 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:42] ref 0xae9cdf7ead uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:53:46] ref 0x80846832e7 uniswap_v3 found 1 chosen 0x4c0db0d5ce886eb879a2f89c3b1f56f4e8dfa5dc
+[03:53:47] ref 0xc5f787a43f uniswap_v3 found 1 chosen 0x77e5416ee05c7cee5294041bf40e99ef30692061
+[03:53:50] ref 0xc777f0a5f9 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:51] ref 0x072ce84779 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:53] ref 0x33a3669cec uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:56] ref 0x2713be2726 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:53:57] ref 0xd004fe9401 uniswap_v4 found 1 chosen 0xde6f49cd3852883747dbe7b54eaecb044f422984
+[03:54:00] ref 0xb7c6f05fc6 uniswap_v4 found 2 chosen 0xbcf23f30a90f6d7c288facdc932ff8f8b68b0f30
+[03:54:02] ref 0xafbc1a492e uniswap_v4 found 4 chosen 0xf79478d5a6bae4546f7e489e80b2fc690b558944
+[03:54:02] done stage refs {"requests_total": 18731, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 21, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 20, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 20, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 20, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 20, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:54:11] stage classify requests so far 18731
+[03:54:12] analysed 3509 cyclic pre-filter 448 failed 0 {'single_swap_or_less': 1000, 'venue_unbalanced': 264, 'neg_token': 620, 'no_positive': 482, 'v4_unexplained': 694, 'positive_not_funded_by_venues': 1}
+[03:55:54] native-in excluded 13 cyclic kept 435
+[03:55:54] block summaries needed 370 of 384
+[03:59:28] rows 435
+[03:59:28] done stage classify {"requests_total": 19516, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 189, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 189, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 97, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionByHash", "eth_getTransactionReceipt"], "noarch": false, "max_range": 500, "ok": 121, "http429": 0, "errors": 0, "range_errors": 0, "nulls": 4}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 189, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[03:59:28] stage spread requests so far 19516
+[03:59:28] pools with a reference: 50 of 50
+[03:59:28] coarse jobs 3600
+[04:00:11] coarse 200/3600 requests=19721
+[04:00:53] coarse 400/3600 requests=19921
+[04:01:35] coarse 600/3600 requests=20121
+[04:02:17] coarse 800/3600 requests=20321
+[04:02:59] coarse 1000/3600 requests=20520
+[04:03:41] coarse 1200/3600 requests=20720
+[04:04:23] coarse 1400/3600 requests=20920
+[04:05:05] coarse 1600/3600 requests=21120
+[04:05:47] coarse 1800/3600 requests=21321
+[04:06:29] coarse 2000/3600 requests=21520
+[04:07:19] coarse 2200/3600 requests=21719
+[04:08:12] coarse 2400/3600 requests=21919
+[04:09:04] coarse 2600/3600 requests=22119
+[04:09:57] coarse 2800/3600 requests=22319
+[04:10:49] coarse 3000/3600 requests=22519
+[04:11:42] coarse 3200/3600 requests=22719
+[04:12:34] coarse 3400/3600 requests=22919
+[04:13:27] coarse 3600/3600 requests=23117
+[04:19:30] spread funnel {'top_pools': 50, 'pools_with_reference': 50, 'pools_without_reference': 0, 'coarse_points': 3600, 'runs_ge2_coarse_points': 135, 'coarse_points_dev_gt_1pct': 2107, 'runs_fine_not_confirmed': 4, 'runs_fine_confirmed': 131, 'runs_unverifiable_missing_receipts': 4, 'samples': 102, 'runs_excluded_arb_touched': 25, 'coarse_points_invalid': 1}
+[04:19:30] done stage spread {"requests_total": 23462, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 872, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 871, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 871, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionByHash", "eth_getTransactionReceipt"], "noarch": true, "max_range": 500, "ok": 460, "http429": 0, "errors": 1, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 871, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[04:19:30] stage summary requests so far 23462
+[04:19:30] summary written
+[04:19:30] done stage summary {"requests_total": 23462, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionByHash", "eth_getTransactionReceipt"], "noarch": true, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[04:19:31] stage summary requests so far 23462
+[04:19:31] summary written
+[04:19:31] done stage summary {"requests_total": 23462, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionByHash", "eth_getTransactionReceipt"], "noarch": true, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[04:19:31] stage summary_b requests so far 23462
+[04:19:31] summary_b written
+[04:19:31] done stage summary_b {"requests_total": 23462, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionByHash", "eth_getTransactionReceipt"], "noarch": true, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[04:21:28] stage spread requests so far 23462
+[04:21:29] pools with a reference: 0 of 50
+[04:21:29] coarse jobs 0
+[04:21:29] spread funnel {'top_pools': 50, 'pools_with_reference': 0, 'pools_without_reference': 50}
+[04:21:30] done stage spread {"requests_total": 23462, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionByHash", "eth_getTransactionReceipt"], "noarch": true, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}
+[04:21:30] stage sanity requests so far 23462
+[04:21:36] sanity 8 / 8
+[04:21:36] done stage sanity {"requests_total": 23470, "budget": 60000, "endpoints": {"base_official": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 2000, "ok": 2, "http429": 0, "errors": 0, "range_errors": 0}, "base_drpc": {"dead": false, "dead_reason": "", "disabled": ["eth_getLogs"], "noarch": false, "max_range": 2000, "ok": 2, "http429": 0, "errors": 0, "range_errors": 0}, "base_publicnode": {"dead": true, "dead_reason": "http 403", "disabled": [], "noarch": false, "max_range": 2000, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_blast": {"dead": false, "dead_reason": "", "disabled": ["eth_getBlockReceipts"], "noarch": false, "max_range": 10, "ok": 2, "http429": 0, "errors": 0, "range_errors": 0}, "base_pocket": {"dead": false, "dead_reason": "", "disabled": ["eth_getTransactionByHash", "eth_getTransactionReceipt"], "noarch": true, "max_range": 500, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}, "base_tenderly": {"dead": false, "dead_reason": "", "disabled": [], "noarch": false, "max_range": 1000, "ok": 2, "http429": 0, "errors": 0, "range_errors": 0}, "base_nodies": {"dead": true, "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti", "disabled": [], "noarch": false, "max_range": 50, "ok": 0, "http429": 0, "errors": 0, "range_errors": 0}}}

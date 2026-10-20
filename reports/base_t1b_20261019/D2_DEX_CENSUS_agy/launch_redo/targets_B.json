@@ -1,0 +1,11 @@
+{
+ "cap_per_pool_window": null,
+ "n_tx": 737,
+ "slots": {
+  "B": {
+   "txs_total": 737,
+   "txs_selected": 737,
+   "sampled": false
+  }
+ }
+}

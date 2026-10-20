@@ -1,0 +1,102 @@
+{
+ "t": "2026-10-20T04:19:31.296805+00:00",
+ "classify_summary": {
+  "analysed_tx": 737,
+  "failed_status_tx": 0,
+  "near_miss": {
+   "neg_token": 146,
+   "no_positive": 43,
+   "v4_unexplained": 377,
+   "venue_unbalanced": 146
+  },
+  "cyclic_before_native_in_filter": 25,
+  "native_in_excluded": 5,
+  "cyclic_rows": 20,
+  "priced": 20,
+  "suspect_excluded": 1,
+  "unpriced": 0,
+  "cap": null
+ },
+ "proxy": {
+  "distinct_swap_logs": 1191796,
+  "txs_with_swaps": 959961,
+  "multi_leg_txs": 33338,
+  "cross_pool_multi_leg_txs": 737
+ },
+ "stats_all": {
+  "cyclic_txs": 20,
+  "priced": 20,
+  "suspect_excluded": 1,
+  "unpriced": 0,
+  "clean_n": 19,
+  "gross_usd": 61.8868,
+  "gas_usd": 0.8566,
+  "net_usd": 61.0301,
+  "net_positive_txs": 19,
+  "priority_fee_ratio_p25": 0.0,
+  "priority_fee_ratio_median": 0.0041620012442083534,
+  "priority_fee_ratio_p75": 0.008493125768838986,
+  "priority_fee_usd_sum": 0.7524,
+  "same_block_true": 16,
+  "same_block_ratio_all_cyclic": 0.8,
+  "distinct_bot_contracts_clean": 6,
+  "distinct_bot_contracts_all": 7,
+  "distinct_eoas_all": 17,
+  "top1_share_gross": 0.6696602352795573,
+  "top1_share_txcount": 0.3684210526315789,
+  "top_bots": [
+   {
+    "bot": "0x3d383b714c7e636825cc4f564c95e5059581c6ae",
+    "txs": 1,
+    "gross": 41.4431,
+    "net": 41.4101
+   },
+   {
+    "bot": "0xa85a6ac9ccda5b3ece5080b1b5be625e5b5df508",
+    "txs": 7,
+    "gross": 17.3428,
+    "net": 17.2114
+   },
+   {
+    "bot": "0x913b87c7f2fc4fc76edaab8a7c5f5a4d4a1a35ed",
+    "txs": 5,
+    "gross": 2.2286,
+    "net": 2.2134
+   },
+   {
+    "bot": "0xb796ce165ac360bcc36e2b24be27e54669332d0d",
+    "txs": 3,
+    "gross": 0.8572,
+    "net": 0.1885
+   },
+   {
+    "bot": "0x41c235c5055bd89b08898b3d3b4f4975dc42a61c",
+    "txs": 1,
+    "gross": 0.0082,
+    "net": 0.0059
+   }
+  ]
+ },
+ "min_pool_age_blocks_per_tx": [
+  0,
+  0,
+  0,
+  0,
+  16,
+  18,
+  19,
+  41,
+  58,
+  164,
+  168,
+  201,
+  217,
+  243,
+  390,
+  5080,
+  5431,
+  9876,
+  10515,
+  10515
+ ]
+}

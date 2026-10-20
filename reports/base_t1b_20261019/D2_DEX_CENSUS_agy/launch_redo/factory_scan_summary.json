@@ -1,0 +1,33 @@
+{
+ "window": {
+  "B0": 52486927,
+  "ts_B0": 1791763201,
+  "utc_B0": "2026-10-12 00:00:01Z",
+  "B1": 52778526,
+  "ts_B1": 1792346399,
+  "utc_B1": "2026-10-18 17:59:59Z",
+  "head": 52834358,
+  "ts_head": 1792458063,
+  "utc_head": "2026-10-20 01:01:03Z",
+  "blocks": 291600
+ },
+ "pools_total": 31285,
+ "by_kind": {
+  "uniswap_v4": 28445,
+  "uniswap_v3": 566,
+  "uniswap_v2": 2113,
+  "aerodrome_v1": 81,
+  "pancake_v3": 76,
+  "slipstream": 4
+ },
+ "routable_by_kind": {
+  "uniswap_v3": 547,
+  "uniswap_v2": 1886,
+  "uniswap_v4": 13244,
+  "aerodrome_v1": 68,
+  "pancake_v3": 74,
+  "slipstream": 3
+ },
+ "chunks": 146,
+ "ignored_other_logs": {}
+}

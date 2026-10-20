@@ -1,0 +1,14 @@
+Topic 1759: [Anthias Labs] - Risk Parameter Recommendations
+Post: #26
+Date: 2026-10-16T20:52:42.581Z
+URL: https://forum.moonwell.fi/t/anthias-labs-risk-parameter-recommendations/1759/26
+
+
+
+
+ AnthiasLabs:
+
+As VELO holders migrate, the legacy token’s liquidity on OP Mainnet is likely to thin quickly.
+
+
+What are the exact mechanics of VELO collateral/loans if the Oracle providing VELO price is stopped? Same mechanics question if VELO liquidity drops to zero or the migration timescale passes and the token becomes essentially worthless.

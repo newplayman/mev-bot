@@ -1,0 +1,12 @@
+{
+  "tx_hash": "0xd191187b7c88b3f61b12191464a3cde711e30d18b76e506954cfd38318c42e52",
+  "block": 52367034,
+  "cyclic": true,
+  "gross_usd": 7.4962,
+  "gas_usd": 2.2347,
+  "net_usd": 5.2615,
+  "target_gross": 7.4963,
+  "target_net": 5.2596,
+  "diff_gross": -0.0001,
+  "diff_net": 0.0019
+}

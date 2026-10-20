@@ -1,0 +1,40 @@
+====================================================================================================
+raw_rpc_samples_mw/PRE_BLOCK_0x660b5f6ebf.json | class PRE_BLOCK | L 51664844 | window 215 | tx_index 222
+  [base-mainnet.public.blastapi.io] receipt: status=0x1 gasUsed=1915726 effGasPrice=580936623 l1Fee=1679496734 to=0xce88029d60c677cb2e9eef7c57b3de5f314cb9e0 nLogs=45; txIndex=222
+      price-update logs inside this tx: 0; LiquidateBorrow logs: 1
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@L-1: raw=0x00000000...00000000109bf8247f25b963 -> err=0 liquidity=0.0000 shortfall=1.1968 (USD)
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@L: raw=0x00000000...000000000000000000000000 -> err=0 liquidity=7.8406 shortfall=0.0000 (USD)
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(debt))@L: raw=0x0000000000000000000000000000000000000000000000960644639bd3bb9000 -> 2767463206440000000000
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(collateral))@L: raw=0x000000000000000000000000000000000000000c9edfdbc44bc507e762400000 -> 999907210000000000000000000000
+  [base-mainnet.public.blastapi.io] eth_call(collateral.exchangeRateStored)@L: raw=0x0000000000000000000000000000000000000000000000000000d9752b009edc -> 239097255861980
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@F=51664629: raw=0x00000000...00000000109bf8253e8f3e5b -> err=0 liquidity=0.0000 shortfall=1.1968 (USD)
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@F-1=51664628: raw=0x00000000...000000000000000000000000 -> err=0 liquidity=0.2876 shortfall=0.0000 (USD)
+  复算: repay_usd=282.3626 (row 282.362589), seized_usd=310.5988 (row 310.598848), ratio=1.1000, gross=28.2363 (row 28.2363)
+  row: net_est=25.1563 gas_usd=3.08 net_liq=15.8383 reason=Position already liquidatable at block L-1
+====================================================================================================
+raw_rpc_samples_mw/PRE_BLOCK_0xe9a009c133.json | class PRE_BLOCK | L 52537980 | window 1800 | tx_index 47
+  [base-mainnet.public.blastapi.io] receipt: status=0x1 gasUsed=1415109 effGasPrice=6150000 l1Fee=722241928 to=0x73902f619ceb9b31fd8efecf435cbdf89e369ba6 nLogs=25; txIndex=47
+      price-update logs inside this tx: 0; LiquidateBorrow logs: 1
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@L-1: raw=0x00000000...000001f543312a5d362f1a6b -> err=0 liquidity=0.0000 shortfall=9246.6605 (USD)
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@L: raw=0x00000000...000001da32e121ee153da6b2 -> err=0 liquidity=0.0000 shortfall=8747.4229 (USD)
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(debt))@L: raw=0x0000000000000000000000000000000000000000000000000c5bae05811c7400 -> 890496690000000000
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(collateral))@L: raw=0x000000000000000000000000000000000000000c9eb25497ead3d9ef02400000 -> 999852170000000000000000000000
+  [base-mainnet.public.blastapi.io] eth_call(collateral.exchangeRateStored)@L: raw=0x0000000000000000000000000000000000000000000000000000db3d74de6998 -> 241057000221080
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@F=52536180: raw=0x00000000...000001e2905005c79db0c3c2 -> err=0 liquidity=0.0000 shortfall=8901.7295 (USD)
+  复算: repay_usd=15583.6921 (row 15583.692075), seized_usd=17142.0613 (row 17142.061282), ratio=1.1000, gross=1558.3692 (row 1558.3692)
+  row: net_est=1558.3474 gas_usd=0.0218 net_liq=1044.0855 reason=Position already liquidatable at block L-1
+====================================================================================================
+raw_rpc_samples_mw/SAME_BLOCK_PUSH_0x355451100e.json | class SAME_BLOCK_PUSH | L 51670276 | window None | tx_index 159
+  [base-mainnet.public.blastapi.io] receipt: status=0x1 gasUsed=1697519 effGasPrice=14556500108 l1Fee=1129051316 to=0xfa35cf1acf6795e432cf06820605953b4a3e37e8 nLogs=58; txIndex=159
+      price-update logs inside this tx: 0; LiquidateBorrow logs: 1
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@L-1: raw=0x00000000...000000000000000000000000 -> err=0 liquidity=380.4854 shortfall=0.0000 (USD)
+  [base-mainnet.public.blastapi.io] eth_call(getAccountLiquidity)@L: raw=0x00000000...000000000000000000000000 -> err=0 liquidity=16102.4034 shortfall=0.0000 (USD)
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(debt))@L: raw=0x0000000000000000000000000000000000000000000000000a1a88406951a800 -> 728044100000000000
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(collateral))@L: raw=0x0000000000000000000000000000000000000000000000000a1a88406951a800 -> 728044100000000000
+  [base-mainnet.public.blastapi.io] eth_call(collateral.exchangeRateStored)@L: raw=0x000000000000000000000000000000000000000000c0ec5ff707a1441414872e -> 233230006097026406193334062
+  [base-mainnet.public.blastapi.io] eth_getLogs(block L=51670276, price-update topics): 4 log(s); txIndex list=[28, 28, 145, 145]; emitters=['0xf9036c27', '0xf9036c27', '0xfcddfb22', '0xfcddfb22']
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(debt))@L-1: raw=0x0000000000000000000000000000000000000000000000000a0b47bc7d050000 -> 723751040000000000
+  [base-mainnet.public.blastapi.io] eth_call(oracle.getUnderlyingPrice(collateral))@L-1: raw=0x0000000000000000000000000000000000000000000000000a0b47bc7d050000 -> 723751040000000000
+  [base-mainnet.public.blastapi.io] push tx: to=0xa916996a8ff9ca7bbddb597c5e7ea0e9d473c16f selector=0x6fadcf72 txIndex=145 block=51670276
+  复算: repay_usd=56954.0337 (row 56954.033745), seized_usd=62649.4371 (row 62649.437119), ratio=1.1000, gross=5695.4034 (row 5695.4034)
+  row: net_est=5627.4622 gas_usd=67.9412 net_liq=3747.9791 reason=Price feed log occurred earlier in block L with gap (gap=14 tx, push_tx_to=0xa916996a8ff9ca7bbddb597c5e7ea0e9d473c16f, sel=0x6fadcf72)

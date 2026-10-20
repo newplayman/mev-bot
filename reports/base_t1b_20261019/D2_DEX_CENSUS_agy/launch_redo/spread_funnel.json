@@ -1,0 +1,13 @@
+{
+ "params": {
+  "coarse_blocks": 150,
+  "fine_blocks": 30,
+  "deviation_threshold": 0.01
+ },
+ "funnel": {
+  "top_pools": 50,
+  "pools_with_reference": 0,
+  "pools_without_reference": 50
+ },
+ "runs_not_sample": []
+}

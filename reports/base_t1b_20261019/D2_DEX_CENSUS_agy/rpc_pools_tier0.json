@@ -1,0 +1,40 @@
+{
+  "_doc": "Free public tier 0 RPC pool for Base 8453 D2 Census. All tier 1/2 deleted.",
+  "user_agent": "mev-research-d2/1.0",
+  "chains": {
+    "8453": {
+      "name": "base",
+      "llama": "base",
+      "native_price": "coingecko:ethereum",
+      "native_symbol": "ETH",
+      "block_time_s": 2.0,
+      "blockscout": {
+        "url": "https://base.blockscout.com/api/v2"
+      },
+      "endpoints": [
+        {
+          "alias": "base_official",
+          "url": "https://mainnet.base.org",
+          "tier": 0,
+          "rps": 2.5,
+          "max_range": 2000
+        },
+        {
+          "alias": "base_pocket",
+          "url": "https://base.api.pocket.network",
+          "tier": 0,
+          "rps": 2.5,
+          "max_range": 500
+        },
+        {
+          "alias": "base_drpc",
+          "url": "https://base.drpc.org",
+          "tier": 0,
+          "rps": 2.5,
+          "max_range": 2000,
+          "disabled_methods": ["eth_getLogs"]
+        }
+      ]
+    }
+  }
+}

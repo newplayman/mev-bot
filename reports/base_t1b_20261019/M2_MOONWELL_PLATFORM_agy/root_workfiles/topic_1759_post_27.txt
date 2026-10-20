@@ -1,0 +1,8 @@
+Topic 1759: [Anthias Labs] - Risk Parameter Recommendations
+Post: #27
+Date: 2026-10-19T21:14:33.078Z
+URL: https://forum.moonwell.fi/t/anthias-labs-risk-parameter-recommendations/1759/27
+
+@jillbilly_04776
+Responding to the first part of your question: the oracle will continue reporting the last valid price if the feed were to stop pushing price updates. However, there is no hard deadline to migrate tokens, and we do not expect the oracle to simply stop once migration begins. If Chainlink tells us they are shutting down the oracle, we will take necessary steps to completely wind down the VELO market before that happens.
+The second part: While we do expect DEX liquidity for legacy VELO to decrease, it is unlikely to go to zero in the near term. The redemption mechanism for converting legacy VELO to the new AERO token creates a price floor in parity with the new AERO token (legacy VELO ≈ 0.044 × new AERO). The fact this arbitrage opportunity exists in turn creates an incentive for keeping some amount of legacy VELO DEX liquidity around. That incentive is real, but it does not guarantee that depth will remain sufficient for larger liquidations. That is the practical risk being managed with the collateral-factor reductions.

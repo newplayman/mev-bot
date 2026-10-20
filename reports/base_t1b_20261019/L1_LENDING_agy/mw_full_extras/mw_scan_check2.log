@@ -1,0 +1,17 @@
+getAllMarkets: 21
+  progress ranges=100/1253 logs=11 budget=5633
+  progress ranges=200/1253 logs=75 budget=5733
+  progress ranges=300/1253 logs=106 budget=5833
+  progress ranges=400/1253 logs=132 budget=5933
+  progress ranges=500/1253 logs=152 budget=6038
+  progress ranges=600/1253 logs=157 budget=6138
+  progress ranges=700/1253 logs=173 budget=6238
+  progress ranges=800/1253 logs=209 budget=6338
+  progress ranges=900/1253 logs=274 budget=6438
+  progress ranges=1000/1253 logs=312 budget=6538
+  progress ranges=1100/1253 logs=355 budget=6638
+  progress ranges=1200/1253 logs=431 budget=6738
+ranges=1253 size_end=1000 errs=0; independent logs=437; dataset=437
+missing in dataset (independent has, dataset lacks): [] 0
+extra in dataset (dataset has, independent lacks): [] 0
+budget used 6783

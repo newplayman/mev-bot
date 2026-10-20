@@ -1,0 +1,20 @@
+{
+  "trigger_class": "HEALTHY_PRICE_UNCHANGED",
+  "tx_hash": "0x355451100e9a62bffaa0ee1c539efa69ed816b3c606dcea113842b8761f9db8a",
+  "receipt": {
+    "_rpc_error": {
+      "code": -32001,
+      "message": "You've reached the usage limit for your current plan. To continue with higher limits and uninterrupted access, please upgrade here: https://www.1rpc.io/#pricing"
+    }
+  },
+  "calls": {
+    "raw_liq_l_minus_1": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000014a04bb1cd34a470ea0000000000000000000000000000000000000000000000000000000000000000",
+    "raw_liq_l": {
+      "_rpc_error": {
+        "code": -32001,
+        "message": "You've reached the usage limit for your current plan. To continue with higher limits and uninterrupted access, please upgrade here: https://www.1rpc.io/#pricing"
+      }
+    },
+    "probes": []
+  }
+}

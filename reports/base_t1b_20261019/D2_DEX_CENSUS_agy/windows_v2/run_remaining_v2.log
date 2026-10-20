@@ -1,0 +1,177 @@
+[2026-10-20T09:55:36.435979] [START] 20261015_14 blocks 52641726..52643526 tag=burst
+  stage1 chunk 1/37 logs so far 4646
+  stage1 chunk 2/37 logs so far 9827
+  stage1 chunk 3/37 logs so far 16087
+  stage1 chunk 4/37 logs so far 23700
+  stage1 chunk 5/37 logs so far 29724
+  stage1 chunk 6/37 logs so far 36939
+  stage1 chunk 7/37 logs so far 49647
+  stage1 chunk 8/37 logs so far 56703
+  stage1 chunk 9/37 logs so far 60799
+  stage1 chunk 10/37 logs so far 65954
+  stage1 chunk 11/37 logs so far 70777
+  stage1 chunk 12/37 logs so far 75989
+  stage1 chunk 13/37 logs so far 80203
+  stage1 chunk 14/37 logs so far 83952
+  stage1 chunk 15/37 logs so far 87391
+  stage1 chunk 16/37 logs so far 91212
+  stage1 chunk 17/37 logs so far 94448
+  stage1 chunk 18/37 logs so far 97201
+  stage1 chunk 19/37 logs so far 102585
+  stage1 chunk 20/37 logs so far 105601
+  stage1 chunk 21/37 logs so far 110314
+  stage1 chunk 22/37 logs so far 113953
+  stage1 chunk 23/37 logs so far 117044
+  stage1 chunk 24/37 logs so far 123320
+  stage1 chunk 25/37 logs so far 128437
+  stage1 chunk 26/37 logs so far 134461
+  stage1 chunk 27/37 logs so far 139065
+  stage1 chunk 28/37 logs so far 142935
+  stage1 chunk 29/37 logs so far 147871
+  stage1 chunk 30/37 logs so far 155509
+  stage1 chunk 31/37 logs so far 159729
+  stage1 chunk 32/37 logs so far 163421
+  stage1 chunk 33/37 logs so far 168431
+  stage1 chunk 34/37 logs so far 172449
+  stage1 chunk 35/37 logs so far 178618
+  stage1 chunk 36/37 logs so far 182875
+  stage1 chunk 37/37 logs so far 182963
+  stage2 blocks 100/1794
+  stage2 blocks 200/1794
+  stage2 blocks 300/1794
+  stage2 blocks 400/1794
+  stage2 blocks 500/1794
+  stage2 blocks 600/1794
+  stage2 blocks 700/1794
+  stage2 blocks 800/1794
+  stage2 blocks 900/1794
+  stage2 blocks 1000/1794
+  stage2 blocks 1100/1794
+  stage2 blocks 1200/1794
+  stage2 blocks 1300/1794
+  stage2 blocks 1400/1794
+  stage2 blocks 1500/1794
+  stage2 blocks 1600/1794
+  stage2 blocks 1700/1794
+[2026-10-20T10:14:15.644923] [DONE] 20261015_14 1119s | candidates=23479 cyclic=4772 (clean n=4558) gross=$237.52 net=$100.88 | req(this run)=2944 v2bytes=51846905
+[2026-10-20T10:14:15.645622] [START] 20261015_18 blocks 52648926..52650726 tag=burst
+  stage1 chunk 1/37 logs so far 3575
+  stage1 chunk 2/37 logs so far 6252
+  stage1 chunk 3/37 logs so far 9010
+  stage1 chunk 4/37 logs so far 11510
+  stage1 chunk 5/37 logs so far 13872
+  stage1 chunk 6/37 logs so far 16299
+  stage1 chunk 7/37 logs so far 18429
+  stage1 chunk 8/37 logs so far 20488
+  stage1 chunk 9/37 logs so far 23513
+  stage1 chunk 10/37 logs so far 25982
+  stage1 chunk 11/37 logs so far 28102
+  stage1 chunk 12/37 logs so far 30213
+  stage1 chunk 13/37 logs so far 32724
+  stage1 chunk 14/37 logs so far 35489
+  stage1 chunk 15/37 logs so far 37677
+  stage1 chunk 16/37 logs so far 39879
+  stage1 chunk 17/37 logs so far 41976
+  stage1 chunk 18/37 logs so far 44328
+  stage1 chunk 19/37 logs so far 46908
+  stage1 chunk 20/37 logs so far 48753
+  stage1 chunk 21/37 logs so far 51459
+  stage1 chunk 22/37 logs so far 53410
+  stage1 chunk 23/37 logs so far 55403
+  stage1 chunk 24/37 logs so far 57167
+  stage1 chunk 25/37 logs so far 59141
+  stage1 chunk 26/37 logs so far 61021
+  stage1 chunk 27/37 logs so far 64360
+  stage1 chunk 28/37 logs so far 66671
+  stage1 chunk 29/37 logs so far 68560
+  stage1 chunk 30/37 logs so far 70728
+  stage1 chunk 31/37 logs so far 72593
+  stage1 chunk 32/37 logs so far 74311
+  stage1 chunk 33/37 logs so far 76245
+  stage1 chunk 34/37 logs so far 78175
+  stage1 chunk 35/37 logs so far 80085
+  stage1 chunk 36/37 logs so far 81883
+  stage1 chunk 37/37 logs so far 81910
+  stage2 blocks 100/1762
+  stage2 blocks 200/1762
+  stage2 blocks 300/1762
+  stage2 blocks 400/1762
+  stage2 blocks 500/1762
+  stage2 blocks 600/1762
+  stage2 blocks 700/1762
+  stage2 blocks 800/1762
+  stage2 blocks 900/1762
+  stage2 blocks 1000/1762
+  stage2 blocks 1100/1762
+  stage2 blocks 1200/1762
+  stage2 blocks 1300/1762
+  stage2 blocks 1400/1762
+  stage2 blocks 1500/1762
+  stage2 blocks 1600/1762
+  stage2 blocks 1700/1762
+[2026-10-20T10:30:08.595743] [DONE] 20261015_18 953s | candidates=9830 cyclic=1631 (clean n=1511) gross=$203.61 net=$125.30 | req(this run)=2640 v2bytes=80901003
+[2026-10-20T10:30:08.596092] [START] 20261015_22 blocks 52656126..52657926 tag=burst
+  stage1 chunk 1/37 logs so far 3173
+  stage1 chunk 2/37 logs so far 6350
+  stage1 chunk 3/37 logs so far 8335
+  stage1 chunk 4/37 logs so far 10421
+  stage1 chunk 5/37 logs so far 12735
+  stage1 chunk 6/37 logs so far 14841
+  stage1 chunk 7/37 logs so far 17386
+  stage1 chunk 8/37 logs so far 19129
+  stage1 chunk 9/37 logs so far 20660
+  stage1 chunk 10/37 logs so far 22403
+  stage1 chunk 11/37 logs so far 24301
+  stage1 chunk 12/37 logs so far 25915
+  stage1 chunk 13/37 logs so far 27501
+  stage1 chunk 14/37 logs so far 29386
+  stage1 chunk 15/37 logs so far 31374
+  stage1 chunk 16/37 logs so far 33407
+  stage1 chunk 17/37 logs so far 34848
+  stage1 chunk 18/37 logs so far 36425
+  stage1 chunk 19/37 logs so far 38262
+  stage1 chunk 20/37 logs so far 39918
+  stage1 chunk 21/37 logs so far 41443
+  stage1 chunk 22/37 logs so far 43017
+  stage1 chunk 23/37 logs so far 44960
+  stage1 chunk 24/37 logs so far 46739
+  stage1 chunk 25/37 logs so far 48500
+  stage1 chunk 26/37 logs so far 49965
+  stage1 chunk 27/37 logs so far 51399
+  stage1 chunk 28/37 logs so far 52911
+  stage1 chunk 29/37 logs so far 54344
+  stage1 chunk 30/37 logs so far 55969
+  stage1 chunk 31/37 logs so far 57453
+  stage1 chunk 32/37 logs so far 58950
+  stage1 chunk 33/37 logs so far 60571
+  stage1 chunk 34/37 logs so far 62163
+  stage1 chunk 35/37 logs so far 63331
+  stage1 chunk 36/37 logs so far 64666
+  stage1 chunk 37/37 logs so far 64677
+  stage2 blocks 100/1698
+  stage2 blocks 200/1698
+  stage2 blocks 300/1698
+  stage2 blocks 400/1698
+  stage2 blocks 500/1698
+  stage2 blocks 600/1698
+  stage2 blocks 700/1698
+  stage2 blocks 800/1698
+  stage2 blocks 900/1698
+  stage2 blocks 1000/1698
+  stage2 blocks 1100/1698
+  stage2 blocks 1200/1698
+  stage2 blocks 1300/1698
+  stage2 blocks 1400/1698
+  stage2 blocks 1500/1698
+  stage2 blocks 1600/1698
+[2026-10-20T10:44:01.459801] [DONE] 20261015_22 833s | candidates=7131 cyclic=914 (clean n=795) gross=$63.39 net=$41.11 | req(this run)=2286 v2bytes=101034711
+{
+  "finished_at": "2026-10-20T02:44:01.459955+00:00",
+  "windows": {
+    "20261015_14": "DONE",
+    "20261015_18": "DONE",
+    "20261015_22": "DONE"
+  },
+  "windows_v2_dir_bytes": 102674195,
+  "rpc_log_lines": 8187
+}

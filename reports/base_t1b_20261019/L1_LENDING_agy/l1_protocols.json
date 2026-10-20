@@ -1,0 +1,107 @@
+{
+  "chain": "base",
+  "time_window": {
+    "start_utc": "2026-09-20T00:00:00Z",
+    "end_utc": "2026-10-19T00:00:00Z",
+    "burst_days": ["2026-10-08", "2026-10-15"],
+    "calm_days_count": 27,
+    "burst_days_count": 2
+  },
+  "protocols": {
+    "Aave_v3": {
+      "verified_address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+      "address_provider": "0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64D",
+      "oracle_address": "0x2cc0fc26ed4563a5ce5e8bdcfe1a2878676ae156",
+      "oracle_type": "Chainlink DualAggregator SVR",
+      "oracle_type_and_version": "DualAggregator 1.0.0",
+      "is_svr": true,
+      "svr_evidence": "AaveOracle WETH source feed (0x9da00d23465282005db222a441a663ee7b9dfcc8) points to aggregator 0xd772f6d9b7a35cb96fddfe569964ab1c05017bf9 whose typeAndVersion() returns 'DualAggregator 1.0.0'. Top liquidations execute via Atlas 0x583dcfef0d240dc80753f0f0b26513fee27d9b77.",
+      "total_liquidations": 158,
+      "calm_liquidations": 118,
+      "burst_liquidations": 40,
+      "self_update_calm_count": 37,
+      "self_update_calm_net_usd": 8119.3005,
+      "pre_block_calm_count": 53,
+      "pre_block_calm_net_usd": -7.7740,
+      "pre_block_burst_count": 8,
+      "pre_block_burst_net_usd": 0.0201,
+      "pre_block_window_ge_2_calm_net_usd": -7.5685,
+      "pre_block_daily_net_usd": -0.2803,
+      "unique_liquidators": 33,
+      "top_liquidator_share": 0.146,
+      "verdict": "FAIL",
+      "decision": "CLOSE"
+    },
+    "Seamless": {
+      "verified_address": "0x8F44Fd754285aa6A2b8B9B97739B79746e0475a7",
+      "address_provider": "0x673752e5058d8e847c2a71bf6893fe03be4ea437",
+      "oracle_address": "0x2897825d1945df3324c4cf4b5aa2778ea0e80e3d",
+      "oracle_type": "Chainlink DualAggregator SVR (Mixed)",
+      "is_svr": true,
+      "total_liquidations": 18,
+      "calm_liquidations": 17,
+      "burst_liquidations": 1,
+      "pre_block_calm_count": 14,
+      "pre_block_calm_net_usd": 3.2710,
+      "pre_block_window_ge_2_calm_net_usd": -4.7599,
+      "pre_block_daily_net_usd": -0.1763,
+      "unique_liquidators": 7,
+      "top_liquidator_share": 0.333,
+      "verdict": "FAIL",
+      "decision": "CLOSE"
+    },
+    "Moonwell": {
+      "verified_address": "0xfBb21d0380beE3312B33c4353c8936a0F13EF26C",
+      "oracle_address": "0xec942be8a8114bfd0396a5052c36027f2ca6a9d0",
+      "oracle_type": "Chainlink Standard & Morpho Fallback",
+      "is_svr": false,
+      "total_liquidations": 58,
+      "calm_liquidations": 58,
+      "burst_liquidations": 0,
+      "pre_block_calm_count": 57,
+      "pre_block_calm_net_usd": 122.8522,
+      "same_block_push_calm_count": 1,
+      "same_block_push_calm_net_usd": 2783.4559,
+      "pre_block_window_ge_2_calm_net_usd": 61.7418,
+      "pre_block_daily_net_usd": 2.2867,
+      "unique_liquidators": 17,
+      "top_liquidator_share": 0.224,
+      "verdict": "FAIL",
+      "decision": "CLOSE"
+    },
+    "Compound_v3": {
+      "verified_addresses": [
+        "0xb125E6687d4313864e53df431d5425969c15Eb2F",
+        "0x46e6b214b524310239732D51387075E0e70970bf",
+        "0x9c4ec768c28520B50860ea7a15bd7213a9fF58bf"
+      ],
+      "oracle_type": "Chainlink Standard Feeds",
+      "is_svr": false,
+      "total_liquidations": 29,
+      "calm_liquidations": 9,
+      "burst_liquidations": 20,
+      "pre_block_calm_count": 7,
+      "pre_block_calm_net_usd": -0.0166,
+      "pre_block_window_ge_2_calm_net_usd": -0.0166,
+      "pre_block_daily_net_usd": -0.0006,
+      "unique_liquidators": 1,
+      "top_liquidator_share": 1.0,
+      "verdict": "FAIL",
+      "decision": "CLOSE"
+    },
+    "Fluid": {
+      "verified_address": "UNKNOWN",
+      "reason": "官方在 Base 上主要部署 DEX / Vault 协议，无传统借贷清算，30天清算为0",
+      "total_liquidations": 0,
+      "decision": "CLOSE"
+    },
+    "Euler_v2": {
+      "verified_address": "0x2517173e86c075053fb260ca34ec3b24651e7375",
+      "reason": "官方 EVaultFactory 在 Base 上 30 天清算事件为 0",
+      "total_liquidations": 0,
+      "decision": "CLOSE"
+    }
+  },
+  "overall_verdict": "CLOSE_ALL",
+  "overall_reason": "No protocol satisfies the non-speed criteria (window >= 2, calm net >= 150 USDC/day). Aave v3 is 99.7% dominated by SVR Atlas self-updates; Moonwell's pre-block opportunities yield only $2.29/day (dust accounts); Compound v3 has zero pre-block profit."
+}

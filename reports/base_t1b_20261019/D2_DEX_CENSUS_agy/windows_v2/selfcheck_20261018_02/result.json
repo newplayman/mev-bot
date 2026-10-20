@@ -1,0 +1,204 @@
+{
+  "chain": "base",
+  "chain_id": 8453,
+  "window": {
+    "from_block": 52749726,
+    "to_block": 52751526,
+    "blocks": 1801,
+    "from_utc": "2026-10-18 01:59:59Z",
+    "to_utc": "2026-10-18 02:59:59Z",
+    "seconds": 3600,
+    "price_utc": "2026-10-18 02:29:59Z"
+  },
+  "swap_logs": 60437,
+  "candidates": 20,
+  "cyclic": 20,
+  "cyclic_priced": 20,
+  "cyclic_unpriced": 0,
+  "cyclic_priced_suspect_excluded": 3,
+  "headline": {
+    "n": 17,
+    "gross_usd": 0.72,
+    "gas_usd": 0.21,
+    "net_usd": 0.51,
+    "net_positive_txs": 17
+  },
+  "distinct_bot_contracts": 9,
+  "distinct_eoas": 12,
+  "top1_share_gross": 0.34495375108586496,
+  "top1_share_txcount": 0.35294117647058826,
+  "priority_fee_ratio": {
+    "p25": 0.004803026098259647,
+    "p50_median": 0.12961619455632786,
+    "p75": 0.411819707235328
+  },
+  "total_fee_ratio": {
+    "p25": 0.3317494950624112,
+    "p50_median": 0.8420256871881826,
+    "p75": 0.9057506313736392
+  },
+  "same_block_trigger": {
+    "same_block_ratio": 0.85,
+    "evaluated_txs": 20
+  },
+  "revert_stats": {
+    "0xab1421625a836d5ef2e84dd40d7ccaf1e70a322c": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0xe27617bf2d2123737bb71822d9b4c559d11f74c2": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0xbe7f6ff2a978b89aeca44f0f466e9c71fb4c857d": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0xf2cd54c619830fb6722b7eb4a8ba25a2be95f619": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    }
+  },
+  "top_bots": [
+    {
+      "bot": "0xab1421625a836d5ef2e84dd40d7ccaf1e70a322c",
+      "cyclic_txs": 1,
+      "gross_usd": 0.25,
+      "gas_usd": 0.01,
+      "net_usd": 0.24,
+      "eoas": 1
+    },
+    {
+      "bot": "0xe27617bf2d2123737bb71822d9b4c559d11f74c2",
+      "cyclic_txs": 1,
+      "gross_usd": 0.15,
+      "gas_usd": 0.04,
+      "net_usd": 0.11,
+      "eoas": 1
+    },
+    {
+      "bot": "0xbe7f6ff2a978b89aeca44f0f466e9c71fb4c857d",
+      "cyclic_txs": 1,
+      "gross_usd": 0.13,
+      "gas_usd": 0.04,
+      "net_usd": 0.09,
+      "eoas": 1
+    },
+    {
+      "bot": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+      "cyclic_txs": 6,
+      "gross_usd": 0.08,
+      "gas_usd": 0.05,
+      "net_usd": 0.03,
+      "eoas": 2
+    },
+    {
+      "bot": "0xf2cd54c619830fb6722b7eb4a8ba25a2be95f619",
+      "cyclic_txs": 1,
+      "gross_usd": 0.05,
+      "gas_usd": 0.04,
+      "net_usd": 0.01,
+      "eoas": 1
+    },
+    {
+      "bot": "0x41c235c5055bd89b08898b3d3b4f4975dc42a61c",
+      "cyclic_txs": 1,
+      "gross_usd": 0.03,
+      "gas_usd": 0.01,
+      "net_usd": 0.02,
+      "eoas": 1
+    },
+    {
+      "bot": "0x563203867b12cf2405f415042db11f6fa9fb937b",
+      "cyclic_txs": 4,
+      "gross_usd": 0.02,
+      "gas_usd": 0.02,
+      "net_usd": 0.0,
+      "eoas": 2
+    },
+    {
+      "bot": "0x5a07e25d4fab8472bd257be91eaf13a7a16fb37b",
+      "cyclic_txs": 1,
+      "gross_usd": 0.01,
+      "gas_usd": 0.01,
+      "net_usd": 0.01,
+      "eoas": 1
+    },
+    {
+      "bot": "0xe4eac6027aabe094453b02401ef7c5b789439621",
+      "cyclic_txs": 1,
+      "gross_usd": 0.01,
+      "gas_usd": 0.0,
+      "net_usd": 0.0,
+      "eoas": 1
+    }
+  ],
+  "prices_used": {
+    "0x07b3d902783c3c12b077508c3b5c00113d1291d0": {
+      "price": 0.017941074319424287,
+      "decimals": 18,
+      "symbol": "XDP"
+    },
+    "0x4200000000000000000000000000000000000006": {
+      "price": 2411.0841952001156,
+      "decimals": 18,
+      "symbol": "WETH"
+    },
+    "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": {
+      "price": 0.999793155444242,
+      "decimals": 6,
+      "symbol": "USDC"
+    },
+    "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": {
+      "price": 81616.01597208154,
+      "decimals": 8,
+      "symbol": "cbBTC"
+    },
+    "__native__": {
+      "price": 2410.257626354436,
+      "decimals": null,
+      "symbol": "ETH"
+    }
+  },
+  "rpc_usage": {
+    "requests_made": 61,
+    "requests_this_window_run": 3,
+    "max_requests": 40000,
+    "endpoints": {
+      "base_official": {
+        "calls": 1,
+        "ok": 1
+      },
+      "base_pocket": {
+        "calls": 1,
+        "ok": 1
+      },
+      "base_drpc": {
+        "calls": 1,
+        "ok": 1
+      }
+    },
+    "dead_endpoints": {}
+  },
+  "v2_disk": {
+    "budget_bytes": 314572800,
+    "v2_total_bytes_after_this_window_run": 4034138,
+    "v2_bytes_charged_this_window_run": 247,
+    "non_candidate_receipts_dropped_in_memory": 0,
+    "candidate_receipts_persisted": 20
+  },
+  "v2_tx_lookup": {
+    "tx_body_null_retries": 0,
+    "tx_body_unresolved_after_all_endpoints": 0,
+    "native_in_excluded": 0
+  }
+}

@@ -1,0 +1,404 @@
+{
+  "chain": "base",
+  "chain_id": 8453,
+  "window": {
+    "from_block": 52771326,
+    "to_block": 52773126,
+    "blocks": 1801,
+    "from_utc": "2026-10-18 13:59:59Z",
+    "to_utc": "2026-10-18 14:59:59Z",
+    "seconds": 3600,
+    "price_utc": "2026-10-18 14:29:59Z"
+  },
+  "swap_logs": 107154,
+  "candidates": 13132,
+  "cyclic": 2693,
+  "cyclic_priced": 2685,
+  "cyclic_unpriced": 8,
+  "cyclic_priced_suspect_excluded": 141,
+  "headline": {
+    "n": 2544,
+    "gross_usd": 311.65,
+    "gas_usd": 120.64,
+    "net_usd": 191.01,
+    "net_positive_txs": 2412
+  },
+  "distinct_bot_contracts": 80,
+  "distinct_eoas": 525,
+  "top1_share_gross": 0.3301433573234311,
+  "top1_share_txcount": 0.2389937106918239,
+  "priority_fee_ratio": {
+    "p25": 0.00732232472143459,
+    "p50_median": 0.24586355462842585,
+    "p75": 0.5254567095649342
+  },
+  "total_fee_ratio": {
+    "p25": 0.5862712299692697,
+    "p50_median": 0.8761763204180353,
+    "p75": 0.9341696825729483
+  },
+  "same_block_trigger": {
+    "same_block_ratio": 0.7521399330107927,
+    "evaluated_txs": 2687
+  },
+  "revert_stats": {
+    "0x081bb4e566626da99f58ff9783d82514fd0ecf89": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0x913b87c7f2fc4fc76edaab8a7c5f5a4d4a1a35ed": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0x9ebd126f5c0de02c374686258e12390ce9114874": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0xda115438744673fa7a408ea8d0f498bf3be8a558": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0x62b073265203e0aec00977cada22d8bae5ccc8b7": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    }
+  },
+  "top_bots": [
+    {
+      "bot": "0x081bb4e566626da99f58ff9783d82514fd0ecf89",
+      "cyclic_txs": 26,
+      "gross_usd": 102.89,
+      "gas_usd": 20.23,
+      "net_usd": 82.66,
+      "eoas": 15
+    },
+    {
+      "bot": "0x913b87c7f2fc4fc76edaab8a7c5f5a4d4a1a35ed",
+      "cyclic_txs": 48,
+      "gross_usd": 58.52,
+      "gas_usd": 41.19,
+      "net_usd": 17.33,
+      "eoas": 40
+    },
+    {
+      "bot": "0x9ebd126f5c0de02c374686258e12390ce9114874",
+      "cyclic_txs": 56,
+      "gross_usd": 35.76,
+      "gas_usd": 6.45,
+      "net_usd": 29.31,
+      "eoas": 25
+    },
+    {
+      "bot": "0xda115438744673fa7a408ea8d0f498bf3be8a558",
+      "cyclic_txs": 33,
+      "gross_usd": 21.36,
+      "gas_usd": 3.57,
+      "net_usd": 17.79,
+      "eoas": 9
+    },
+    {
+      "bot": "0x62b073265203e0aec00977cada22d8bae5ccc8b7",
+      "cyclic_txs": 454,
+      "gross_usd": 12.5,
+      "gas_usd": 11.6,
+      "net_usd": 0.9,
+      "eoas": 30
+    },
+    {
+      "bot": "0x87a67c8054b7a867e1d89ce3e189f171c8b1f658",
+      "cyclic_txs": 6,
+      "gross_usd": 8.31,
+      "gas_usd": 0.33,
+      "net_usd": 7.98,
+      "eoas": 4
+    },
+    {
+      "bot": "0x5a07e25d4fab8472bd257be91eaf13a7a16fb37b",
+      "cyclic_txs": 116,
+      "gross_usd": 6.48,
+      "gas_usd": 2.37,
+      "net_usd": 4.11,
+      "eoas": 37
+    },
+    {
+      "bot": "0xbe7f6ff2a978b89aeca44f0f466e9c71fb4c857d",
+      "cyclic_txs": 18,
+      "gross_usd": 6.34,
+      "gas_usd": 2.4,
+      "net_usd": 3.94,
+      "eoas": 16
+    },
+    {
+      "bot": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+      "cyclic_txs": 442,
+      "gross_usd": 5.92,
+      "gas_usd": 3.89,
+      "net_usd": 2.03,
+      "eoas": 54
+    },
+    {
+      "bot": "0xe4063f8721ca935a195ba39889e8d42edc16e9a0",
+      "cyclic_txs": 15,
+      "gross_usd": 4.41,
+      "gas_usd": 0.83,
+      "net_usd": 3.58,
+      "eoas": 4
+    }
+  ],
+  "prices_used": {
+    "0x00309d634d11541b857f927be91ad2f0bd78894c": {
+      "price": 0.0016814176401647003,
+      "decimals": 18,
+      "symbol": "TEVA"
+    },
+    "0x07b3d902783c3c12b077508c3b5c00113d1291d0": {
+      "price": 0.018660825548137975,
+      "decimals": 18,
+      "symbol": "XDP"
+    },
+    "0x09f87f948c88848363b124c9099cbb58e4cc7cb6": {
+      "price": 0.0004605502730323179,
+      "decimals": 18,
+      "symbol": "MESSY"
+    },
+    "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b": {
+      "price": 0.6471328002683,
+      "decimals": 18,
+      "symbol": "VIRTUAL"
+    },
+    "0x102d758f688a4c1c5a80b116bd945d4455460282": {
+      "price": 0.9990525680421305,
+      "decimals": 6,
+      "symbol": "USDT0"
+    },
+    "0x13f4196cc779275888440b3000ae533bbbbc3166": {
+      "price": 189.39927135697562,
+      "decimals": 18,
+      "symbol": "AMKT"
+    },
+    "0x14d6c649292c5c9790c5196d1a9ea039307947a1": {
+      "price": 0.022014386052635122,
+      "decimals": 18,
+      "symbol": "GULD"
+    },
+    "0x1dd2d631c92b1acdfcdd51a0f7145a50130050c4": {
+      "price": 0.003954178511341727,
+      "decimals": 18,
+      "symbol": "ALB"
+    },
+    "0x22af33fe49fd1fa80c7149773dde5890d3c76f3b": {
+      "price": 0.0002994583804809542,
+      "decimals": 18,
+      "symbol": "BNKR"
+    },
+    "0x27f6c8289550fce67f6b50bed1f519966afe5287": {
+      "price": 1.3324850651540336,
+      "decimals": 18,
+      "symbol": "tGBP"
+    },
+    "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22": {
+      "price": 2727.5295331878347,
+      "decimals": 18,
+      "symbol": "cbETH"
+    },
+    "0x3055913c90fcc1a6ce9a358911721eeb942013a1": {
+      "price": 2.159600563646517,
+      "decimals": 18,
+      "symbol": "CAKE"
+    },
+    "0x311935cd80b76769bf2ecc9d8ab7635b2139cf82": {
+      "price": 102.6328958395523,
+      "decimals": 9,
+      "symbol": "SOL"
+    },
+    "0x3722264ab15a1dfce5a5af89e6547f7949a8aba3": {
+      "price": 5.132975771262344e-05,
+      "decimals": 18,
+      "symbol": "LFI"
+    },
+    "0x4200000000000000000000000000000000000006": {
+      "price": 2388.1656217167424,
+      "decimals": 18,
+      "symbol": "WETH"
+    },
+    "0x4798f71719c2ec8e405610f0f886692f97ef8453": {
+      "price": 0.00023765635150754198,
+      "decimals": 18,
+      "symbol": "NFTWIZ"
+    },
+    "0x50da645f148798f68ef2d7db7c1cb22a6819bb2c": {
+      "price": 0.35667082790303567,
+      "decimals": 8,
+      "symbol": "SPX"
+    },
+    "0x50f88fe97f72cd3e75b9eb4f747f59bceba80d59": {
+      "price": 0.0010601014368506044,
+      "decimals": 18,
+      "symbol": "jesse"
+    },
+    "0x532f27101965dd16442e59d40670faf5ebb142e4": {
+      "price": 0.004516612920435724,
+      "decimals": 18,
+      "symbol": "brett"
+    },
+    "0x54330d28ca3357f294334bdc454a032e7f353416": {
+      "price": 0.05324548117464971,
+      "decimals": 18,
+      "symbol": "OLAS"
+    },
+    "0x5d4d258144bc954aefc00ee6cbda0433b1b2dcd3": {
+      "price": 0.002255432025361088,
+      "decimals": 18,
+      "symbol": "VitaStem"
+    },
+    "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42": {
+      "price": 1.1224592548759125,
+      "decimals": 6,
+      "symbol": "EURC"
+    },
+    "0x64cc19a52f4d631ef5be07947caba14ae00c52eb": {
+      "price": 0.0011659395760302647,
+      "decimals": 18,
+      "symbol": "KIBBLE"
+    },
+    "0x6b2504a03ca4d43d0d73776f6ad46dab2f2a4cfd": {
+      "price": 0.010931116818439446,
+      "decimals": 18,
+      "symbol": "REI"
+    },
+    "0x7094c27f342dbadfbbed005b219431595e33b305": {
+      "price": 0.006518388296691887,
+      "decimals": 18,
+      "symbol": "QUICK"
+    },
+    "0x800822d361335b4d5f352dac293ca4128b5b605f": {
+      "price": 0.0061916159222247195,
+      "decimals": 18,
+      "symbol": "SYMM"
+    },
+    "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": {
+      "price": 0.9996280490523659,
+      "decimals": 6,
+      "symbol": "USDC"
+    },
+    "0x8bfac1b375bf2894d6f12fb2eb48b1c1a7916789": {
+      "price": 0.05312051724945663,
+      "decimals": 18,
+      "symbol": "MEY"
+    },
+    "0x940181a94a35a4569e4529a3cdfb74e38fd98631": {
+      "price": 0.8069803720751529,
+      "decimals": 18,
+      "symbol": "AERO"
+    },
+    "0xa69f80524381275a7ffdb3ae01c54150644c8792": {
+      "price": 0.003527115086888015,
+      "decimals": 18,
+      "symbol": "SUP"
+    },
+    "0xac1bd2486aaf3b5c0fc3fd868558b082a531b2b4": {
+      "price": 0.0001062751806552099,
+      "decimals": 18,
+      "symbol": "TOSHI"
+    },
+    "0xb095274743941e953c746f9c228da9c18bb6ec29": {
+      "price": 0.080301025806561,
+      "decimals": 18,
+      "symbol": "LAPTOP"
+    },
+    "0xb166e8b140d35d9d8226e40c09f757bac5a4d87d": {
+      "price": 0.018097868609299565,
+      "decimals": 18,
+      "symbol": "NPC"
+    },
+    "0xb2000000000000000000004884b426556b92883d": {
+      "price": 135.69842441186756,
+      "decimals": 8,
+      "symbol": "MSTRc"
+    },
+    "0xbf927b841994731c573bdf09ceb0c6b0aa887cdd": {
+      "price": 0.06675887185668311,
+      "decimals": 18,
+      "symbol": "VELVET"
+    },
+    "0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452": {
+      "price": 2977.544788982132,
+      "decimals": 18,
+      "symbol": "wstETH"
+    },
+    "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": {
+      "price": 81181.98522220757,
+      "decimals": 8,
+      "symbol": "cbBTC"
+    },
+    "0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca": {
+      "price": 0.9996374373298378,
+      "decimals": 6,
+      "symbol": "USDbC"
+    },
+    "0xdcf5130274753c8050ab061b1a1dcbf583f5bfd0": {
+      "price": 18.49094831208441,
+      "decimals": 18,
+      "symbol": "VCNT"
+    },
+    "0xe5020a6d073a794b6e7f05678707de47986fb0b6": {
+      "price": 0.9996365982319505,
+      "decimals": 18,
+      "symbol": "frxUSD"
+    },
+    "0xeb466342c4d449bc9f53a865d5cb90586f405215": {
+      "price": 0.9996767309056577,
+      "decimals": 6,
+      "symbol": "axlUSDC"
+    },
+    "0xed664536023d8e4b1640c394777d34abaff1df8f": {
+      "price": 0.578619493454186,
+      "decimals": 18,
+      "symbol": "POD"
+    },
+    "0xf7c1cefcf7e1dd8161e00099facd3e1db9e528ee": {
+      "price": 0.00013921393007070232,
+      "decimals": 18,
+      "symbol": "TOWER"
+    },
+    "0xfb5b41acdba20a3230f84be995173cfb98b8d6e7": {
+      "price": 212.9574715660773,
+      "decimals": 18,
+      "symbol": "wtNVDA"
+    },
+    "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2": {
+      "price": 0.9989849686750144,
+      "decimals": 6,
+      "symbol": "USDT"
+    },
+    "__native__": {
+      "price": 2387.305311103933,
+      "decimals": null,
+      "symbol": "ETH"
+    }
+  },
+  "rpc_usage": {
+    "requests_made": 5565,
+    "max_requests": 250000,
+    "endpoints": {
+      "base_official": {
+        "calls": 1819,
+        "ok": 1817,
+        "http429": 2
+      },
+      "base_pocket": {
+        "calls": 1892,
+        "ok": 1892
+      },
+      "base_drpc": {
+        "calls": 1854,
+        "ok": 1854
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+Topic 786: Weekly Governance Recaps
+Post: #137
+Date: 2026-09-21T14:24:38.606Z
+URL: https://forum.moonwell.fi/t/weekly-governance-recaps/786/137
+
+Weekly Governance Update: Week of Sep 14th, 2026
+No onchain proposals went up for a vote this week.
+Contributor Updates
+Forum post: [Anthias Labs] Weekly Market Updates
+Author: Anthias
+Summary: Anthias posted a weekly update on Thursday for the Moonwell markets covering the previous week (9/11/26 – 9/17/26).
+
+Base: Borrow caps remain at 0 across all markets, with utilization pinned at the cap on the stablecoin and ETH markets (USDC 100%, cbETH 100%, EURC 100%, USDS 100%). cbXRP supply is down -19%, AERO supply -10% (borrows -9%), WETH supply -7%, USDC supply and borrows each -4%. There were 31 liquidation events seizing ~$8,518 in collateral.
+OP Mainnet: wstETH supply is up +232% and WETH borrows +592% (utilization +673%), while DAI supply is down -21% (utilization rose to ~100%), VELO supply -20%, USDC borrows -19% (supply -7%), WETH supply -10%. There were 3 liquidation events seizing ~$153 in collateral.
+Ethereum: USDC supply is up +69% (borrows +73%) and USDT borrows +32%, while cbBTC supply is down -18%. There were no liquidations.
+
+…
+Forum post: Risk Parameter Recommendaitons
+Author: Anthias
+Summary: Anthias shared their risk parameter recommendations for Moonwell’s Core Markets, along with the conditions they would need to see before supporting the re-enabling of borrowing on Base.
+
+Base: WELL collateral factor was decreased to 55%, and MORPHO and AERO collateral factors were each decreased to 60%; all three reflect a more conservative stance on thinly-traded collateral assets following the MAMO incident.
+OP Mainnet: VELO collateral factor was decreased to 60% as an initial step toward reducing collateral exposure, citing limited secondary-market liquidity.
+
+Unlike a typical monthly update, this post also lays out why borrowing remains restricted on Base and what conditions would justify reopening: sustained liquidity in USDC and other stressed markets, and evidence that liquidations will function under stress. Anthias explains that reopening prematurely could allow withdrawal pressure in one market to consume liquidity in others, and notes that following MIP-X66’s interest rate updates, borrow APYs sit near 20% in the affected markets (~17.4% USDC, ~19.3% EURC), which is enough to encourage repayment without excessively growing unrecoverable balances.
+Upcoming Events in Governance
+Monthly Governance Call
+Look for the announcement of the next governance call here on the forums, on X, and on Discord.

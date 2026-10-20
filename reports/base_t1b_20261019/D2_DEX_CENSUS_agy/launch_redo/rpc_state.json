@@ -1,0 +1,100 @@
+{
+ "base_official": {
+  "dead": false,
+  "dead_reason": "",
+  "disabled": [],
+  "noarch": false,
+  "max_range": 2000,
+  "stats": {
+   "ok": 2,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  }
+ },
+ "base_drpc": {
+  "dead": false,
+  "dead_reason": "",
+  "disabled": [
+   "eth_getLogs"
+  ],
+  "noarch": false,
+  "max_range": 2000,
+  "stats": {
+   "ok": 2,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  }
+ },
+ "base_publicnode": {
+  "dead": true,
+  "dead_reason": "http 403",
+  "disabled": [],
+  "noarch": false,
+  "max_range": 2000,
+  "stats": {
+   "ok": 0,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  }
+ },
+ "base_blast": {
+  "dead": false,
+  "dead_reason": "",
+  "disabled": [
+   "eth_getBlockReceipts"
+  ],
+  "noarch": false,
+  "max_range": 10,
+  "stats": {
+   "ok": 2,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  }
+ },
+ "base_pocket": {
+  "dead": false,
+  "dead_reason": "",
+  "disabled": [
+   "eth_getTransactionByHash",
+   "eth_getTransactionReceipt"
+  ],
+  "noarch": true,
+  "max_range": 500,
+  "stats": {
+   "ok": 0,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  }
+ },
+ "base_tenderly": {
+  "dead": false,
+  "dead_reason": "",
+  "disabled": [],
+  "noarch": false,
+  "max_range": 1000,
+  "stats": {
+   "ok": 2,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  }
+ },
+ "base_nodies": {
+  "dead": true,
+  "dead_reason": "quota/auth: Method not available on this plan: eth_getBlockReceipts. Upgrade your subscripti",
+  "disabled": [],
+  "noarch": false,
+  "max_range": 50,
+  "stats": {
+   "ok": 0,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  }
+ }
+}

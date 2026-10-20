@@ -1,0 +1,239 @@
+{
+  "chain": "base",
+  "chain_id": 8453,
+  "window": {
+    "from_block": 52756926,
+    "to_block": 52758726,
+    "blocks": 1801,
+    "from_utc": "2026-10-18 05:59:59Z",
+    "to_utc": "2026-10-18 06:59:59Z",
+    "seconds": 3600,
+    "price_utc": "2026-10-18 06:29:59Z"
+  },
+  "swap_logs": 57183,
+  "candidates": 5937,
+  "cyclic": 1112,
+  "cyclic_priced": 1109,
+  "cyclic_unpriced": 3,
+  "cyclic_priced_suspect_excluded": 103,
+  "headline": {
+    "n": 1006,
+    "gross_usd": 70.69,
+    "gas_usd": 32.42,
+    "net_usd": 38.27,
+    "net_positive_txs": 939
+  },
+  "distinct_bot_contracts": 49,
+  "distinct_eoas": 260,
+  "top1_share_gross": 0.3042776057138335,
+  "top1_share_txcount": 0.38469184890656066,
+  "priority_fee_ratio": {
+    "p25": 0.14965078945028795,
+    "p50_median": 0.38343547706903003,
+    "p75": 0.6122264713907192
+  },
+  "total_fee_ratio": {
+    "p25": 0.6751691206377608,
+    "p50_median": 0.9297838644611445,
+    "p75": 0.9636380733038795
+  },
+  "same_block_trigger": {
+    "same_block_ratio": 0.8632246376811594,
+    "evaluated_txs": 1104
+  },
+  "revert_stats": {
+    "0x913b87c7f2fc4fc76edaab8a7c5f5a4d4a1a35ed": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0xcdd6953666a3780105b62672387e82029cdcd827": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0xf2cd54c619830fb6722b7eb4a8ba25a2be95f619": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0xa11361e3407026baf600fd4080d06becbf08514d": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    },
+    "0x9ebd126f5c0de02c374686258e12390ce9114874": {
+      "status": "UNKNOWN",
+      "reverted": "UNKNOWN",
+      "reverted_gas_usd": "UNKNOWN"
+    }
+  },
+  "top_bots": [
+    {
+      "bot": "0x913b87c7f2fc4fc76edaab8a7c5f5a4d4a1a35ed",
+      "cyclic_txs": 14,
+      "gross_usd": 21.51,
+      "gas_usd": 0.19,
+      "net_usd": 21.31,
+      "eoas": 14
+    },
+    {
+      "bot": "0xcdd6953666a3780105b62672387e82029cdcd827",
+      "cyclic_txs": 19,
+      "gross_usd": 6.34,
+      "gas_usd": 3.11,
+      "net_usd": 3.23,
+      "eoas": 13
+    },
+    {
+      "bot": "0xf2cd54c619830fb6722b7eb4a8ba25a2be95f619",
+      "cyclic_txs": 6,
+      "gross_usd": 5.13,
+      "gas_usd": 4.62,
+      "net_usd": 0.5,
+      "eoas": 2
+    },
+    {
+      "bot": "0xa11361e3407026baf600fd4080d06becbf08514d",
+      "cyclic_txs": 4,
+      "gross_usd": 4.34,
+      "gas_usd": 2.03,
+      "net_usd": 2.32,
+      "eoas": 4
+    },
+    {
+      "bot": "0x9ebd126f5c0de02c374686258e12390ce9114874",
+      "cyclic_txs": 22,
+      "gross_usd": 3.91,
+      "gas_usd": 2.83,
+      "net_usd": 1.07,
+      "eoas": 15
+    },
+    {
+      "bot": "0x4d4454cfaaa011cc3a8c3527a4d59430860c70e6",
+      "cyclic_txs": 387,
+      "gross_usd": 3.46,
+      "gas_usd": 3.1,
+      "net_usd": 0.36,
+      "eoas": 8
+    },
+    {
+      "bot": "0xda115438744673fa7a408ea8d0f498bf3be8a558",
+      "cyclic_txs": 19,
+      "gross_usd": 3.39,
+      "gas_usd": 3.92,
+      "net_usd": -0.53,
+      "eoas": 9
+    },
+    {
+      "bot": "0x6ab3c5290ca33ec661496a9eaf9a575bec219063",
+      "cyclic_txs": 1,
+      "gross_usd": 3.25,
+      "gas_usd": 1.77,
+      "net_usd": 1.48,
+      "eoas": 1
+    },
+    {
+      "bot": "0xd7b221746da52b97866a8056af349644d6b1f875",
+      "cyclic_txs": 1,
+      "gross_usd": 2.98,
+      "gas_usd": 1.7,
+      "net_usd": 1.27,
+      "eoas": 1
+    },
+    {
+      "bot": "0xbe7f6ff2a978b89aeca44f0f466e9c71fb4c857d",
+      "cyclic_txs": 9,
+      "gross_usd": 2.76,
+      "gas_usd": 0.92,
+      "net_usd": 1.83,
+      "eoas": 9
+    }
+  ],
+  "prices_used": {
+    "0x07b3d902783c3c12b077508c3b5c00113d1291d0": {
+      "price": 0.01792715083447964,
+      "decimals": 18,
+      "symbol": "XDP"
+    },
+    "0x09f87f948c88848363b124c9099cbb58e4cc7cb6": {
+      "price": 0.0004666034207387144,
+      "decimals": 18,
+      "symbol": "MESSY"
+    },
+    "0x4200000000000000000000000000000000000006": {
+      "price": 2410.044872793347,
+      "decimals": 18,
+      "symbol": "WETH"
+    },
+    "0x4ed4e862860bed51a9570b96d89af5e1b0efefed": {
+      "price": 0.0009769380414126922,
+      "decimals": 18,
+      "symbol": "DEGEN"
+    },
+    "0x50c5725949a6f0c72e6c4a641f24049a917db0cb": {
+      "price": 1.0002756415597693,
+      "decimals": 18,
+      "symbol": "DAI"
+    },
+    "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": {
+      "price": 0.9997760914502907,
+      "decimals": 6,
+      "symbol": "USDC"
+    },
+    "0x853a7c99227499dba9db8c3a02aa691afdebf841": {
+      "price": 0.014911862242294268,
+      "decimals": 18,
+      "symbol": "PLAY"
+    },
+    "0x940181a94a35a4569e4529a3cdfb74e38fd98631": {
+      "price": 0.8356243769656093,
+      "decimals": 18,
+      "symbol": "AERO"
+    },
+    "0x9eadbe35f3ee3bf3e28180070c429298a1b02f93": {
+      "price": 0.03352247593372537,
+      "decimals": 18,
+      "symbol": "LMTS"
+    },
+    "0xbaa5cc21fd487b8fcc2f632f3f4e8d37262a0842": {
+      "price": 2.400734371476639,
+      "decimals": 18,
+      "symbol": "MORPHO"
+    },
+    "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": {
+      "price": 81574.98295150611,
+      "decimals": 8,
+      "symbol": "cbBTC"
+    },
+    "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2": {
+      "price": 0.9991295589827376,
+      "decimals": 6,
+      "symbol": "USDT"
+    },
+    "__native__": {
+      "price": 2408.903851954004,
+      "decimals": null,
+      "symbol": "ETH"
+    }
+  },
+  "rpc_usage": {
+    "requests_made": 3489,
+    "max_requests": 250000,
+    "endpoints": {
+      "base_official": {
+        "calls": 1121,
+        "ok": 1119,
+        "http429": 2
+      },
+      "base_pocket": {
+        "calls": 1203,
+        "ok": 1203
+      },
+      "base_drpc": {
+        "calls": 1165,
+        "ok": 1165
+      }
+    }
+  }
+}

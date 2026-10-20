@@ -1,0 +1,22 @@
+Topic 786: Weekly Governance Recaps
+Post: #138
+Date: 2026-09-28T13:46:58.731Z
+URL: https://forum.moonwell.fi/t/weekly-governance-recaps/786/138
+
+Weekly Governance Update: Week of Sep 21st, 2026
+One onchain proposal went up for a vote this week.
+Proposals
+MIP-X68
+Summary: Submitted onchain on Wednesday, this proposal sought to implement the collateral factor reductions recommended by Anthias Labs on September 15, 2026 for WELL, MORPHO, and AERO on Base and VELO on OP Mainnet.
+Contributor Updates
+Forum post: [Anthias Labs] Weekly Market Updates
+Author: Anthias
+Summary: Anthias posted a weekly update on Thursday for the Moonwell markets covering the previous week.
+
+Base: Borrow caps remain at 0 across all markets, and utilization is at cap on stablecoin and ETH markets (USDC 100%, cbETH 100%, EURC 100%, USDS 100%). VVV supply is down -93%, cbBTC supply -14% (utilization +15%), AERO supply -7% (borrows -8%), USDC supply and borrows each -3%, and WETH borrows -3%. There were 86 liquidation events seizing ~$80,834 in collateral.
+OP Mainnet: OP borrows are down -34% (supply -5%), WETH borrows -29% (supply -3%), wstETH supply -23%, and USDT0 supply -10%, while USDC borrows are up +4%. There were 6 liquidation events seizing ~$1,292 in collateral.
+Ethereum: USDT supply is down -31% (borrows -18%, utilization +18%), cbBTC supply -19%, USDC borrows -6% (supply -2%), and WETH supply was flat. There were no liquidations.
+
+Upcoming Events in Governance
+Monthly Governance Call
+Look for the announcement of the next governance call here on the forums, on X, and on Discord.

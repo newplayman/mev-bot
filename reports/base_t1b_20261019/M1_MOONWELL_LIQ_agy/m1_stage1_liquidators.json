@@ -1,0 +1,1894 @@
+{
+  "summary": {
+    "total_liquidators": 54,
+    "total_txs": 437,
+    "calm_txs": 352,
+    "burst_txs": 85,
+    "total_repay_usd": 198932.514211,
+    "total_seized_usd": 218825.764993,
+    "total_net_est_usd": 18581.8838,
+    "total_net_liq_usd": 12017.1108,
+    "repay_diff_vs_input": 0.0
+  },
+  "liquidators": [
+    {
+      "liquidator": "0x3623c921bfd9d7e9d88e5cbb436b68be2c2bc0b7",
+      "is_contract": true,
+      "code_size_bytes": 11222,
+      "total_tx_count": 8,
+      "calm_tx_count": 3,
+      "burst_tx_count": 5,
+      "repay_usd_sum": 56977.083925,
+      "seized_usd_sum": 62674.792317,
+      "net_est_usd_sum": 5629.282,
+      "net_liq_usd_sum": 3749.0383,
+      "first_date": "2026-09-23",
+      "last_date": "2026-10-18",
+      "first_block": 51670276,
+      "last_block": 52784222,
+      "debt_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x17b480f20d681ed5bc3df94fc7ac9c19411ec355",
+          "current_nonce": 4294
+        },
+        {
+          "address": "0x4533d4261d333ab334bde739e8a0445591902678",
+          "current_nonce": 4032
+        },
+        {
+          "address": "0x916689783771898d2e2706c8b85a1df05a9bef05",
+          "current_nonce": 4292
+        },
+        {
+          "address": "0xc7914a6ff6092b0740685959453fbb1cec25303a",
+          "current_nonce": 4314
+        },
+        {
+          "address": "0xcbe8b450007e8fc63053fcd9cc530aa79289bbfe",
+          "current_nonce": 518
+        },
+        {
+          "address": "0xdc8f8bc8ad12dc712650379dc77c6595cbefa0a9",
+          "current_nonce": 4186
+        }
+      ]
+    },
+    {
+      "liquidator": "0xddcd62f4804fc8d549feb68c250b2ed7e37b873e",
+      "is_contract": false,
+      "code_size_bytes": 0,
+      "total_tx_count": 6,
+      "calm_tx_count": 1,
+      "burst_tx_count": 5,
+      "repay_usd_sum": 47097.164241,
+      "seized_usd_sum": 51806.88066,
+      "net_est_usd_sum": 4709.5955,
+      "net_liq_usd_sum": 3155.3891,
+      "first_date": "2026-10-13",
+      "last_date": "2026-10-15",
+      "first_block": 52537980,
+      "last_block": 52656415,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xddcd62f4804fc8d549feb68c250b2ed7e37b873e",
+          "current_nonce": 6646
+        }
+      ]
+    },
+    {
+      "liquidator": "0x0d9d7517fbfcd4a3a7b54f5267f45f6b98e9166d",
+      "is_contract": true,
+      "code_size_bytes": 23,
+      "total_tx_count": 4,
+      "calm_tx_count": 2,
+      "burst_tx_count": 2,
+      "repay_usd_sum": 46113.06572,
+      "seized_usd_sum": 50724.372288,
+      "net_est_usd_sum": 4611.2039,
+      "net_liq_usd_sum": 3089.4727,
+      "first_date": "2026-10-12",
+      "last_date": "2026-10-15",
+      "first_block": 52492025,
+      "last_block": 52650927,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x0d9d7517fbfcd4a3a7b54f5267f45f6b98e9166d",
+          "current_nonce": 33
+        }
+      ]
+    },
+    {
+      "liquidator": "0xda5953da8477e8b3a122540d460986c4f769bd80",
+      "is_contract": true,
+      "code_size_bytes": 23,
+      "total_tx_count": 4,
+      "calm_tx_count": 4,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 14627.622349,
+      "seized_usd_sum": 16090.384582,
+      "net_est_usd_sum": 734.6359,
+      "net_liq_usd_sum": 251.9243,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-28",
+      "first_block": 51646603,
+      "last_block": 51907886,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0xb4fb8fed5b3aaa8434f0b19b1b623d977e07e86d",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x0d35bdf9faa813ffe91bd6ca5b3d905b422a282b",
+          "current_nonce": 1928
+        }
+      ]
+    },
+    {
+      "liquidator": "0x605560b83f9d420bf914df2a408158d9354b80dd",
+      "is_contract": true,
+      "code_size_bytes": 11386,
+      "total_tx_count": 97,
+      "calm_tx_count": 72,
+      "burst_tx_count": 25,
+      "repay_usd_sum": 13110.055401,
+      "seized_usd_sum": 14421.060931,
+      "net_est_usd_sum": 992.5122,
+      "net_liq_usd_sum": 559.8803,
+      "first_date": "2026-10-07",
+      "last_date": "2026-10-18",
+      "first_block": 52312031,
+      "last_block": 52780851,
+      "debt_tokens": [
+        "0x10ff57877b79e9bd949b3815220ec87b9fc5d2ee",
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb6419c6c2e60c4025d6d06ee4f913ce89425a357",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x6308204872bdb7432df97b04b42443c714904f3e",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb6419c6c2e60c4025d6d06ee4f913ce89425a357",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x188491fd50f82c72e681413630fa981ec882cac0",
+          "current_nonce": 20
+        },
+        {
+          "address": "0x2d1879bb840338ee03635e56c4bcd25c92813018",
+          "current_nonce": 8
+        },
+        {
+          "address": "0x4c6b6234475c7907000b0748cca9e56003d14139",
+          "current_nonce": 945
+        },
+        {
+          "address": "0x54bc90eaf9f982e6e34e19951c988f9672caae7f",
+          "current_nonce": 32
+        },
+        {
+          "address": "0x63de0ac54b62e76bb85dbe583a3fcb051e76e9b6",
+          "current_nonce": 16
+        },
+        {
+          "address": "0x6eede3e3169945189094c73c5c85b97f6b22457b",
+          "current_nonce": 13
+        },
+        {
+          "address": "0xcb7ae61f54b62bf412940254cd0417b10f005d94",
+          "current_nonce": 41
+        },
+        {
+          "address": "0xd6f6e21ac58a7477a439d9b47ba3add0e10c0367",
+          "current_nonce": 14
+        },
+        {
+          "address": "0xdcb488371abd6aeb73cbe81448ac926325a87984",
+          "current_nonce": 21
+        }
+      ]
+    },
+    {
+      "liquidator": "0x122905f5958f9f20cc888b3f7e2ebefe81ac428e",
+      "is_contract": true,
+      "code_size_bytes": 13462,
+      "total_tx_count": 7,
+      "calm_tx_count": 6,
+      "burst_tx_count": 1,
+      "repay_usd_sum": 6045.730804,
+      "seized_usd_sum": 6650.303884,
+      "net_est_usd_sum": 600.0634,
+      "net_liq_usd_sum": 400.5542,
+      "first_date": "2026-09-22",
+      "last_date": "2026-10-15",
+      "first_block": 51664854,
+      "last_block": 52641031,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "collateral_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x19102947a344ab1119ece222fe5aa16c7d5bdb0c",
+          "current_nonce": 2377
+        },
+        {
+          "address": "0x1982a4851218b58c91e41b6c47a7f453fac1e1ec",
+          "current_nonce": 1892
+        }
+      ]
+    },
+    {
+      "liquidator": "0x14f528d0e17b23ab01eea24d3feeec966711c9e2",
+      "is_contract": true,
+      "code_size_bytes": 23400,
+      "total_tx_count": 5,
+      "calm_tx_count": 5,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 4460.802347,
+      "seized_usd_sum": 4906.882583,
+      "net_est_usd_sum": 441.0408,
+      "net_liq_usd_sum": 293.8343,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-22",
+      "first_block": 51664844,
+      "last_block": 51664844,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x80588095d8431dfeedd56bc57f5d62edf3389c47",
+          "current_nonce": 1131
+        }
+      ]
+    },
+    {
+      "liquidator": "0xfa35cf1acf6795e432cf06820605953b4a3e37e8",
+      "is_contract": true,
+      "code_size_bytes": 10896,
+      "total_tx_count": 43,
+      "calm_tx_count": 43,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 2209.357864,
+      "seized_usd_sum": 2430.293318,
+      "net_est_usd_sum": 199.0189,
+      "net_liq_usd_sum": 126.1105,
+      "first_date": "2026-09-22",
+      "last_date": "2026-10-02",
+      "first_block": 51640147,
+      "last_block": 52059231,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xcbe8b450007e8fc63053fcd9cc530aa79289bbfe",
+          "current_nonce": 518
+        }
+      ]
+    },
+    {
+      "liquidator": "0x4e9a9da3123c99cf203e1baabc974dba4c861ac7",
+      "is_contract": true,
+      "code_size_bytes": 24263,
+      "total_tx_count": 4,
+      "calm_tx_count": 4,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 2156.002947,
+      "seized_usd_sum": 2371.603241,
+      "net_est_usd_sum": 189.0789,
+      "net_liq_usd_sum": 117.9307,
+      "first_date": "2026-09-26",
+      "last_date": "2026-10-13",
+      "first_block": 51798632,
+      "last_block": 52531712,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x80588095d8431dfeedd56bc57f5d62edf3389c47",
+          "current_nonce": 1131
+        }
+      ]
+    },
+    {
+      "liquidator": "0x3f3d583bca01078464ab5a843bb932b8882a55eb",
+      "is_contract": true,
+      "code_size_bytes": 8524,
+      "total_tx_count": 3,
+      "calm_tx_count": 3,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 1136.315934,
+      "seized_usd_sum": 1249.947473,
+      "net_est_usd_sum": 86.0814,
+      "net_liq_usd_sum": 48.583,
+      "first_date": "2026-10-10",
+      "last_date": "2026-10-17",
+      "first_block": 52422266,
+      "last_block": 52735935,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x2fd3a8f9e52b113e51016755b61ac9d3d9ea6567",
+          "current_nonce": 3970
+        }
+      ]
+    },
+    {
+      "liquidator": "0xa00003b2e58e808bcb536041045a5d0f7750c777",
+      "is_contract": true,
+      "code_size_bytes": 8148,
+      "total_tx_count": 2,
+      "calm_tx_count": 2,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 737.252,
+      "seized_usd_sum": 810.977199,
+      "net_est_usd_sum": 40.5896,
+      "net_liq_usd_sum": 16.2603,
+      "first_date": "2026-09-26",
+      "last_date": "2026-09-26",
+      "first_block": 51825102,
+      "last_block": 51825111,
+      "debt_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xba3e10371ad70052648df21a1235be83b0abfb2a",
+          "current_nonce": 548
+        }
+      ]
+    },
+    {
+      "liquidator": "0x81d1eaaedc2c35db4e5a49667f72bfbd82011fb2",
+      "is_contract": false,
+      "code_size_bytes": 0,
+      "total_tx_count": 3,
+      "calm_tx_count": 3,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 679.923147,
+      "seized_usd_sum": 747.915461,
+      "net_est_usd_sum": 67.9388,
+      "net_liq_usd_sum": 45.5013,
+      "first_date": "2026-10-12",
+      "last_date": "2026-10-12",
+      "first_block": 52518079,
+      "last_block": 52518135,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x81d1eaaedc2c35db4e5a49667f72bfbd82011fb2",
+          "current_nonce": 180
+        }
+      ]
+    },
+    {
+      "liquidator": "0xf00003bf2dcfeb166e3dee7d0e0fff197cdfcabd",
+      "is_contract": true,
+      "code_size_bytes": 8148,
+      "total_tx_count": 3,
+      "calm_tx_count": 3,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 660.193949,
+      "seized_usd_sum": 726.213333,
+      "net_est_usd_sum": 41.6874,
+      "net_liq_usd_sum": 19.901,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-26",
+      "first_block": 51664845,
+      "last_block": 51825121,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xba3e10371ad70052648df21a1235be83b0abfb2a",
+          "current_nonce": 548
+        }
+      ]
+    },
+    {
+      "liquidator": "0x89d5388f301ce5ddcb332ff39e74518412333fec",
+      "is_contract": true,
+      "code_size_bytes": 23542,
+      "total_tx_count": 33,
+      "calm_tx_count": 28,
+      "burst_tx_count": 5,
+      "repay_usd_sum": 503.227491,
+      "seized_usd_sum": 553.550235,
+      "net_est_usd_sum": 44.5201,
+      "net_liq_usd_sum": 27.9136,
+      "first_date": "2026-10-04",
+      "last_date": "2026-10-17",
+      "first_block": 52184353,
+      "last_block": 52735942,
+      "debt_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x703843c3379b52f9ff486c9f5892218d2a065cc8",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0x73b06d8d18de422e269645eace15400de7462417",
+        "0x9a858ebff1beb0d3495bb0e2897c1528ed84a218",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976",
+        "0xfc41b49d064ac646015b459c522820db9472f4b5"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb6419c6c2e60c4025d6d06ee4f913ce89425a357",
+        "0xd64bcb70c613a6d1f4d7d57ba64bb4a0767a9682",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xfc41b49d064ac646015b459c522820db9472f4b5"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x16e475d9e1bbf0897a50c0ff2dea67fd484750fd",
+          "current_nonce": 57
+        },
+        {
+          "address": "0x27071f478d4961ddeeacfc2da8564751791a6831",
+          "current_nonce": 33
+        },
+        {
+          "address": "0x2eeb607d8e8c6a7379c9b5d69a71f49541be8873",
+          "current_nonce": 72
+        },
+        {
+          "address": "0x7aae97a156679fb9884243eef565b7e357a44dbc",
+          "current_nonce": 82
+        },
+        {
+          "address": "0x8eca5a844a3b801a35e0e6169c582dac7b9a11c0",
+          "current_nonce": 57
+        },
+        {
+          "address": "0xb0f7d4bf8b69429975834872922173f9d7ec9555",
+          "current_nonce": 105
+        },
+        {
+          "address": "0xbc76a30d67ebef5b8325e472d50211a72d10a9ad",
+          "current_nonce": 24
+        },
+        {
+          "address": "0xd6131668f0c0d8ae2d76a89e34c74d559fcd2a9b",
+          "current_nonce": 58
+        },
+        {
+          "address": "0xeafc089ee0d847c653104a08fd3b9e95d22f9bed",
+          "current_nonce": 61
+        },
+        {
+          "address": "0xfd7e5e138643ef1976edd0f6632bdef4599a5902",
+          "current_nonce": 63
+        }
+      ]
+    },
+    {
+      "liquidator": "0xc32596c9e5374be4f5f4d25ccd5bd54c4e0686ae",
+      "is_contract": true,
+      "code_size_bytes": 19381,
+      "total_tx_count": 4,
+      "calm_tx_count": 4,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 457.187271,
+      "seized_usd_sum": 502.905998,
+      "net_est_usd_sum": 25.8863,
+      "net_liq_usd_sum": 10.799,
+      "first_date": "2026-09-25",
+      "last_date": "2026-09-29",
+      "first_block": 51781571,
+      "last_block": 51960179,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x2746a9d240917286e88e51caf5fbb515f6aff1d2",
+          "current_nonce": 200
+        }
+      ]
+    },
+    {
+      "liquidator": "0xce88029d60c677cb2e9eef7c57b3de5f314cb9e0",
+      "is_contract": true,
+      "code_size_bytes": 11766,
+      "total_tx_count": 3,
+      "calm_tx_count": 3,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 399.051469,
+      "seized_usd_sum": 438.956615,
+      "net_est_usd_sum": 35.9507,
+      "net_liq_usd_sum": 22.7819,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-27",
+      "first_block": 51664844,
+      "last_block": 51855170,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "collateral_tokens": [
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x2d9ed6d8d95f6cb93905ae506e4e0300c5b200cf",
+          "current_nonce": 58
+        }
+      ]
+    },
+    {
+      "liquidator": "0x72066cca5d28cc1a6ad45c2e83aa071f8b18112d",
+      "is_contract": true,
+      "code_size_bytes": 8452,
+      "total_tx_count": 3,
+      "calm_tx_count": 3,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 329.520974,
+      "seized_usd_sum": 362.473038,
+      "net_est_usd_sum": 26.3134,
+      "net_liq_usd_sum": 15.4391,
+      "first_date": "2026-10-05",
+      "last_date": "2026-10-10",
+      "first_block": 52209562,
+      "last_block": 52442513,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xc2484f8107ed3f843e1fd1a733e680cb5db02a8a",
+          "current_nonce": 38
+        }
+      ]
+    },
+    {
+      "liquidator": "0x377750108fc8617d925eba8df7f014edad07afac",
+      "is_contract": true,
+      "code_size_bytes": 13358,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 248.550334,
+      "seized_usd_sum": 273.405367,
+      "net_est_usd_sum": 24.8119,
+      "net_liq_usd_sum": 16.6098,
+      "first_date": "2026-10-12",
+      "last_date": "2026-10-12",
+      "first_block": 52521236,
+      "last_block": 52521236,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x7b26446c4b419579c052305f12c97b02294eff26",
+          "current_nonce": 39
+        }
+      ]
+    },
+    {
+      "liquidator": "0x29c007c3c6336248dbd6a8df0111ca3789a5031a",
+      "is_contract": true,
+      "code_size_bytes": 13361,
+      "total_tx_count": 12,
+      "calm_tx_count": 10,
+      "burst_tx_count": 2,
+      "repay_usd_sum": 128.848445,
+      "seized_usd_sum": 141.733252,
+      "net_est_usd_sum": 10.4371,
+      "net_liq_usd_sum": 6.185,
+      "first_date": "2026-10-04",
+      "last_date": "2026-10-10",
+      "first_block": 52177585,
+      "last_block": 52430023,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xcbe8b450007e8fc63053fcd9cc530aa79289bbfe",
+          "current_nonce": 518
+        }
+      ]
+    },
+    {
+      "liquidator": "0x41ecc061fc6d5942dab902c563789904fe506a0f",
+      "is_contract": true,
+      "code_size_bytes": 12460,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 128.439715,
+      "seized_usd_sum": 141.283687,
+      "net_est_usd_sum": 12.8271,
+      "net_liq_usd_sum": 8.5886,
+      "first_date": "2026-09-30",
+      "last_date": "2026-09-30",
+      "first_block": 52000969,
+      "last_block": 52000969,
+      "debt_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x840cb31cb320dead3cefe003307d241ba9cf8e7d",
+          "current_nonce": 8
+        }
+      ]
+    },
+    {
+      "liquidator": "0x57da741ad933869cc9ebfb9668288053a0738f3c",
+      "is_contract": true,
+      "code_size_bytes": 11222,
+      "total_tx_count": 11,
+      "calm_tx_count": 2,
+      "burst_tx_count": 9,
+      "repay_usd_sum": 120.634194,
+      "seized_usd_sum": 132.697609,
+      "net_est_usd_sum": 10.7799,
+      "net_liq_usd_sum": 6.7991,
+      "first_date": "2026-10-07",
+      "last_date": "2026-10-15",
+      "first_block": 52302766,
+      "last_block": 52641511,
+      "debt_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x020cb976cc3c7d068778f7c846166ce67acebdef",
+          "current_nonce": 4098
+        },
+        {
+          "address": "0x1c4d726cd3d181a859533eb0242a5ca30cb29291",
+          "current_nonce": 4327
+        },
+        {
+          "address": "0x39937f3f83579aa34408127fc768fe4d95fbcba9",
+          "current_nonce": 4014
+        },
+        {
+          "address": "0x4533d4261d333ab334bde739e8a0445591902678",
+          "current_nonce": 4032
+        },
+        {
+          "address": "0x4c6b6234475c7907000b0748cca9e56003d14139",
+          "current_nonce": 945
+        },
+        {
+          "address": "0x85a8ce6a7bff2931f2c8f17f7ba6b82f1c6d2e54",
+          "current_nonce": 4177
+        },
+        {
+          "address": "0xb4a3c10c0b2f14e001c6d3b271a5c64c287472df",
+          "current_nonce": 16244
+        },
+        {
+          "address": "0xcbe8b450007e8fc63053fcd9cc530aa79289bbfe",
+          "current_nonce": 518
+        },
+        {
+          "address": "0xe6c296be05a885067012aafa982eeb59fbfb31bb",
+          "current_nonce": 32
+        },
+        {
+          "address": "0xfbf9c44c8541db18bd4ad6a4c21b99b9354b07c0",
+          "current_nonce": 4192
+        }
+      ]
+    },
+    {
+      "liquidator": "0xff0d3273d4d1e3f4e5020afb3d8e79a629d9d81b",
+      "is_contract": true,
+      "code_size_bytes": 8419,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 110.335017,
+      "seized_usd_sum": 121.368518,
+      "net_est_usd_sum": 8.5785,
+      "net_liq_usd_sum": 4.9374,
+      "first_date": "2026-09-28",
+      "last_date": "2026-09-28",
+      "first_block": 51912434,
+      "last_block": 51912434,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x2fd3a8f9e52b113e51016755b61ac9d3d9ea6567",
+          "current_nonce": 3970
+        }
+      ]
+    },
+    {
+      "liquidator": "0x3f50e78e1b735dfaba5e050631f412a467cda85e",
+      "is_contract": true,
+      "code_size_bytes": 14438,
+      "total_tx_count": 15,
+      "calm_tx_count": 15,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 95.046928,
+      "seized_usd_sum": 104.551621,
+      "net_est_usd_sum": 8.9521,
+      "net_liq_usd_sum": 5.8156,
+      "first_date": "2026-09-21",
+      "last_date": "2026-09-22",
+      "first_block": 51584638,
+      "last_block": 51664861,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x42f73e4a13f7ae53155a40d96c23c98df5e3f520",
+          "current_nonce": 46
+        }
+      ]
+    },
+    {
+      "liquidator": "0xc897063780acbd95ceef277490dfc026e1fba8ba",
+      "is_contract": true,
+      "code_size_bytes": 22448,
+      "total_tx_count": 18,
+      "calm_tx_count": 15,
+      "burst_tx_count": 3,
+      "repay_usd_sum": 45.207798,
+      "seized_usd_sum": 49.728578,
+      "net_est_usd_sum": 4.0604,
+      "net_liq_usd_sum": 2.5684,
+      "first_date": "2026-10-15",
+      "last_date": "2026-10-17",
+      "first_block": 52641511,
+      "last_block": 52737728,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x64d3b6941e91b51eb7763c447054d814bd376aad",
+          "current_nonce": 18
+        }
+      ]
+    },
+    {
+      "liquidator": "0x89b9d246c008aee905ea2b8abc3f9a1e3b987ed2",
+      "is_contract": true,
+      "code_size_bytes": 16268,
+      "total_tx_count": 1,
+      "calm_tx_count": 0,
+      "burst_tx_count": 1,
+      "repay_usd_sum": 43.861243,
+      "seized_usd_sum": 48.247367,
+      "net_est_usd_sum": 4.1561,
+      "net_liq_usd_sum": 2.7087,
+      "first_date": "2026-10-15",
+      "last_date": "2026-10-15",
+      "first_block": 52620815,
+      "last_block": 52620815,
+      "debt_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xb4a3c10c0b2f14e001c6d3b271a5c64c287472df",
+          "current_nonce": 16244
+        }
+      ]
+    },
+    {
+      "liquidator": "0xbebbe4daefada2a366ca0c5b8772af6989fec012",
+      "is_contract": true,
+      "code_size_bytes": 11044,
+      "total_tx_count": 10,
+      "calm_tx_count": 10,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 41.923969,
+      "seized_usd_sum": 46.11636,
+      "net_est_usd_sum": 3.3329,
+      "net_liq_usd_sum": 1.9492,
+      "first_date": "2026-10-01",
+      "last_date": "2026-10-18",
+      "first_block": 52047316,
+      "last_block": 52775459,
+      "debt_tokens": [
+        "0x10ff57877b79e9bd949b3815220ec87b9fc5d2ee",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "collateral_tokens": [
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x8de2f7d635527508ae32d27e57bb3f0471d040b3",
+          "current_nonce": 327
+        }
+      ]
+    },
+    {
+      "liquidator": "0xefc618b1ed83ab9d6497bd9f27712c0de6b759eb",
+      "is_contract": true,
+      "code_size_bytes": 8605,
+      "total_tx_count": 5,
+      "calm_tx_count": 5,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 37.760525,
+      "seized_usd_sum": 41.536577,
+      "net_est_usd_sum": 3.6729,
+      "net_liq_usd_sum": 2.4269,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-22",
+      "first_block": 51664845,
+      "last_block": 51664846,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xf4dbc469dcd490314921209dd306c03402ee11cb",
+          "current_nonce": 10108
+        }
+      ]
+    },
+    {
+      "liquidator": "0x77722eaf307f71240a247e367f557dc67c2f66ae",
+      "is_contract": true,
+      "code_size_bytes": 3383,
+      "total_tx_count": 4,
+      "calm_tx_count": 4,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 32.241697,
+      "seized_usd_sum": 35.465865,
+      "net_est_usd_sum": 2.7359,
+      "net_liq_usd_sum": 1.6719,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-28",
+      "first_block": 51664861,
+      "last_block": 51906774,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x08b8b9410cba313728d98488a84b90c89fd01a17",
+          "current_nonce": 2746
+        },
+        {
+          "address": "0xcfabc5486c1ac409e0784756841dc52762d17ee6",
+          "current_nonce": 595
+        },
+        {
+          "address": "0xf35445785ef0384310510d6f4977ffc49b72f8d3",
+          "current_nonce": 1365
+        }
+      ]
+    },
+    {
+      "liquidator": "0x704f3fb19a6d5d33605f95a7e0ceb532af6048a0",
+      "is_contract": true,
+      "code_size_bytes": 19381,
+      "total_tx_count": 16,
+      "calm_tx_count": 16,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 29.793784,
+      "seized_usd_sum": 32.773164,
+      "net_est_usd_sum": 2.0057,
+      "net_liq_usd_sum": 1.0226,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-22",
+      "first_block": 51664847,
+      "last_block": 51664916,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x2746a9d240917286e88e51caf5fbb515f6aff1d2",
+          "current_nonce": 200
+        }
+      ]
+    },
+    {
+      "liquidator": "0x57fceb8d14e546161ba664fba9451ea68188c27e",
+      "is_contract": true,
+      "code_size_bytes": 23686,
+      "total_tx_count": 5,
+      "calm_tx_count": 5,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 25.65766,
+      "seized_usd_sum": 28.223366,
+      "net_est_usd_sum": 2.3524,
+      "net_liq_usd_sum": 1.5057,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-28",
+      "first_block": 51664867,
+      "last_block": 51912436,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0x9a858ebff1beb0d3495bb0e2897c1528ed84a218"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x271381c423d07bfab0479af2be110262e8469d58",
+          "current_nonce": 6844
+        },
+        {
+          "address": "0x6ead1c4af1a3ec2c4c776728cf51e5bd56a9d3d1",
+          "current_nonce": 52
+        }
+      ]
+    },
+    {
+      "liquidator": "0x59d7e90b4490babf97c4da5ef64d0721082a8d02",
+      "is_contract": true,
+      "code_size_bytes": 13363,
+      "total_tx_count": 7,
+      "calm_tx_count": 7,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 21.347859,
+      "seized_usd_sum": 23.482575,
+      "net_est_usd_sum": 1.4868,
+      "net_liq_usd_sum": 0.7823,
+      "first_date": "2026-10-10",
+      "last_date": "2026-10-14",
+      "first_block": 52436924,
+      "last_block": 52593391,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xcbe8b450007e8fc63053fcd9cc530aa79289bbfe",
+          "current_nonce": 518
+        }
+      ]
+    },
+    {
+      "liquidator": "0x44ca44a667911240ad94c78345473491bffbf9cd",
+      "is_contract": true,
+      "code_size_bytes": 11091,
+      "total_tx_count": 9,
+      "calm_tx_count": 9,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 18.970279,
+      "seized_usd_sum": 20.867305,
+      "net_est_usd_sum": 1.7302,
+      "net_liq_usd_sum": 1.1042,
+      "first_date": "2026-10-07",
+      "last_date": "2026-10-07",
+      "first_block": 52302766,
+      "last_block": 52309383,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x4c6b6234475c7907000b0748cca9e56003d14139",
+          "current_nonce": 945
+        }
+      ]
+    },
+    {
+      "liquidator": "0xaf107694ddaf291e933b0d5d728168de887839da",
+      "is_contract": true,
+      "code_size_bytes": 13798,
+      "total_tx_count": 6,
+      "calm_tx_count": 6,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 16.769395,
+      "seized_usd_sum": 18.446333,
+      "net_est_usd_sum": 1.5088,
+      "net_liq_usd_sum": 0.9555,
+      "first_date": "2026-09-20",
+      "last_date": "2026-09-21",
+      "first_block": 51563435,
+      "last_block": 51616668,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xb6419c6c2e60c4025d6d06ee4f913ce89425a357"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xb6419c6c2e60c4025d6d06ee4f913ce89425a357",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xdeadb043eb4c89d81fb94bc56768f2533c81aef8",
+          "current_nonce": 5686
+        }
+      ]
+    },
+    {
+      "liquidator": "0x5ac9bc14376bf2727c6211960cf3cec1e2f295bd",
+      "is_contract": true,
+      "code_size_bytes": 16893,
+      "total_tx_count": 6,
+      "calm_tx_count": 4,
+      "burst_tx_count": 2,
+      "repay_usd_sum": 16.581354,
+      "seized_usd_sum": 18.239491,
+      "net_est_usd_sum": 0.9711,
+      "net_liq_usd_sum": 0.424,
+      "first_date": "2026-10-12",
+      "last_date": "2026-10-18",
+      "first_block": 52526107,
+      "last_block": 52756089,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0x73b06d8d18de422e269645eace15400de7462417",
+        "0x9a858ebff1beb0d3495bb0e2897c1528ed84a218",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73b06d8d18de422e269645eace15400de7462417",
+        "0xb4fb8fed5b3aaa8434f0b19b1b623d977e07e86d",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xd9fffdf0c4b18fb7e225da15b2af9f88e55676c3",
+          "current_nonce": 462
+        }
+      ]
+    },
+    {
+      "liquidator": "0xdfde8c061838c37b940a2a1d11a1816419162c8c",
+      "is_contract": true,
+      "code_size_bytes": 23,
+      "total_tx_count": 4,
+      "calm_tx_count": 4,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 16.367934,
+      "seized_usd_sum": 18.004727,
+      "net_est_usd_sum": 1.579,
+      "net_liq_usd_sum": 1.039,
+      "first_date": "2026-09-29",
+      "last_date": "2026-09-30",
+      "first_block": 51953126,
+      "last_block": 51978604,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xdfde8c061838c37b940a2a1d11a1816419162c8c",
+          "current_nonce": 474
+        }
+      ]
+    },
+    {
+      "liquidator": "0x514f5204190a1181287e3279248b56b541b494d5",
+      "is_contract": false,
+      "code_size_bytes": 0,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 10.0,
+      "seized_usd_sum": 11.0,
+      "net_est_usd_sum": 0.9458,
+      "net_liq_usd_sum": 0.6158,
+      "first_date": "2026-09-27",
+      "last_date": "2026-09-27",
+      "first_block": 51859395,
+      "last_block": 51859395,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x514f5204190a1181287e3279248b56b541b494d5",
+          "current_nonce": 3
+        }
+      ]
+    },
+    {
+      "liquidator": "0xfdc8c7f265c91d50a748fb872be7077e6fa422e5",
+      "is_contract": true,
+      "code_size_bytes": 3437,
+      "total_tx_count": 2,
+      "calm_tx_count": 2,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 9.480766,
+      "seized_usd_sum": 10.428843,
+      "net_est_usd_sum": 0.7903,
+      "net_liq_usd_sum": 0.4774,
+      "first_date": "2026-10-04",
+      "last_date": "2026-10-06",
+      "first_block": 52142919,
+      "last_block": 52255756,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xcfabc5486c1ac409e0784756841dc52762d17ee6",
+          "current_nonce": 595
+        },
+        {
+          "address": "0xf35445785ef0384310510d6f4977ffc49b72f8d3",
+          "current_nonce": 1365
+        }
+      ]
+    },
+    {
+      "liquidator": "0x605f14438a6b44a78975fa6bec37f041687a8bae",
+      "is_contract": true,
+      "code_size_bytes": 11222,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 6.776861,
+      "seized_usd_sum": 7.454547,
+      "net_est_usd_sum": 0.651,
+      "net_liq_usd_sum": 0.4274,
+      "first_date": "2026-10-14",
+      "last_date": "2026-10-14",
+      "first_block": 52591002,
+      "last_block": 52591002,
+      "debt_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xf35445785ef0384310510d6f4977ffc49b72f8d3",
+          "current_nonce": 1365
+        }
+      ]
+    },
+    {
+      "liquidator": "0x8407699e359ae158bd7ec0668600cc19a79f17c3",
+      "is_contract": true,
+      "code_size_bytes": 23,
+      "total_tx_count": 5,
+      "calm_tx_count": 5,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 5.674715,
+      "seized_usd_sum": 6.242188,
+      "net_est_usd_sum": 0.3773,
+      "net_liq_usd_sum": 0.19,
+      "first_date": "2026-09-25",
+      "last_date": "2026-10-01",
+      "first_block": 51776263,
+      "last_block": 52039743,
+      "debt_tokens": [
+        "0x10ff57877b79e9bd949b3815220ec87b9fc5d2ee",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0x6308204872bdb7432df97b04b42443c714904f3e",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x3675abef47fd08915031a1f924cb7f253df51278",
+          "current_nonce": 4461632
+        },
+        {
+          "address": "0x53881155498cae8660195670591f1e23ae81431f",
+          "current_nonce": 11556000
+        }
+      ]
+    },
+    {
+      "liquidator": "0x41c19396cf31b68878fade8d75244ec9492f5f1e",
+      "is_contract": true,
+      "code_size_bytes": 23702,
+      "total_tx_count": 6,
+      "calm_tx_count": 6,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 4.750518,
+      "seized_usd_sum": 5.225558,
+      "net_est_usd_sum": 0.3137,
+      "net_liq_usd_sum": 0.1568,
+      "first_date": "2026-09-27",
+      "last_date": "2026-10-17",
+      "first_block": 51872668,
+      "last_block": 52735958,
+      "debt_tokens": [
+        "0x10ff57877b79e9bd949b3815220ec87b9fc5d2ee",
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x152cf7c3f12ff2581ea9c0221a78ac122bd2a482",
+          "current_nonce": 22781
+        }
+      ]
+    },
+    {
+      "liquidator": "0xe24fc6787e3372284df043156f6e763841915e56",
+      "is_contract": true,
+      "code_size_bytes": 16258,
+      "total_tx_count": 5,
+      "calm_tx_count": 5,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 4.572441,
+      "seized_usd_sum": 5.029686,
+      "net_est_usd_sum": 0.3433,
+      "net_liq_usd_sum": 0.1923,
+      "first_date": "2026-09-26",
+      "last_date": "2026-10-18",
+      "first_block": 51831011,
+      "last_block": 52770435,
+      "debt_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x42f73e4a13f7ae53155a40d96c23c98df5e3f520",
+          "current_nonce": 46
+        }
+      ]
+    },
+    {
+      "liquidator": "0x827a93f17704458f35c85cca4e330093d37a2c00",
+      "is_contract": true,
+      "code_size_bytes": 16097,
+      "total_tx_count": 2,
+      "calm_tx_count": 2,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 4.505099,
+      "seized_usd_sum": 4.955609,
+      "net_est_usd_sum": 0.182,
+      "net_liq_usd_sum": 0.0334,
+      "first_date": "2026-09-28",
+      "last_date": "2026-09-28",
+      "first_block": 51912435,
+      "last_block": 51912435,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1"
+      ],
+      "collateral_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x084f0aad6506ebff6c20f89985be69982e0dad00",
+          "current_nonce": 77388
+        }
+      ]
+    },
+    {
+      "liquidator": "0x93cf1a1ad04e19938f75a17b7285ca7a19a61218",
+      "is_contract": true,
+      "code_size_bytes": 16191,
+      "total_tx_count": 5,
+      "calm_tx_count": 5,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 2.240741,
+      "seized_usd_sum": 2.464815,
+      "net_est_usd_sum": 0.1398,
+      "net_liq_usd_sum": 0.0658,
+      "first_date": "2026-09-25",
+      "last_date": "2026-10-01",
+      "first_block": 51772751,
+      "last_block": 52041848,
+      "debt_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x175cd3bdaa8e755e603348d671f8c794e76e5983",
+          "current_nonce": 493
+        }
+      ]
+    },
+    {
+      "liquidator": "0xd2f6da0993f76f2e88dc2a5a7da9c109a98dcb94",
+      "is_contract": true,
+      "code_size_bytes": 16481,
+      "total_tx_count": 2,
+      "calm_tx_count": 2,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 1.999281,
+      "seized_usd_sum": 2.199209,
+      "net_est_usd_sum": 0.151,
+      "net_liq_usd_sum": 0.085,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-22",
+      "first_block": 51664936,
+      "last_block": 51664954,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x703843c3379b52f9ff486c9f5892218d2a065cc8"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xaf2219e9ef58c1277511c9282e546d33b8193292",
+          "current_nonce": 18
+        }
+      ]
+    },
+    {
+      "liquidator": "0xee9368ffccabb873df81326c630ec53d5a19d8e1",
+      "is_contract": true,
+      "code_size_bytes": 8512,
+      "total_tx_count": 3,
+      "calm_tx_count": 3,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 1.020294,
+      "seized_usd_sum": 1.122324,
+      "net_est_usd_sum": 0.0464,
+      "net_liq_usd_sum": 0.0128,
+      "first_date": "2026-10-07",
+      "last_date": "2026-10-07",
+      "first_block": 52289173,
+      "last_block": 52289831,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x4c6b6234475c7907000b0748cca9e56003d14139",
+          "current_nonce": 945
+        }
+      ]
+    },
+    {
+      "liquidator": "0x83557c6d286553ad103bb08f0c04ec25724c0e06",
+      "is_contract": true,
+      "code_size_bytes": 17738,
+      "total_tx_count": 8,
+      "calm_tx_count": 6,
+      "burst_tx_count": 2,
+      "repay_usd_sum": 0.994589,
+      "seized_usd_sum": 1.094073,
+      "net_est_usd_sum": -0.8343,
+      "net_liq_usd_sum": -0.867,
+      "first_date": "2026-10-13",
+      "last_date": "2026-10-15",
+      "first_block": 52531713,
+      "last_block": 52641556,
+      "debt_tokens": [
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0xb4fb8fed5b3aaa8434f0b19b1b623d977e07e86d",
+        "0xb8051464c8c92209c92f3a4cd9c73746c4c3cfb3",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64",
+        "0xf877acafa28c19b96727966690b2f44d35ad5976"
+      ],
+      "collateral_tokens": [
+        "0x10ff57877b79e9bd949b3815220ec87b9fc5d2ee",
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x3ded5ccc6c29bbc2d4ebac1992ae5f4a13a55460",
+          "current_nonce": 35
+        },
+        {
+          "address": "0xe6c296be05a885067012aafa982eeb59fbfb31bb",
+          "current_nonce": 32
+        }
+      ]
+    },
+    {
+      "liquidator": "0x86001a61fdb019ab00faccaa355794b56b9919ca",
+      "is_contract": true,
+      "code_size_bytes": 17872,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 0.907255,
+      "seized_usd_sum": 0.99798,
+      "net_est_usd_sum": 0.0768,
+      "net_liq_usd_sum": 0.0469,
+      "first_date": "2026-09-28",
+      "last_date": "2026-09-28",
+      "first_block": 51912478,
+      "last_block": 51912478,
+      "debt_tokens": [
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1"
+      ],
+      "collateral_tokens": [
+        "0xdc7810b47eaab250de623f0ee07764afa5f71ed1"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xd86cf19153a35aab5850367d78ff954c6d6f86cc",
+          "current_nonce": 441
+        }
+      ]
+    },
+    {
+      "liquidator": "0x55bff76ce9cfd59b11f482e4812259676f40c409",
+      "is_contract": true,
+      "code_size_bytes": 15803,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 0.740027,
+      "seized_usd_sum": 0.81403,
+      "net_est_usd_sum": 0.0484,
+      "net_liq_usd_sum": 0.024,
+      "first_date": "2026-10-03",
+      "last_date": "2026-10-03",
+      "first_block": 52138099,
+      "last_block": 52138099,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x81d1eaaedc2c35db4e5a49667f72bfbd82011fb2",
+          "current_nonce": 180
+        }
+      ]
+    },
+    {
+      "liquidator": "0x9d722bb5bfce887b0fbd8cf1a18d5c2d29bc0355",
+      "is_contract": true,
+      "code_size_bytes": 8019,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 0.377345,
+      "seized_usd_sum": 0.415079,
+      "net_est_usd_sum": 0.0214,
+      "net_liq_usd_sum": 0.0089,
+      "first_date": "2026-10-05",
+      "last_date": "2026-10-05",
+      "first_block": 52205354,
+      "last_block": 52205354,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x4c6b6234475c7907000b0748cca9e56003d14139",
+          "current_nonce": 945
+        }
+      ]
+    },
+    {
+      "liquidator": "0x6ca955f5ebf528c425c3423cb3268be9ce9d1912",
+      "is_contract": true,
+      "code_size_bytes": 130,
+      "total_tx_count": 22,
+      "calm_tx_count": 2,
+      "burst_tx_count": 20,
+      "repay_usd_sum": 0.314643,
+      "seized_usd_sum": 0.346096,
+      "net_est_usd_sum": -1.0551,
+      "net_liq_usd_sum": -1.0655,
+      "first_date": "2026-09-26",
+      "last_date": "2026-10-17",
+      "first_block": 51821066,
+      "last_block": 52724011,
+      "debt_tokens": [
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6",
+        "0xb682c840b5f4fc58b20769e691a6fa1305a501a2",
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5",
+        "0x627fe393bc6edda28e99ae648fd6ff362514304b",
+        "0x628ff693426583d9a7fb391e54366292f509d457",
+        "0x73902f619ceb9b31fd8efecf435cbdf89e369ba6"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x020cb976cc3c7d068778f7c846166ce67acebdef",
+          "current_nonce": 4098
+        },
+        {
+          "address": "0x122ab8c4b97b367f918fe8c728fc8c0ac4c2b8fc",
+          "current_nonce": 4703
+        },
+        {
+          "address": "0x1c4d726cd3d181a859533eb0242a5ca30cb29291",
+          "current_nonce": 4327
+        },
+        {
+          "address": "0x39937f3f83579aa34408127fc768fe4d95fbcba9",
+          "current_nonce": 4014
+        },
+        {
+          "address": "0x46bd4303e84fc4af20b3ac809d3f40c5ccd02473",
+          "current_nonce": 4261
+        },
+        {
+          "address": "0x48e2a7eaf3713999bb43603f755918ad1816c998",
+          "current_nonce": 4108
+        },
+        {
+          "address": "0x58629a0ab4f57b7a75ada39c901c43e0f088248e",
+          "current_nonce": 4330
+        },
+        {
+          "address": "0x85a8ce6a7bff2931f2c8f17f7ba6b82f1c6d2e54",
+          "current_nonce": 4177
+        },
+        {
+          "address": "0x916689783771898d2e2706c8b85a1df05a9bef05",
+          "current_nonce": 4292
+        },
+        {
+          "address": "0x9caf4eff2f0a6ea047dc839a25271180d2ddf6bb",
+          "current_nonce": 4285
+        },
+        {
+          "address": "0xdc8f8bc8ad12dc712650379dc77c6595cbefa0a9",
+          "current_nonce": 4186
+        },
+        {
+          "address": "0xf4f1adc191fabff170459ae4a0f56ef1b5a428d0",
+          "current_nonce": 4288
+        },
+        {
+          "address": "0xfbf9c44c8541db18bd4ad6a4c21b99b9354b07c0",
+          "current_nonce": 4192
+        }
+      ]
+    },
+    {
+      "liquidator": "0xc19b9ff59e445e267283ca6618ea647268f200b0",
+      "is_contract": true,
+      "code_size_bytes": 11222,
+      "total_tx_count": 4,
+      "calm_tx_count": 1,
+      "burst_tx_count": 3,
+      "repay_usd_sum": 0.135823,
+      "seized_usd_sum": 0.149404,
+      "net_est_usd_sum": -1.591,
+      "net_liq_usd_sum": -1.5955,
+      "first_date": "2026-10-08",
+      "last_date": "2026-10-13",
+      "first_block": 52338906,
+      "last_block": 52531712,
+      "debt_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "collateral_tokens": [
+        "0xde8df9d942d78ede3ca06e60712582f79cfffc64"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x122ab8c4b97b367f918fe8c728fc8c0ac4c2b8fc",
+          "current_nonce": 4703
+        },
+        {
+          "address": "0x39937f3f83579aa34408127fc768fe4d95fbcba9",
+          "current_nonce": 4014
+        },
+        {
+          "address": "0x80588095d8431dfeedd56bc57f5d62edf3389c47",
+          "current_nonce": 1131
+        },
+        {
+          "address": "0x85a8ce6a7bff2931f2c8f17f7ba6b82f1c6d2e54",
+          "current_nonce": 4177
+        }
+      ]
+    },
+    {
+      "liquidator": "0xb669ce0fbdb9ffe13fc663ece71edc1ef39cdae0",
+      "is_contract": true,
+      "code_size_bytes": 22235,
+      "total_tx_count": 2,
+      "calm_tx_count": 2,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 0.069901,
+      "seized_usd_sum": 0.076891,
+      "net_est_usd_sum": -0.058,
+      "net_liq_usd_sum": -0.0603,
+      "first_date": "2026-09-22",
+      "last_date": "2026-09-22",
+      "first_block": 51664845,
+      "last_block": 51664847,
+      "debt_tokens": [
+        "0x628ff693426583d9a7fb391e54366292f509d457"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xf582cde43d0e0cef7d1cf8c684885fda7b48cedb",
+          "current_nonce": 1472
+        }
+      ]
+    },
+    {
+      "liquidator": "0xdeadb043eb4c89d81fb94bc56768f2533c81aef8",
+      "is_contract": false,
+      "code_size_bytes": 0,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 0.029445,
+      "seized_usd_sum": 0.032389,
+      "net_est_usd_sum": -0.0135,
+      "net_liq_usd_sum": -0.0145,
+      "first_date": "2026-09-20",
+      "last_date": "2026-09-20",
+      "first_block": 51543003,
+      "last_block": 51543003,
+      "debt_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0xdeadb043eb4c89d81fb94bc56768f2533c81aef8",
+          "current_nonce": 5686
+        }
+      ]
+    },
+    {
+      "liquidator": "0xb7967d184907737a955f39a8067bc1a0cc313292",
+      "is_contract": true,
+      "code_size_bytes": 11222,
+      "total_tx_count": 1,
+      "calm_tx_count": 1,
+      "burst_tx_count": 0,
+      "repay_usd_sum": 0.028504,
+      "seized_usd_sum": 0.031354,
+      "net_est_usd_sum": -0.0295,
+      "net_liq_usd_sum": -0.0304,
+      "first_date": "2026-09-20",
+      "last_date": "2026-09-20",
+      "first_block": 51576078,
+      "last_block": 51576078,
+      "debt_tokens": [
+        "0x3bf93770f2d4a794c3d9ebefbaebae2a8f09a5e5"
+      ],
+      "collateral_tokens": [
+        "0xedc817a28e8b93b03976fbd4a3ddbc9f7d176c22"
+      ],
+      "tx_from_list": [
+        {
+          "address": "0x735ef66f7ad2b1185d53649b5b7eac8fa7e0b0a6",
+          "current_nonce": 4398
+        }
+      ]
+    }
+  ]
+}

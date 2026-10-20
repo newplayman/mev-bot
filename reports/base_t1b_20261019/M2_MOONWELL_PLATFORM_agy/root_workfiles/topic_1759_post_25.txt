@@ -1,0 +1,421 @@
+Topic 1759: [Anthias Labs] - Risk Parameter Recommendations
+Post: #25
+Date: 2026-10-15T18:27:50.545Z
+URL: https://forum.moonwell.fi/t/anthias-labs-risk-parameter-recommendations/1759/25
+
+[Anthias Labs] Risk Parameter Recommendations (10/15/26)
+Anthias Labs proposes the following parameter changes for Moonwell Core markets on Base. For more information on current parameters, please refer to our monitoring dashboard.
+Base
+Summary
+Risk Parameters
+
+
+
+
+Parameters
+Current Value
+Recommended Value
+
+
+
+
+MORPHO Reserve factor
+35%
+99%
+
+
+AERO Supply Cap
+20M
+1 wei
+
+
+AERO Collateral Factor
+60%
+58%
+
+
+WELL Collateral Factor
+45%
+35%
+
+
+VIRTUAL Collateral Factor
+55%
+50%
+
+
+wrsETH Collateral Factor
+42%
+35%
+
+
+
+IR Parameters
+
+
+
+
+MORPHO IR Parameters
+Current Value
+Recommended Value
+
+
+
+
+Base
+0
+0.01
+
+
+Kink
+0.45
+0
+
+
+Multiplier
+0.23
+0
+
+
+Jump Multiplier
+0.23
+0
+
+
+
+Estimated borrower impact
+
+
+
+
+Change
+Newly liquidatable accounts
+Total debt in those accounts
+
+
+
+
+WELL 45% → 35%
+3
+$118.54
+
+
+VIRTUAL 55% → 50%
+0
+$0.00
+
+
+wrsETH 42% → 35%
+0
+$0.00
+
+
+AERO 60% → 58%
+0
+$0.00
+
+
+All changes together
+3
+$118.54
+
+
+
+We also checked the combined package for accounts that hold several affected collateral assets. It adds no accounts beyond the three identified individually. Accounts already eligible for liquidation are excluded from these counts.
+Rationale
+MORPHO
+We recommend moving MORPHO to the flat rate model (a 1% borrow rate at any utilization) and raising its reserve factor from 35% to 99%.
+On 9/29 we held off on this change, because healthy MORPHO debt had more than halved since 9/15 and the rate was still producing repayments. Since then, the market has become more impaired:
+
+
+
+
+MORPHO market
+9/29
+10/15
+
+
+
+
+Cash
+1.51 MORPHO
+0.037 MORPHO ($0.09)
+
+
+Utilization
+~100%
+~100%
+
+
+Borrow APY
+26.2%
+26.3%
+
+
+Share of debt in insolvent accounts
+85.8%
+90.1%
+
+
+Healthy MORPHO debt
+17,898 MORPHO
+11,906 MORPHO ($28,947, 17 accounts)
+
+
+Monthly interest on MORPHO bad debt
+$5,148
+$4,927
+
+
+
+Healthy borrowers have repaid another third of their MORPHO debt since 9/29, but what remains is small. Of the market’s roughly $291,000 of borrows, about $265,000 sits in five insolvent accounts. At this point the 26% rate mainly accrues interest on debt that can’t be repaid.
+The flat model would cut MORPHO’s bad-debt accrual from about $4,927 to about $209 per month. The 99% reserve factor sends the small remaining accrual to reserves instead of increasing supplier balances that the market can’t pay. It also removes the 15.4% supply APR the market displays, which overstates what a new MORPHO supplier can expect from a market with no cash.
+The trade-off is weaker repayment pressure on the remaining $28,947 of healthy MORPHO debt.
+Current rates (reserve factor 35%)
+
+
+
+
+Utilization
+Borrow APR
+Supply APR
+
+
+
+
+0%
+0%
+0%
+
+
+45% (kink)
+10.35%
+3.03%
+
+
+100%
+23.00%
+14.95%
+
+
+
+Projected rates (flat model, reserve factor 99%)
+
+
+
+
+Utilization
+Borrow APR
+Supply APR
+
+
+
+
+0%
+1.00%
+0.00%
+
+
+45%
+1.00%
+0.00%
+
+
+100%
+1.00%
+0.01%
+
+
+
+AERO
+We recommend lowering AERO’s supply cap from 20M to 1 wei, closing the market to new deposits ahead of the AERO token migration.
+Aerodrome and Velodrome are merging into a unified Aero platform, targeting an October 21 launch, with existing AERO converting 1:1 into a new token. Once liquidity moves to the new token, the legacy AERO held by Moonwell is likely to lose the DEX depth liquidators rely on, and the market’s price feed, which tracks the legacy token, may stop reflecting what that collateral can be sold for. The market holds 3.28 million AERO ($2.91 million) of supply against its 20 million cap, and healthy borrowers post $2.11 million of AERO collateral across 342 accounts. Capping supply doesn’t affect existing positions, and suppliers can still withdraw.
+We also recommend decreasing AERO’s collateral factor from 60% to 58%, the lowest factor that makes no account newly liquidatable. This is a first step. Going to 55% alongside the other changes would make two more accounts liquidatable, with $4,826 of combined debt, including 0x462e…0c08 ($4,067). We’d rather give those borrowers notice and step AERO down further once the migration mechanics are clear.
+We will follow up with a plan for the existing market once the migration mechanics for onchain holders are published. That plan will cover whether Moonwell lists the new token, and how the legacy market’s collateral factor should step down.
+WELL, VIRTUAL, &amp; wrsETH
+These are the next steps of the gradual reductions begun on 9/15. They limit how much could be borrowed against collateral that can’t be reliably liquidated, ahead of any reopening of Base borrowing. As before, we sized each step using our collateral-factor simulation so that it affects at most a handful of small accounts.
+
+
+
+
+Asset
+CF: current → proposed
+Collateral posted by healthy borrowers (accounts)
+Lowest CF with no newly liquidatable account
+Newly liquidatable at proposed CF (debt)
+
+
+
+
+WELL
+45% → 35%
+$64,280 (100)
+44.5%
+3 ($118.54)
+
+
+VIRTUAL
+55% → 50%
+$684,404 (151)
+50%
+0 ($0.00)
+
+
+wrsETH
+42% → 35%
+$48,205 (5)
+33%
+0 ($0.00)
+
+
+
+Borrower impact
+
+
+
+
+User address
+Collateral
+Borrows
+Health factor: current → proposed
+
+
+
+
+0x011e78b3d4e32aff787b013c3b34d06308a44821
+82,710 WELL ($171.12); 65.19 AERO ($57.65); 1.60 cbXRP ($2.14)
+100.93 USDC ($100.93 total)
+1.1194 → 0.9499
+
+
+0x525c49bf83ce3a1aaf425ac1a463537db68c8bd7
+11,790 WELL ($24.40)
+5.86 USDC ($5.86); 2,402 WELL ($4.97) ($10.83 total)
+1.0139 → 0.7886
+
+
+0x89b552ca032601dc60c0c2e67278b6f4bf18d069
+8,292 WELL ($17.16)
+6.78 USDC ($6.78 total)
+1.1389 → 0.8858
+
+
+
+A health factor below 1 permits liquidation.
+OP Mainnet
+Summary
+Risk Parameters
+
+
+
+
+Parameters
+Current Value
+Recommended Value
+
+
+
+
+VELO Collateral Factor
+55%
+50%
+
+
+OP Collateral Factor
+60%
+55%
+
+
+wrsETH Collateral Factor
+30%
+20%
+
+
+
+Estimated borrower impact
+
+
+
+
+Change
+Newly liquidatable accounts
+Total debt in those accounts
+
+
+
+
+VELO 55% → 50%
+0
+$0.00
+
+
+OP 60% → 55%
+0
+$0.00
+
+
+wrsETH 30% → 20%
+0
+$0.00
+
+
+All changes together
+0
+$0.00
+
+
+
+Rationale
+VELO
+We recommend decreasing VELO’s collateral factor from 55% to 50%, continuing the gradual reduction begun on 9/15. Under the same merger as AERO, VELO converts into the new AERO token at about 0.044 AERO per VELO. Coinbase will move VELO to limit-only trading and then disable it. As VELO holders migrate, the legacy token’s liquidity on OP Mainnet is likely to thin quickly.
+Healthy borrowers post $225,391 of VELO collateral (5.91 million VELO) across 17 accounts. No account becomes newly liquidatable at 50%.
+Most of the exposure sits in one loan: 0x771549…6f3f, with $85,208 of USDC debt against $198,953 of VELO. Its health factor would move from 1.284 to 1.168.
+OP
+We recommend decreasing OP’s collateral factor from 60% to 55%, the next 5-point step after 9/29. OP’s own market is closed to new supply and borrowing, and on 9/29 a ~5% price-impact sale of OP on OP Mainnet was about $246,000, with 30-day annualized volatility of 114%. Healthy borrowers post $6,669 of OP collateral (49,670 OP) across 30 accounts. No account becomes newly liquidatable.
+wrsETH
+We recommend decreasing wrsETH’s collateral factor from 30% to 20%, continuing its deprecation. Only one healthy borrower still posts wrsETH: 0xe34634…75bb, with 0.551 wrsETH ($1,428) alongside WETH and wstETH, against $708 of stablecoin debt. Its health factor would move from 1.271 to 1.069.
+Borrower impact
+No OP Mainnet account becomes newly liquidatable. The accounts below would move materially closer to the liquidation threshold.
+
+
+
+
+User address
+Debt (USD)
+Main collateral
+HF current → proposed
+
+
+
+
+0xe34634f9fb4287547f6e05469bb84077c57075bb
+$708
+wrsETH, wstETH, WETH
+1.2709 → 1.0692
+
+
+0x88dd694eb900a670734892ca2e89f20defe2ac8c
+$181
+VELO (VELO debt)
+1.1790 → 1.0718
+
+
+0x545c1527618bd42071b60e2c4ffab702e150242b
+$147
+OP
+1.1184 → 1.0252
+
+
+0x8a605c52948d9b1ec463dd15bec0e451b7758d12
+$8
+OP (OP debt)
+1.1250 → 1.0312
+
+
+
+Additional Links
+
+Monitoring Dashboard
+Anthias Labs X Account
+
+Anthias Labs has not been compensated by any third party for any statements made. All opinions and suggestions provided are based solely on our independent analysis and are not influenced by external entities.

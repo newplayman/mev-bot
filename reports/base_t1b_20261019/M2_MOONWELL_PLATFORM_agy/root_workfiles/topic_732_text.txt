@@ -1,0 +1,171 @@
+Title: Roadmap for the Moonwell Community on Nomad Incident Recovery
+URL: https://forum.moonwell.fi/t/roadmap-for-the-moonwell-community-on-nomad-incident-recovery/732
+Date: 2023-12-26T15:04:24.874Z
+
+Gauntlet has been working with community members to develop a roadmap, informing them about the options available for managing the assets affected by the Nomad exploit and the resulting bad debt. Currently, Moonbeam still holds Nomad assets as reserves and in collateralized positions. Concurrently, the FRAX market on Moonbeam faces outstanding bad debt due to limited on-chain liquidity. Measures can be implemented to recover the value of these exploited funds and use them to improve the liquidity environment of FRAX on Moonbeam. We present several options to help the community in repaying this debt and enhancing liquidity.
+In summary, the community has four options to recover the value of the Nomad assets and address the liquidity issues stemming from the FRAX bad debt
+
+Utilize the outstanding Nomad Collateral from Bad Debt
+Utilize Protocol Reserves
+Use funds from both options 1 and 2
+Take no action
+
+Nomad Collateral available for Redemption
+Here are the total Nomad collateral funds and their estimated value via the recovery refund discount:
+
+
+
+
+Asset
+Collateral Sum
+Nomad Recovery Fund Discount
+Total Current Value of Nomad Collateral
+
+
+
+
+WBTC.mad
+41.83 BTC
+27.30%
+$495,573
+
+
+USDC.mad
+10,723,922 USDC
+14.77%
+$1,584,652
+
+
+ETH.mad
+2,201 ETH
+4.59%
+$219,928
+
+
+Total
+
+
+$2,300,154
+
+
+
+*Prices of assets via chainlink as of 2023-12-20 21:59:00 UTC
+Should the community decide to take a selection of the nomad assets to exchange them for recovery funds, a community member would undertake the following actions to recover these assets and repay FRAX liquidity:
+
+
+Propose a Governance vote to transfer Nomad Collateral Funds from the deprecated Nomad liquidity pools to a Multisig wallet:
+
+The removal of Nomad Collateral will need to be decided by the community, with options being either a reduction in reserves or the potential liquidation of bad debt positions and seizure of collateral.
+Gauntlet recommends that the Multisig Wallet be controlled by multiple community stakeholders to ensure the security of the assets throughout the recovery process.
+
+
+
+The Community Member responsible for the recovery process will need to follow the Nomad process. Linked here is a document explaining the process from the recovery fund managers’ Coinlist. Gauntlet has already reached out to Coinlist in preparation for this action to inform them of this potential request and can help the coordinate communications with the community. The responsible party will need to:
+
+Complete KYC via the Nomad Recovery Portal. This verification can take up to 1–3 weeks for DAOs.
+Transfer Nomad Assets to the Nomad Recovery Fund via a bridge to Mainnet.
+Receive an NFT.
+Exchange the NFT for mainnet ETH, BTC, USDC.
+
+
+
+After receiving the recovery funds from Nomad, the responsible party will need to exchange the assets for FRAX and bridge the assets back to Moonbeam.
+
+The Moonbeam ecosystem does not have substantial liquidity to swap these assets on their local DEXes. Gauntlet proposes considering the mainnet for asset swaps, due to its generally lower slippage.
+Currently, the FRAX Ferry has 3,952,468 FRAX available to bridge over to the Moonbeam ecosystem.
+
+
+
+The FRAX recovery assets would need to be used to resolve liquidity issues within the FRAX liquidity pool. This can be achieved through multiple avenues but must be decided by the community. The options are:
+
+Use the add reserves function to add liquidity to the FRAX pool for suppliers to remove their position.
+Disburse FRAX to impacted FRAX suppliers.
+Pay down the FRAX bad debt positions.
+
+
+
+Protocol Reserves
+Here are the total Protocol reserve funds:
+
+
+
+
+Asset
+xcDOT
+WBTC.wh
+WETH.wh
+WGLMR
+WETH.mad
+USDC.mad
+WBTC.mad
+xcUSDT
+USDC.wh
+Total
+
+
+
+
+Reserve USD
+$235,112.12
+$16,347.56
+$17,123.27
+$140,475.09
+$2,450.00
+$9,672.28
+$23,261.01
+$7,633.42
+$13,914.22
+$465,988.98
+
+
+
+*Prices of assets via chainlink as of 2023-12-20 21:59:00 UTC
+For this option, a community member must undertake the following actions to recover these assets to repay FRAX liquidity:
+
+
+Propose a Governance vote to transfer Protocol Reserve Funds from the listed liquidity pools to a Multisig Wallet for swapping the reserves for FRAX.
+
+The liquidity of DEXes on Moonbeam is a concern. Swapping $54k of GLMR for FRAX could result in approximately 5% slippage. Therefore, it is advisable to collaborate with Market Makers to enhance FRAX liquidity within the local DEXes or to move the assets off-chain to locate more favorable liquidity sources.
+
+
+
+The reserved FRAX assets would then be used to resolve liquidity issues within the FRAX liquidity pool. Similar to the Nomad Collateral Recovery Funds, the options are:
+
+Utilize the add reserves function to inject liquidity into the FRAX pool, enabling suppliers to withdraw their positions.
+Allocate FRAX to specific suppliers.
+Reduce the FRAX bad debt positions.
+
+
+
+What the Community Can Decide on
+
+
+Which options does the community wish to pursue?
+
+
+Create a snapshot for the community to decide on the presented options, summarized at the beginning:
+a. Utilize the outstanding Nomad Collateral from Bad Debt
+b. Utilize Protocol Reserves
+c. Use funds from both options a and b
+d. Take no action
+Given that both the Nomad Collateral and Protocol Reserves are meaningful in size, it may be best for the community to consider using both these sources of liquidity.
+
+
+
+
+What approach does the community prefer for seizing the Nomad funds and bolstering liquidity in the FRAX liquidity pool?
+
+Create a snapshot for the community to decide on the protocol for seizing the funds, with the following options:
+a. Reduce Reserves.
+b. Liquidate bad debt positions and seize collateral.
+
+
+
+How should FRAX suppliers be compensated with FRAX?
+
+Create a snapshot for the community to decide on the method for disbursing the funds, with the following options:
+a. Add FRAX recovery funds to the FRAX Reserves.
+b. Disburse FRAX recovery funds to impacted FRAX suppliers.
+c. Pay down bad debt positions.
+
+

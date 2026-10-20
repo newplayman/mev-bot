@@ -1,0 +1,88 @@
+subset calm net 4869.14 per day 180.34
+0x2d7a6b617f events 72 in-subset calm n 54 subset calm net 3317.9 share 68.1 % classes {'SAME_BLOCK_PUSH': 1, 'PRE_BLOCK': 71} liquidators 12 days ['09-23', '10-07', '10-08', '10-09', '10-10', '10-11', '10-12', '10-13', '10-14', '10-15'] median repay 4.684222
+0x689584e4a4 events 11 in-subset calm n 11 subset calm net 721.7 share 14.8 % classes {'PRE_BLOCK': 11} liquidators 8 days ['09-22', '09-24', '09-25', '09-28', '10-04', '10-07'] median repay 161.18055
+0xc38676698e events 8 in-subset calm n 8 subset calm net 358.5 share 7.4 % classes {'PRE_BLOCK': 8} liquidators 6 days ['09-21', '09-22'] median repay 361.211458
+0x6f84ddde6d events 2 in-subset calm n 2 subset calm net 191.6 share 3.9 % classes {'PRE_BLOCK': 2} liquidators 1 days ['09-22'] median repay 1292.741343
+0xbbe816faf4 events 47 in-subset calm n 39 subset calm net 166.7 share 3.4 % classes {'PRE_BLOCK': 47} liquidators 10 days ['09-25', '09-26', '09-29', '10-03', '10-05', '10-06', '10-08', '10-12', '10-15', '10-16', '10-17'] median repay 3.747801
+0x499a9e0e38 events 6 in-subset calm n 2 subset calm net 29.3 share 0.6 % classes {'PRE_BLOCK': 6} liquidators 4 days ['09-26', '09-27', '10-15'] median repay 7791.910591
+0xeec2f35fac events 1 in-subset calm n 1 subset calm net 25.2 share 0.5 % classes {'PRE_BLOCK': 1} liquidators 1 days ['09-22'] median repay 282.362589
+0x8f0678388c events 14 in-subset calm n 14 subset calm net 17.9 share 0.4 % classes {'PRE_BLOCK': 14} liquidators 6 days ['09-22', '09-23', '09-26', '09-27', '09-28', '09-29', '10-11'] median repay 4.630541
+excluding top borrower 0x2d7a6b617f : calm net 1551.23 per day 57.45 share of calm all 0
+exclude top 1 trades: per day 122.62
+exclude top 3 trades: per day 60.98
+exclude top 5 trades: per day 40.19
+exclude top 10 trades: per day 20.83
+days with subset net>0: 26 of 27; top days: [('2026-10-13', 1561.8928), ('2026-09-22', 1047.6055999999996), ('2026-10-12', 992.7013000000002), ('2026-10-14', 772.7028), ('2026-10-07', 125.932), ('2026-09-29', 122.43939999999999)]
+median daily subset net 4.582
+09-23 51670276 SAME_BLO w None repay 56954.0 net 5627.5 0x3623c9 dbt 0x73902f col 0x73902f
+10-07 52288800 PRE_BLOC w 988 repay 12.8 net 0.5 0x89d538 dbt 0x73902f col 0xedc817
+10-07 52288800 PRE_BLOC w 988 repay 1.2 net -1.2 0x122905 dbt 0x73902f col 0xedc817
+10-07 52290821 PRE_BLOC w 1800 repay 9.3 net 0.8 0xbebbe4 dbt 0x73902f col 0xedc817
+10-07 52302766 PRE_BLOC w 1800 repay 1.6 net 0.1 0x44ca44 dbt 0x73902f col 0xedc817
+10-07 52309383 PRE_BLOC w 1800 repay 0.9 net 0.1 0x44ca44 dbt 0x73902f col 0xedc817
+10-07 52312031 PRE_BLOC w 1800 repay 4.9 net 0.5 0x605560 dbt 0x73902f col 0xedc817
+10-07 52313115 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-08 52317204 PRE_BLOC w 1800 repay 3.3 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-08 52322466 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-08 52327435 PRE_BLOC w 367 repay 22.1 net 2.2 0x605560 dbt 0x73902f col 0xedc817
+10-08 52337359 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-08 52341050 PRE_BLOC w 1800 repay 4.7 net 0.4 0x605560 dbt 0x73902f col 0xedc817
+10-08 52341059 PRE_BLOC w 1800 repay 4.7 net 0.4 0x605560 dbt 0x73902f col 0xedc817
+10-08 52343875 PRE_BLOC w 1800 repay 2.5 net 0.2 0x605560 dbt 0x73902f col 0xedc817
+10-08 52349886 PRE_BLOC w 1800 repay 1.1 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-08 52356694 PRE_BLOC w 1800 repay 14.7 net 1.4 0x605560 dbt 0x73902f col 0xedc817
+10-08 52356759 PRE_BLOC w 1800 repay 7.4 net 0.7 0x605560 dbt 0x73902f col 0xedc817
+10-09 52372043 PRE_BLOC w 1800 repay 2.6 net 0.2 0x605560 dbt 0x73902f col 0xedc817
+10-09 52380866 PRE_BLOC w 1800 repay 0.6 net 0.0 0x605560 dbt 0x73902f col 0xedc817
+10-09 52382150 PRE_BLOC w 1800 repay 0.7 net 0.0 0x605560 dbt 0x73902f col 0xedc817
+10-09 52382799 PRE_BLOC w 1800 repay 4.6 net 0.4 0x605560 dbt 0x73902f col 0xedc817
+10-09 52384946 PRE_BLOC w 1800 repay 3.7 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-09 52384954 PRE_BLOC w 1800 repay 3.7 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-10 52407789 PRE_BLOC w 1800 repay 1.1 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-10 52425904 PRE_BLOC w 1800 repay 1.8 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-10 52428173 PRE_BLOC w 1800 repay 20.3 net 2.0 0x605560 dbt 0x73902f col 0xedc817
+10-10 52428659 PRE_BLOC w 1800 repay 3.7 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-10 52428669 PRE_BLOC w 1800 repay 3.7 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-10 52430023 PRE_BLOC w 1800 repay 10.3 net 0.8 0x29c007 dbt 0x73902f col 0xedc817
+10-11 52447980 PRE_BLOC w 1800 repay 1.0 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-11 52449990 PRE_BLOC w 1800 repay 5.9 net 0.4 0x59d7e9 dbt 0x73902f col 0xedc817
+10-11 52455016 PRE_BLOC w 1800 repay 2.2 net 0.2 0x605560 dbt 0x73902f col 0xedc817
+10-11 52458037 PRE_BLOC w 1800 repay 1.6 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-11 52459442 PRE_BLOC w 1800 repay 21.8 net 1.8 0x605560 dbt 0x73902f col 0xedc817
+10-11 52465765 PRE_BLOC w 1800 repay 1.5 net 0.1 0x59d7e9 dbt 0x73902f col 0xedc817
+10-11 52467854 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-11 52468499 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-11 52469457 PRE_BLOC w 1800 repay 3.7 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-11 52469468 PRE_BLOC w 1800 repay 3.7 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-11 52472926 PRE_BLOC w 1800 repay 14.1 net 1.0 0x605560 dbt 0x73902f col 0xedc817
+10-12 52492025 PRE_BLOC w 1800 repay 8979.3 net 897.9 0x0d9d75 dbt 0x73902f col 0xedc817
+10-12 52492423 PRE_BLOC w 1800 repay 2.4 net 0.2 0x605560 dbt 0x73902f col 0xedc817
+10-12 52513728 PRE_BLOC w 1800 repay 4.7 net 0.3 0x605560 dbt 0x73902f col 0xedc817
+10-12 52513738 PRE_BLOC w 1800 repay 4.7 net 0.4 0x605560 dbt 0x73902f col 0xedc817
+10-12 52517621 PRE_BLOC w 1800 repay 14.1 net 1.0 0x605560 dbt 0x73902f col 0xedc817
+10-12 52518105 PRE_BLOC w 1800 repay 247.5 net 24.7 0x81d1ea dbt 0x73902f col 0xedc817
+10-12 52518135 PRE_BLOC w 1800 repay 247.5 net 24.7 0x81d1ea dbt 0x73902f col 0xedc817
+10-12 52520032 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-12 52521236 PRE_BLOC w 1800 repay 248.6 net 24.8 0x377750 dbt 0x73902f col 0xedc817
+10-12 52529683 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-13 52530347 PRE_BLOC w 1800 repay 2.5 net 0.2 0x605560 dbt 0x73902f col 0xedc817
+10-13 52534583 PRE_BLOC w 1800 repay 6.2 net 0.6 0x605560 dbt 0x73902f col 0xedc817
+10-13 52537980 PRE_BLOC w 1800 repay 15583.7 net 1558.3 0xddcd62 dbt 0x73902f col 0xedc817
+10-13 52559933 PRE_BLOC w 1800 repay 18.7 net 1.5 0x605560 dbt 0x73902f col 0xedc817
+10-14 52586484 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-14 52591002 PRE_BLOC w 1800 repay 6.4 net 0.6 0x605560 dbt 0x73902f col 0xedc817
+10-14 52591080 PRE_BLOC w 1800 repay 1.2 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-14 52592706 PRE_BLOC w 1800 repay 8.5 net 0.8 0x605560 dbt 0x73902f col 0xedc817
+10-14 52598885 PRE_BLOC w 1800 repay 1.0 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-14 52600236 PRE_BLOC w 1800 repay 7.5 net 0.7 0x605560 dbt 0x73902f col 0xedc817
+10-14 52600252 PRE_BLOC w 1800 repay 7.5 net 0.7 0x605560 dbt 0x73902f col 0xedc817
+10-14 52604194 PRE_BLOC w 1800 repay 20.3 net 1.6 0x605560 dbt 0x73902f col 0xedc817
+10-14 52608494 PRE_BLOC w 1800 repay 18.7 net 1.5 0x605560 dbt 0x73902f col 0xedc817
+10-14 52613768 PRE_BLOC w 1800 repay 7665.6 net 766.5 0x0d9d75 dbt 0x73902f col 0xedc817
+10-15 52636872 PRE_BLOC w 1800 repay 15.0 net 1.1 0x605560 dbt 0x73902f col 0xedc817
+10-15 52639823 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-15 52639864 PRE_BLOC w 1800 repay 12021.8 net 891.8 0x605560 dbt 0x73902f col 0xedc817
+10-15 52640116 PRE_BLOC w 1800 repay 0.9 net 0.1 0x605560 dbt 0x73902f col 0xedc817
+10-15 52640625 PRE_BLOC w 1800 repay 12470.9 net 1247.1 0xddcd62 dbt 0x73902f col 0xedc817
+10-15 52640643 PRE_BLOC w 1800 repay 6235.4 net 623.5 0xddcd62 dbt 0x73902f col 0xedc817
+10-15 52640658 PRE_BLOC w 1800 repay 1068.0 net 106.8 0xddcd62 dbt 0x73902f col 0xedc817

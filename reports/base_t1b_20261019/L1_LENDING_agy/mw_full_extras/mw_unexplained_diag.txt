@@ -1,0 +1,15 @@
+== IN_BLOCK_UNEXPLAINED 24 net 107.45 median repay 6.776861 max repay 354.906754
+  price-logs-before-liq-tx counts: Counter({0: 24})
+  is_liq_l (shortfall at L end >0): Counter({False: 24})
+  top by net: [('0x4a239d4fe6', '2026-09-25', 27.55, '0x73902f', '0x628ff6', '0xfa35cf'), ('0xbbe2e19c8d', '2026-10-05', 18.34, '0xedc817', '0x73902f', '0x72066c'), ('0x37f04d9e88', '2026-09-24', 18.1, '0xb682c8', '0xf877ac', '0xf00003'), ('0x075f5a67e7', '2026-09-26', 14.84, '0x73902f', '0x628ff6', '0xfa35cf'), ('0xca28b34b5b', '2026-10-10', 9.28, '0x73902f', '0x628ff6', '0x3f3d58')]
+  distinct borrowers 17 tx_to top: [('0x605560b8', 4), ('0xfa35cf1a', 3), ('0x72066cca', 3)]
+== HEALTHY_PRICE_UNCHANGED 42 net 291.56 median repay 4.468626 max repay 2248.952867
+  price-logs-before-liq-tx counts: Counter({0: 41, 2: 1})
+  is_liq_l (shortfall at L end >0): Counter({False: 36, True: 6})
+  top by net: [('0x2c817f1793', '2026-09-28', 116.48, '0xedc817', '0xb4fb8f', '0xda5953'), ('0xb709ba451b', '2026-10-17', 58.84, '0xedc817', '0xde8df9', '0x3f3d58'), ('0x0beda6820f', '2026-09-26', 27.78, '0xedc817', '0x73902f', '0xa00003'), ('0xb709ba451b', '2026-10-17', 17.97, '0xedc817', '0xde8df9', '0x3f3d58'), ('0x122f75b9d8', '2026-09-30', 12.83, '0xedc817', '0x628ff6', '0x41ecc0')]
+  distinct borrowers 32 tx_to top: [('0x89d5388f', 18), ('0xfa35cf1a', 6), ('0x605560b8', 4)]
+== SBP 14 push_tx_to counts Counter({('0x583dcfef', '0x4317ca01'): 6, ('0x79fc1d9e', '0x6fadcf72'): 2, ('0xe0b627e2', '0x6fadcf72'): 2, ('0xa916996a', '0x6fadcf72'): 1, ('0x53e4cc06', '0x6fadcf72'): 1, ('0x1ba0c119', '0x6fadcf72'): 1, ('0x5d0c60e6', '0x6fadcf72'): 1})
+window None for all non PRE_BLOCK: True
+self_update_emitters nonempty: 0
+tx_to==atlas: 0
+push by atlas ('0x583dcfef') in SBP: 6

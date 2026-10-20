@@ -1,0 +1,352 @@
+{
+ "t": "2026-10-20T00:57:36.766706+00:00",
+ "endpoints": {
+  "base_official": {
+   "blockNumber": {
+    "ok": true,
+    "ms": 697,
+    "size": 11,
+    "res": "0x3262fcf"
+   },
+   "call_latest_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1059,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000f2718705afcae"
+   },
+   "call_7d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1039,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fdeeeb50e4647"
+   },
+   "call_14d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1050,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fb561b54a1d7b"
+   },
+   "getLogs_2000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "eth_getLogs: exhausted attempts; last=base_official http 429"
+   },
+   "getLogs_10000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "eth_getLogs: exhausted attempts; last=base_official http 429"
+   },
+   "getBlockByNumber_old": {
+    "ok": true,
+    "ms": 20744,
+    "size": 10336,
+    "res": null
+   },
+   "getTransactionReceipt": {
+    "ok": true,
+    "ms": 1004,
+    "size": 5046,
+    "res": null,
+    "nlogs": 5
+   },
+   "getBlockReceipts": {
+    "ok": true,
+    "ms": 1686,
+    "size": 903673,
+    "res": null,
+    "n_receipts": 221
+   },
+   "getTransactionByHash": {
+    "ok": true,
+    "ms": 711,
+    "size": 4037,
+    "res": null
+   }
+  },
+  "base_drpc": {
+   "blockNumber": {
+    "ok": true,
+    "ms": 532,
+    "size": 11,
+    "res": "0x3263000"
+   },
+   "call_latest_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1197,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000f2759f3355704"
+   },
+   "call_7d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1027,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fdeef2d4a4dc5"
+   },
+   "call_14d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1063,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fb5716c2765bd"
+   },
+   "getLogs_2000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "no endpoint available for eth_getLogs: base_drpc 35 ranges over 10000 blocks are not supported on free plan"
+   },
+   "getLogs_10000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "no endpoint available for eth_getLogs: "
+   },
+   "getBlockByNumber_old": {
+    "ok": true,
+    "ms": 1180,
+    "size": 12157,
+    "res": null
+   },
+   "getTransactionReceipt": {
+    "ok": true,
+    "ms": 1058,
+    "size": 5046,
+    "res": null,
+    "nlogs": 5
+   },
+   "getBlockReceipts": {
+    "ok": true,
+    "ms": 1832,
+    "size": 903673,
+    "res": null,
+    "n_receipts": 221
+   },
+   "getTransactionByHash": {
+    "ok": true,
+    "ms": 670,
+    "size": 4037,
+    "res": null
+   }
+  },
+  "base_publicnode": {
+   "blockNumber": {
+    "ok": false,
+    "err": "no endpoint available for eth_blockNumber: "
+   },
+   "call_latest_usdc_totalSupply": {
+    "ok": false,
+    "err": "no endpoint available for eth_call: "
+   },
+   "call_7d_old_usdc_totalSupply": {
+    "ok": false,
+    "err": "no endpoint available for eth_call: "
+   },
+   "call_14d_old_usdc_totalSupply": {
+    "ok": false,
+    "err": "no endpoint available for eth_call: "
+   },
+   "getLogs_2000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "no endpoint available for eth_getLogs: "
+   },
+   "getLogs_10000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "no endpoint available for eth_getLogs: "
+   },
+   "getBlockByNumber_old": {
+    "ok": false,
+    "err": "no endpoint available for eth_getBlockByNumber: "
+   },
+   "getTransactionReceipt": {
+    "ok": false,
+    "err": "no endpoint available for eth_getTransactionReceipt: "
+   },
+   "getBlockReceipts": {
+    "ok": false,
+    "err": "no endpoint available for eth_getBlockReceipts: "
+   },
+   "getTransactionByHash": {
+    "ok": false,
+    "err": "no endpoint available for eth_getTransactionByHash: "
+   }
+  },
+  "base_blast": {
+   "blockNumber": {
+    "ok": true,
+    "ms": 697,
+    "size": 11,
+    "res": "0x3263005"
+   },
+   "call_latest_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1039,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000f275a05a3438d"
+   },
+   "call_7d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1221,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fdeef2d4a4dc5"
+   },
+   "call_14d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 902,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fb570f5be1963"
+   },
+   "getLogs_2000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "base_blast: You can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: ["
+   },
+   "getLogs_10000_7d_old_univ3factory": {
+    "ok": false,
+    "err": "base_blast: You can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: ["
+   },
+   "getBlockByNumber_old": {
+    "ok": true,
+    "ms": 1118,
+    "size": 10897,
+    "res": null
+   },
+   "getTransactionReceipt": {
+    "ok": true,
+    "ms": 1018,
+    "size": 5046,
+    "res": null,
+    "nlogs": 5
+   },
+   "getBlockReceipts": {
+    "ok": false,
+    "err": "no endpoint available for eth_getBlockReceipts: base_blast http 401"
+   },
+   "getTransactionByHash": {
+    "ok": false,
+    "err": "no endpoint available for eth_getTransactionByHash: "
+   }
+  },
+  "base_pocket": {
+   "blockNumber": {
+    "ok": true,
+    "ms": 1656,
+    "size": 11,
+    "res": "0x326300a"
+   },
+   "call_latest_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1605,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000f275a19f84fec"
+   },
+   "call_7d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1699,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fdeef2d4a4dc5"
+   },
+   "call_14d_old_usdc_totalSupply": {
+    "ok": true,
+    "ms": 1611,
+    "size": 68,
+    "res": "0x000000000000000000000000000000000000000000000000000fb570f5be1963"
+   },
+   "getLogs_2000_7d_old_univ3factory": {
+    "ok": true,
+    "ms": 2111,
+    "size": 6332,
+    "res": null,
+    "n_logs": 8
+   },
+   "getLogs_10000_7d_old_univ3factory": {
+    "ok": true,
+    "ms": 3710,
+    "size": 34838,
+    "res": null,
+    "n_logs": 44
+   },
+   "getBlockByNumber_old": {
+    "ok": true,
+    "ms": 1808,
+    "size": 9216,
+    "res": null
+   },
+   "getTransactionReceipt": {
+    "ok": true,
+    "ms": 1669,
+    "size": 5046,
+    "res": null,
+    "nlogs": 5
+   },
+   "getBlockReceipts": {
+    "ok": true,
+    "ms": 3168,
+    "size": 903673,
+    "res": null,
+    "n_receipts": 221
+   },
+   "getTransactionByHash": {
+    "ok": true,
+    "ms": 1645,
+    "size": 4037,
+    "res": null
+   }
+  }
+ },
+ "head_seen": 52834255,
+ "rpc_summary": {
+  "requests_total": 69,
+  "budget": 60000,
+  "endpoints": {
+   "base_official": {
+    "dead": false,
+    "dead_reason": "",
+    "disabled": [],
+    "noarch": false,
+    "max_range": 2000,
+    "ok": 8,
+    "http429": 2,
+    "errors": 0,
+    "range_errors": 0
+   },
+   "base_drpc": {
+    "dead": false,
+    "dead_reason": "",
+    "disabled": [
+     "eth_getLogs"
+    ],
+    "noarch": false,
+    "max_range": 2000,
+    "ok": 8,
+    "http429": 0,
+    "errors": 1,
+    "range_errors": 0
+   },
+   "base_publicnode": {
+    "dead": true,
+    "dead_reason": "http 403",
+    "disabled": [],
+    "noarch": false,
+    "max_range": 2000,
+    "ok": 0,
+    "http429": 0,
+    "errors": 0,
+    "range_errors": 0
+   },
+   "base_blast": {
+    "dead": true,
+    "dead_reason": "http 401",
+    "disabled": [],
+    "noarch": false,
+    "max_range": 2000,
+    "ok": 6,
+    "http429": 0,
+    "errors": 1,
+    "range_errors": 2
+   },
+   "base_pocket": {
+    "dead": false,
+    "dead_reason": "",
+    "disabled": [],
+    "noarch": false,
+    "max_range": 2000,
+    "ok": 10,
+    "http429": 0,
+    "errors": 0,
+    "range_errors": 0
+   }
+  }
+ }
+}
