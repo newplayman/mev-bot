@@ -1,0 +1,12 @@
+# relay-budget.service v3r3 DRAFT - applies the relay-user connection budget chain RB_BUDGET before the relay unit.
+[Unit]
+Description=Relay connection budget (iptables RB_BUDGET, uid nitro-relay)
+Before=nitro-relay-b-prime.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/relay-budget.sh apply --yes
+
+[Install]
+WantedBy=multi-user.target

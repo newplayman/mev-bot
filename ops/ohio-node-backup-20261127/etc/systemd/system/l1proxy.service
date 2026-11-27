@@ -1,0 +1,13 @@
+[Unit]
+Description=L1 JSON-RPC round-robin proxy (Alchemy + Public failover) for Nitro
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+ExecStart=/usr/bin/python3 -u /home/ubuntu/node/l1_rr_proxy.py --listen 127.0.0.1:8645 --keys-file /home/ubuntu/node/secrets/l1_alchemy_keys.env --state-file /home/ubuntu/node/l1proxy_state.json --max-rps 30 --daily-cu-cap-per-key 5000000 --public-urls https://eth.drpc.org,https://rpc.mevblocker.io,https://eth-mainnet.public.blastapi.io,https://gateway.tenderly.co/public/mainnet
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

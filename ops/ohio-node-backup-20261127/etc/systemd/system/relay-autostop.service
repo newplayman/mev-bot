@@ -1,0 +1,7 @@
+# relay-autostop.service v3r3 DRAFT - one tick; stops ONLY the relay when the budget marks grow too fast.
+[Unit]
+Description=Relay autostop tick (stops only nitro-relay-b-prime)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/relay-autostop.sh tick

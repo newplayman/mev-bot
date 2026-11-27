@@ -1,0 +1,11 @@
+[Unit]
+Description=Nitro RPC and Relay firewall rules
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/ubuntu/node/bin/nitro-firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

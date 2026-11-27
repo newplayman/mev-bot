@@ -1,0 +1,54 @@
+# nitro-relay-b-prime.service v3r3 -- DRAFT ONLY, NOT DEPLOYED. Base: v3r2 (refs/nitro-relay-b-prime.service.v3r2.DRAFT). Changes vs v3r2:
+#   - User=/Group=nitro-relay (own uid, own budget chain RB_BUDGET via relay-budget.sh; no longer shares uid 1000 with nitro).
+#   - Restart=no (advisor SUPP1 59e7a8c8, first run only): a failed verify is not retried, and a crashed relay does not come back by itself.
+#     The restart-delay and prevent-exit-status directives of v3r2 are removed with it.
+#   - ExecStartPre=+/usr/local/sbin/relay-budget.sh verify after the feed-budget verify; After/Wants include relay-budget.service.
+# Upstream policy: exactly ONE upstream url, loopback output on 127.0.0.1:9643 only. The url lives in /etc/nitro-relay/upstream.env (0600 root).
+# StartLimit 3 per hour kept. Binary: /usr/local/bin/relay (copied from the node image, size and sha checked by S1).
+
+[Unit]
+Description=Nitro feed relay (B-prime, single upstream, loopback only)
+After=network-online.target feed-budget.service relay-budget.service
+Wants=network-online.target feed-budget.service relay-budget.service
+StartLimitIntervalSec=3600
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=nitro-relay
+Group=nitro-relay
+EnvironmentFile=/etc/nitro-relay/upstream.env
+Environment=RELAY_PORT=9643
+# 1) the host budget must be in force ('+' = run with full privileges; verify needs root for iptables -C). Fails => relay does not start.
+ExecStartPre=+/usr/local/sbin/feed-budget.sh verify
+# 1b) the relay-user budget must be in force as well (hard gate, same reason).
+ExecStartPre=+/usr/local/sbin/relay-budget.sh verify
+# 2) forbidden-connect flag: exit 3 when the flag file exists. Created by the USER (armed by default at runbook step 1.5, recreated by R1').
+ExecStartPre=/bin/sh -c 'test ! -e /etc/nitro-relay/NO-CONNECT || exit 3'
+ExecStart=/usr/local/bin/relay \
+  --chain.id=4663 \
+  --node.feed.input.url=${RELAY_UPSTREAM_URL} \
+  --node.feed.input.reconnect-initial-backoff=300s \
+  --node.feed.input.reconnect-maximum-backoff=300s \
+  --node.feed.output.addr=127.0.0.1 \
+  --node.feed.output.port=${RELAY_PORT} \
+  --node.feed.output.connection-limits.enable=true \
+  --node.feed.output.connection-limits.per-ip-limit=4 \
+  --log-level=INFO
+Restart=no
+# hardening (relay needs no write access; ubuntu's home is hidden)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

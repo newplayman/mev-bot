@@ -1,0 +1,51 @@
+[Unit]
+Description=Robinhood Chain Nitro full node (docker, host network)
+After=docker.service nitro-firewall.service data.mount l1proxy.service
+Wants=l1proxy.service
+Requires=docker.service nitro-firewall.service
+RequiresMountsFor=/data/nitro
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStopSec=330
+Environment="GOGC=400" "GOMEMLIMIT=45GiB"
+ExecStartPre=-/usr/bin/docker rm -f nitro
+ExecStart=/usr/bin/docker run --rm --name nitro --network host --stop-timeout 300 \
+  --log-opt max-size=200m --log-opt max-file=10 \
+  -e GOGC=400 -e GOMEMLIMIT=45GiB \
+  -v /data/nitro:/home/nitro/.arbitrum \
+  -v /home/ubuntu/node/config:/home/nitro/config:ro \
+  offchainlabs/nitro-node:v3.12.1-70fa99a \
+  --chain.info-files=/home/nitro/config/robinhood-chain-info.json \
+  --init.genesis-json-file=/home/nitro/config/robinhood-genesis.json \
+  --persistent.chain=/home/nitro/.arbitrum/rh \
+  --parent-chain.connection.url=http://127.0.0.1:8645 \
+  --parent-chain.blob-client.beacon-url=https://ethereum-beacon-api.publicnode.com \
+  --node.feed.input.url=wss://feed.mainnet.chain.robinhood.com \
+  --node.feed.input.reconnect-initial-backoff=300s \
+  --node.feed.input.reconnect-maximum-backoff=300s \
+  --node.feed.input.rest.enable \
+  --node.feed.output.enable \
+  --node.feed.output.addr=0.0.0.0 \
+  --node.feed.output.port=9642 \
+  --execution.caching.state-scheme=path \
+  --execution.caching.archive=false \
+  --execution.caching.database-cache=8192 \
+  --execution.caching.trie-clean-cache=8192 \
+  --execution.caching.trie-dirty-cache=2048 \
+  --execution.caching.snapshot-cache=4096 \
+  --persistent.handles=4096 \
+  --persistent.pebble.experimental.max-writer-concurrency=4 \
+  --execution.forwarding-target=null \
+  --node.staker.enable=false \
+  --node.inbox-reader.default-blocks-to-read=9 \
+  --node.inbox-reader.max-blocks-to-read=9 \
+  --node.bold.max-get-log-blocks=9 \
+  --http.addr=0.0.0.0 --http.port=8547 --http.api=net,web3,eth,arb --http.vhosts=* --http.corsdomain=* \
+  --ws.addr=0.0.0.0 --ws.port=8548 --ws.api=net,web3,eth,arb --ws.origins=* \
+  --metrics --metrics-server.addr=127.0.0.1 --metrics-server.port=6070
+ExecStop=/usr/bin/docker stop -t 300 nitro
+
+[Install]
+WantedBy=multi-user.target

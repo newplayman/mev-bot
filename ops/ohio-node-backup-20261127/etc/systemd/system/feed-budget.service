@@ -1,0 +1,12 @@
+[Unit]
+Description=Host-level NEW-connection budget for feed upstream
+Wants=network-online.target
+After=network-online.target nss-lookup.target
+Before=nitro.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/feed-budget.sh apply --yes --boot
+ExecReload=/usr/local/sbin/feed-budget.sh refresh --yes
+[Install]
+WantedBy=multi-user.target

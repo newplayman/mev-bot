@@ -1,0 +1,8 @@
+[Unit]
+Description=Robinhood Chain Nitro Node Liveness Watchdog Service
+After=network.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/home/ubuntu/node/bin/nitro_watchdog.sh
